@@ -2,6 +2,7 @@
 import { router } from '@kit.ArkUI'
 import { curves } from '@kit.ArkUI'
 import { AquariumData, aquariumStore } from '../../model/AquariumModel'
+import { ReminderTask, TempTask, reminderStore } from '../../model/ReminderModel'
 
 @Component
 export struct HomePage {
@@ -9,7 +10,13 @@ export struct HomePage {
   @Prop @Watch('onRefresh') refreshKey: number = 0
   @State actionScales: number[] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
   @State addCardScale: number = 1.0
+  // 铃铛通知弹窗状态
+  @State showNotificationPanel: boolean = false
+  @State notificationPanelProgress: number = 0
+  @State upcomingTasks: ReminderTask[] = []
+  @State upcomingTempTasks: TempTask[] = []  // 即将待办的临时任务
   private listener: () => void = () => {}
+  private reminderListener: () => void = () => {}
 
   aboutToAppear() {
     this.loadData()
@@ -17,12 +24,17 @@ export struct HomePage {
     this.listener = () => {
       this.loadData()
     }
+    this.reminderListener = () => {
+      this.loadData()
+    }
     aquariumStore.addListener(this.listener)
+    reminderStore.addListener(this.reminderListener)
   }
 
   aboutToDisappear() {
     // 移除监听器
     aquariumStore.removeListener(this.listener)
+    reminderStore.removeListener(this.reminderListener)
   }
 
   onRefresh() {
@@ -31,32 +43,243 @@ export struct HomePage {
 
   loadData() {
     this.aquariums = [...aquariumStore.getAquariums()]
+    this.upcomingTasks = reminderStore.getUpcomingTasks()
+    this.upcomingTempTasks = reminderStore.getUpcomingTempTasks()
+  }
+
+  // 获取即将待办临时任务的描述
+  getUpcomingTempTaskDescription(task: TempTask): string {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const taskTimeParts = task.time.split(':')
+    const taskHour = parseInt(taskTimeParts[0])
+    const taskMinute = parseInt(taskTimeParts[1])
+    const remainMinutes = (taskHour - currentHour) * 60 + (taskMinute - currentMinute)
+    if (remainMinutes <= 0) {
+      return `即将开始 · ${task.aquariumName}`
+    } else {
+      return `${remainMinutes}分钟后 · ${task.aquariumName}`
+    }
+  }
+
+  // 切换通知面板显示
+  toggleNotificationPanel() {
+    if (this.showNotificationPanel) {
+      // 关闭动画
+      this.getUIContext()?.animateTo({
+        duration: 300,
+        curve: curves.cubicBezierCurve(0.2, 0, 0, 1)
+      }, () => {
+        this.notificationPanelProgress = 0
+      })
+      setTimeout(() => {
+        this.showNotificationPanel = false
+      }, 300)
+    } else {
+      // 打开动画
+      this.showNotificationPanel = true
+      this.getUIContext()?.animateTo({
+        duration: 350,
+        curve: curves.springMotion(0.5, 0.8)
+      }, () => {
+        this.notificationPanelProgress = 1
+      })
+    }
   }
 
   build() {
-    Column() {
-      // 顶部Header
-      this.HeaderSection()
+    Stack() {
+      Column() {
+        // 顶部Header
+        this.HeaderSection()
 
-      // 可滚动内容区
-      Scroll() {
-        Column() {
-          this.OverviewSection()
-          this.ToolboxSection()
-          this.AquariumsSection()
-          this.RecentActivitySection()
+        // 可滚动内容区
+        Scroll() {
+          Column() {
+            this.OverviewSection()
+            this.ToolboxSection()
+            this.AquariumsSection()
+            this.RecentActivitySection()
+          }
+          .width('100%')
+          .padding({ bottom: 20 })
+          .alignItems(HorizontalAlign.Start)
         }
-        .width('100%')
-        .padding({ bottom: 20 })
-        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+        .align(Alignment.Top)
       }
-      .layoutWeight(1)
-      .scrollBar(BarState.Off)
-      .align(Alignment.Top)
+      .width('100%')
+      .height('100%')
+      .backgroundColor($r('app.color.background'))
+
+      // 通知面板遮罩和内容
+      if (this.showNotificationPanel) {
+        this.NotificationPanelOverlay()
+      }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.background'))
+  }
+
+  @Builder
+  NotificationPanelOverlay() {
+    Stack() {
+      // 背景遮罩
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#00000060')
+        .opacity(this.notificationPanelProgress)
+        .onClick(() => {
+          this.toggleNotificationPanel()
+        })
+
+      // 通知面板 - 从铃铛位置展开的一镜到底动效
+      Column() {
+        // 标题
+        Row() {
+          Text('⏰')
+            .fontSize(18)
+          Text('即将待办')
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ left: 8 })
+          Blank()
+          Text('✕')
+            .fontSize(18)
+            .fontColor($r('app.color.text_secondary'))
+            .onClick(() => {
+              this.toggleNotificationPanel()
+            })
+        }
+        .width('100%')
+        .margin({ bottom: 16 })
+        .opacity(this.notificationPanelProgress)
+
+        if (this.upcomingTasks.length > 0 || this.upcomingTempTasks.length > 0) {
+          // 即将待办的临时任务
+          ForEach(this.upcomingTempTasks, (task: TempTask, index: number) => {
+            Row() {
+              Column() {
+                Text(task.icon).fontSize(20)
+              }
+              .width(44)
+              .height(44)
+              .backgroundColor(task.iconColor + '20')
+              .borderRadius(22)
+              .justifyContent(FlexAlign.Center)
+
+              Column() {
+                Row() {
+                  Text(task.title)
+                    .fontSize(15)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor($r('app.color.text_primary'))
+                  Text('临时')
+                    .fontSize(10)
+                    .fontColor($r('app.color.primary'))
+                    .backgroundColor('#36e27b20')
+                    .padding({ left: 4, right: 4, top: 2, bottom: 2 })
+                    .borderRadius(4)
+                    .margin({ left: 6 })
+                }
+                Text(this.getUpcomingTempTaskDescription(task))
+                  .fontSize(13)
+                  .fontColor($r('app.color.text_secondary'))
+                  .margin({ top: 2 })
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start)
+              .margin({ left: 12 })
+            }
+            .width('100%')
+            .padding(12)
+            .backgroundColor($r('app.color.surface'))
+            .borderRadius(12)
+            .margin({ bottom: 8 })
+            .opacity(this.notificationPanelProgress)
+          })
+
+          // 常规任务列表
+          ForEach(this.upcomingTasks, (task: ReminderTask, index: number) => {
+            Row() {
+              Column() {
+                Text(task.icon).fontSize(20)
+              }
+              .width(44)
+              .height(44)
+              .backgroundColor(task.iconColor + '20')
+              .borderRadius(22)
+              .justifyContent(FlexAlign.Center)
+
+              Column() {
+                Text(task.title)
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor($r('app.color.text_primary'))
+                Text(task.description)
+                  .fontSize(13)
+                  .fontColor($r('app.color.text_secondary'))
+                  .margin({ top: 2 })
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start)
+              .margin({ left: 12 })
+            }
+            .width('100%')
+            .padding(12)
+            .backgroundColor($r('app.color.surface'))
+            .borderRadius(12)
+            .margin({ bottom: index < this.upcomingTasks.length - 1 ? 8 : 0 })
+            .opacity(this.notificationPanelProgress)
+          })
+        } else {
+          // 无任务提示
+          Column() {
+            Text('✅').fontSize(36).margin({ bottom: 8 })
+            Text('暂无即将待办任务')
+              .fontSize(14)
+              .fontColor($r('app.color.text_secondary'))
+          }
+          .width('100%')
+          .padding(24)
+          .justifyContent(FlexAlign.Center)
+          .opacity(this.notificationPanelProgress)
+        }
+
+        // 查看全部按钮
+        Button('查看全部提醒')
+          .width('100%')
+          .height(44)
+          .backgroundColor($r('app.color.primary'))
+          .fontColor($r('app.color.background'))
+          .fontWeight(FontWeight.Medium)
+          .fontSize(14)
+          .borderRadius(12)
+          .margin({ top: 16 })
+          .opacity(this.notificationPanelProgress)
+          .onClick(() => {
+            this.toggleNotificationPanel()
+          })
+      }
+      .width(40 + (this.notificationPanelProgress * 280))
+      .height(40 + (this.notificationPanelProgress * 320))
+      .padding(this.notificationPanelProgress > 0.3 ? 16 : 8)
+      .backgroundColor($r('app.color.background'))
+      .borderRadius(20 - (this.notificationPanelProgress * 8))
+      .position({ right: 20, top: 48 })
+      .clip(true)
+      .shadow({
+        radius: 20 * this.notificationPanelProgress,
+        color: '#00000030',
+        offsetY: 4 * this.notificationPanelProgress
+      })
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
@@ -102,14 +325,19 @@ export struct HomePage {
           .width(24)
           .height(24)
           .fillColor($r('app.color.text_primary'))
-        Circle()
-          .width(8)
-          .height(8)
-          .fill($r('app.color.error'))
-          .position({ x: 26, y: 8 })
+        if (this.upcomingTasks.length > 0 || this.upcomingTempTasks.length > 0) {
+          Circle()
+            .width(8)
+            .height(8)
+            .fill($r('app.color.error'))
+            .position({ x: 26, y: 8 })
+        }
       }
       .width(40)
       .height(40)
+      .onClick(() => {
+        this.toggleNotificationPanel()
+      })
     }
     .width('100%')
     .justifyContent(FlexAlign.SpaceBetween)
@@ -312,8 +540,9 @@ export struct HomePage {
 
       Scroll() {
         Row() {
-          ForEach(this.aquariums.slice(0, 2), (item: AquariumData) => {
-            this.AquariumCard(item.name, item.volume, item.fishCount.toString(), item.temperature, item.status, item.statusColor)
+          ForEach(this.aquariums, (item: AquariumData) => {
+            this.AquariumCard(item.name, item.volume, item.fishCount.toString(), item.temperature, item.status,
+              item.statusColor, item.coverImage, item.id)
           })
           this.AddCard()
         }
@@ -326,14 +555,34 @@ export struct HomePage {
   }
 
   @Builder
-  AquariumCard(name: string, vol: string, fish: string, temp: string, status: string, statusColor: string) {
+  AquariumCard(name: string, vol: string, fish: string, temp: string, status: string, statusColor: string,
+    coverImage: string, aquariumId: number) {
     Column() {
       Stack() {
-        Column()
-          .width('100%')
-          .height(120)
-          .backgroundColor($r('app.color.card_highlight'))
-          .borderRadius({ topLeft: 20, topRight: 20 })
+        if (coverImage && coverImage.length > 0) {
+          if (coverImage.startsWith('resource://')) {
+            // 使用资源图片
+            Image($r('app.media.OIP'))
+              .width('100%')
+              .height(120)
+              .objectFit(ImageFit.Cover)
+              .borderRadius({ topLeft: 20, topRight: 20 })
+          } else {
+            // 显示用户选择的封面照片
+            Image(coverImage)
+              .width('100%')
+              .height(120)
+              .objectFit(ImageFit.Cover)
+              .borderRadius({ topLeft: 20, topRight: 20 })
+          }
+        } else {
+          // 默认背景
+          Column()
+            .width('100%')
+            .height(120)
+            .backgroundColor($r('app.color.card_highlight'))
+            .borderRadius({ topLeft: 20, topRight: 20 })
+        }
         Text(status)
           .fontSize(10)
           .fontWeight(FontWeight.Bold)
@@ -376,7 +625,7 @@ export struct HomePage {
     .borderRadius(20)
     .margin({ right: 16 })
     .onClick(() => {
-      router.pushUrl({ url: 'pages/aquarium/AquariumReportPage' })
+      router.pushUrl({ url: 'pages/aquarium/AquariumReportPage', params: { aquariumId: aquariumId } })
     })
   }
 

@@ -89,7 +89,9 @@ export struct ReminderPage {
   @State hasUnsavedChanges: boolean = false
   // 快速添加任务弹窗状态
   @State showQuickAddSheet: boolean = false
-  @State tempTasks: TempTask[] = []
+  @State tempTasks: TempTask[] = []  // 今日待办的临时任务（不包括即将待办和逾期）
+  @State upcomingTempTasks: TempTask[] = []  // 即将待办的临时任务（1小时内）
+  @State overdueTempTasks: TempTask[] = []  // 逾期的临时任务
   @State isMultiSelectMode: boolean = false // 多选模式
   @State selectedTaskTypes: string[] = [] // 多选时选中的任务类型
   @State multiTaskConfigs: Map<string, QuickTaskConfig> = new Map() // 多选任务配置
@@ -125,7 +127,10 @@ export struct ReminderPage {
     this.overdueTasks = reminderStore.getOverdueTasks()
     this.upcomingTasks = reminderStore.getUpcomingTasks()
     this.todayTasks = reminderStore.getTodayTasks()
-    this.tempTasks = reminderStore.getTodayTempTasks()
+    // 分类临时任务
+    this.upcomingTempTasks = reminderStore.getUpcomingTempTasks()
+    this.tempTasks = reminderStore.getTodayLaterTempTasks()
+    this.overdueTempTasks = reminderStore.getOverdueTempTasks()
     this.enabledReminders = reminderStore.getEnabledReminders()
     this.allReminders = reminderStore.getAllUserReminders()
     this.reminderTypes = reminderStore.getAllReminderTypes()
@@ -243,12 +248,12 @@ export struct ReminderPage {
   @Builder
   TodayContent() {
     Column() {
-      // 1. 逾期提示
-      if (this.overdueTasks.length > 0) {
+      // 1. 逾期提示（包含逾期的临时任务）
+      if (this.overdueTasks.length > 0 || this.overdueTempTasks.length > 0) {
         this.OverdueSection()
       }
-      // 2. 即将待办（1小时内）
-      if (this.upcomingTasks.length > 0) {
+      // 2. 即将待办（1小时内，包含即将待办的临时任务）
+      if (this.upcomingTasks.length > 0 || this.upcomingTempTasks.length > 0) {
         this.UpcomingSection()
       }
       // 3. 今日待办（包含临时任务，可折叠）
@@ -321,6 +326,157 @@ export struct ReminderPage {
     .opacity(task.isCompleted ? 0.6 : 1)
   }
 
+  // 即将待办的临时任务项
+  @Builder
+  UpcomingTempTaskItem(task: TempTask) {
+    Row() {
+      Column() {
+        Text(task.icon).fontSize(20)
+      }
+      .width(48)
+      .height(48)
+      .backgroundColor(task.iconColor + '20')
+      .borderRadius(24)
+      .justifyContent(FlexAlign.Center)
+
+      Column() {
+        Row() {
+          Text(task.title)
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
+          Text('临时')
+            .fontSize(10)
+            .fontColor($r('app.color.primary'))
+            .backgroundColor('#36e27b20')
+            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            .borderRadius(4)
+            .margin({ left: 8 })
+        }
+
+        Text(this.getUpcomingTempTaskDescription(task))
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 4 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 16 })
+
+      Checkbox()
+        .select(task.isCompleted)
+        .width(24)
+        .height(24)
+        .selectedColor($r('app.color.primary'))
+        .onChange((isChecked: boolean) => {
+          if (isChecked) {
+            reminderStore.completeTempTask(task.id)
+          } else {
+            reminderStore.uncompleteTempTask(task.id)
+          }
+          this.loadData()
+        })
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+    .margin({ bottom: 12 })
+  }
+
+  // 逾期的临时任务项
+  @Builder
+  OverdueTempTaskItem(task: TempTask) {
+    Row() {
+      Column() {
+        Text(task.icon).fontSize(20)
+      }
+      .width(48)
+      .height(48)
+      .backgroundColor(task.iconColor + '20')
+      .borderRadius(24)
+      .justifyContent(FlexAlign.Center)
+
+      Column() {
+        Row() {
+          Text(task.title)
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
+          Text('临时')
+            .fontSize(10)
+            .fontColor($r('app.color.primary'))
+            .backgroundColor('#36e27b20')
+            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            .borderRadius(4)
+            .margin({ left: 8 })
+        }
+
+        Text(this.getOverdueTempTaskDescription(task))
+          .fontSize(14)
+          .fontColor($r('app.color.error'))
+          .margin({ top: 4 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 16 })
+
+      Checkbox()
+        .select(task.isCompleted)
+        .width(24)
+        .height(24)
+        .selectedColor($r('app.color.primary'))
+        .onChange((isChecked: boolean) => {
+          if (isChecked) {
+            reminderStore.completeTempTask(task.id)
+          } else {
+            reminderStore.uncompleteTempTask(task.id)
+          }
+          this.loadData()
+        })
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+    .borderWidth(1)
+    .borderColor('#ef444430')
+    .margin({ bottom: 12 })
+  }
+
+  // 获取即将待办临时任务的描述
+  getUpcomingTempTaskDescription(task: TempTask): string {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const taskTimeParts = task.time.split(':')
+    const taskHour = parseInt(taskTimeParts[0])
+    const taskMinute = parseInt(taskTimeParts[1])
+    const remainMinutes = (taskHour - currentHour) * 60 + (taskMinute - currentMinute)
+    if (remainMinutes <= 0) {
+      return `即将开始 · ${task.aquariumName}`
+    } else {
+      return `${remainMinutes}分钟后 · ${task.aquariumName}`
+    }
+  }
+
+  // 获取逾期临时任务的描述
+  getOverdueTempTaskDescription(task: TempTask): string {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const taskTimeParts = task.time.split(':')
+    const taskHour = parseInt(taskTimeParts[0])
+    const taskMinute = parseInt(taskTimeParts[1])
+    const overdueMinutes = (currentHour - taskHour) * 60 + (currentMinute - taskMinute)
+    if (overdueMinutes >= 60) {
+      const hours = Math.floor(overdueMinutes / 60)
+      return `逾期${hours}小时 · ${task.aquariumName}`
+    } else {
+      return `逾期${overdueMinutes}分钟 · ${task.aquariumName}`
+    }
+  }
+
   @Builder
   OverdueSection() {
     Column() {
@@ -331,13 +487,18 @@ export struct ReminderPage {
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.error'))
           .margin({ left: 8 })
-        Text(`(${this.overdueTasks.length})`)
+        Text(`(${this.overdueTasks.length + this.overdueTempTasks.length})`)
           .fontSize(14)
           .fontColor($r('app.color.error'))
           .margin({ left: 4 })
       }
       .width('100%')
       .margin({ bottom: 12 })
+
+      // 逾期的临时任务
+      ForEach(this.overdueTempTasks, (task: TempTask) => {
+        this.OverdueTempTaskItem(task)
+      })
 
       ForEach(this.overdueTasks, (task: ReminderTask) => {
         this.TaskItem(task, true)
@@ -357,7 +518,7 @@ export struct ReminderPage {
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.primary'))
           .margin({ left: 8 })
-        Text(`(${this.upcomingTasks.length})`)
+        Text(`(${this.upcomingTasks.length + this.upcomingTempTasks.length})`)
           .fontSize(14)
           .fontColor($r('app.color.primary'))
           .margin({ left: 4 })
@@ -371,6 +532,11 @@ export struct ReminderPage {
       }
       .width('100%')
       .margin({ bottom: 12 })
+
+      // 即将待办的临时任务
+      ForEach(this.upcomingTempTasks, (task: TempTask) => {
+        this.UpcomingTempTaskItem(task)
+      })
 
       ForEach(this.upcomingTasks, (task: ReminderTask) => {
         this.TaskItem(task, false)
@@ -1170,6 +1336,36 @@ export struct ReminderPage {
     return result
   }
 
+  // 判断任务是否已过期（选中日期是过去的日期，或者是今天但时间已过）
+  isTaskOverdue(taskTime: string): boolean {
+    const now = new Date()
+    const todayYear = now.getFullYear()
+    const todayMonth = now.getMonth() + 1
+    const todayDay = now.getDate()
+
+    // 如果选中的日期是过去的日期，任务已过期
+    if (this.currentYear < todayYear) {
+      return true
+    }
+    if (this.currentYear === todayYear && this.currentMonth < todayMonth) {
+      return true
+    }
+    if (this.currentYear === todayYear && this.currentMonth === todayMonth && this.selectedDay < todayDay) {
+      return true
+    }
+
+    // 如果选中的日期是今天，检查任务时间是否已过
+    if (this.currentYear === todayYear && this.currentMonth === todayMonth && this.selectedDay === todayDay) {
+      const currentHour = now.getHours()
+      const currentMinute = now.getMinutes()
+      const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`
+      return taskTime < currentTimeStr
+    }
+
+    // 选中的日期是未来的日期，任务未过期
+    return false
+  }
+
   @Builder
   ScheduleSection() {
     Column() {
@@ -1262,6 +1458,7 @@ export struct ReminderPage {
 
             // 完成状态
             if (item.completed) {
+              // 已完成 - 绿色勾
               Column() {
                 Text('✓').fontSize(12).fontColor(Color.White)
               }
@@ -1270,7 +1467,18 @@ export struct ReminderPage {
               .backgroundColor($r('app.color.primary'))
               .borderRadius(10)
               .justifyContent(FlexAlign.Center)
+            } else if (this.isTaskOverdue(item.time)) {
+              // 未完成且已过期 - 红色叉
+              Column() {
+                Text('✕').fontSize(12).fontColor(Color.White)
+              }
+              .width(20)
+              .height(20)
+              .backgroundColor($r('app.color.error'))
+              .borderRadius(10)
+              .justifyContent(FlexAlign.Center)
             } else {
+              // 未完成且未过期 - 空心圆圈
               Circle()
                 .width(20)
                 .height(20)

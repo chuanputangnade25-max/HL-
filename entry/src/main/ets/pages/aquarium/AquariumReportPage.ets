@@ -1,18 +1,36 @@
 // 水族箱报告页面
 import { router } from '@kit.ArkUI'
+import { AquariumData, aquariumStore } from '../../model/AquariumModel'
 
 @Entry
 @Component
 struct AquariumReportPage {
   @State selectedTab: number = 0
+  @State aquarium: AquariumData | null = null
   private tabOptions: string[] = ['本周', '本月', '全年']
+
+  aboutToAppear() {
+    const params = router.getParams() as Record<string, number>
+    if (params && params.aquariumId) {
+      this.aquarium = aquariumStore.getAquariumById(params.aquariumId) || null
+    }
+    // 如果没有传参，使用第一个鱼缸
+    if (!this.aquarium) {
+      const aquariums = aquariumStore.getAquariums()
+      if (aquariums.length > 0) {
+        this.aquarium = aquariums[0]
+      }
+    }
+  }
 
   build() {
     Column() {
-      this.HeaderSection()
+      // 封面照片区域
+      this.CoverSection()
+      // 日期选择器 - 固定在封面下方
+      this.DateFilterSection()
       Scroll() {
         Column() {
-          this.DateFilterSection()
           this.StabilityScoreSection()
           this.StatsGridSection()
           this.InsightBannerSection()
@@ -34,41 +52,118 @@ struct AquariumReportPage {
   }
 
   @Builder
-  HeaderSection() {
-    Row() {
+  CoverSection() {
+    Stack() {
+      // 封面照片或默认背景
+      if (this.aquarium && this.aquarium.coverImage && this.aquarium.coverImage.length > 0) {
+        if (this.aquarium.coverImage.startsWith('resource://')) {
+          // 使用资源图片
+          Image($r('app.media.OIP'))
+            .width('100%')
+            .height(220)
+            .objectFit(ImageFit.Cover)
+        } else {
+          // 用户选择的照片
+          Image(this.aquarium.coverImage)
+            .width('100%')
+            .height(220)
+            .objectFit(ImageFit.Cover)
+        }
+      } else {
+        Column()
+          .width('100%')
+          .height(220)
+          .backgroundColor($r('app.color.card_highlight'))
+      }
+
+      // 渐变遮罩
+      Column()
+        .width('100%')
+        .height(220)
+        .linearGradient({
+          direction: GradientDirection.Bottom,
+          colors: [['#00000000', 0], ['#00000080', 1]]
+        })
+
+      // 顶部导航栏
       Row() {
-        Text('←')
+        Row() {
+          Text('‹')
+            .fontSize(28)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(Color.White)
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor('#00000040')
+        .borderRadius(20)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          router.back()
+        })
+
+        Blank()
+
+        Row() {
+          Text('✏️')
+            .fontSize(18)
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor('#00000040')
+        .borderRadius(20)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          if (this.aquarium) {
+            router.pushUrl({
+              url: 'pages/aquarium/AquariumEditPage',
+              params: { aquariumId: this.aquarium.id }
+            })
+          }
+        })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 48 })
+      .position({ x: 0, y: 0 })
+
+      // 底部鱼缸信息
+      Column() {
+        Text(this.aquarium?.name || '我的鱼缸')
           .fontSize(24)
-          .fontColor($r('app.color.text_primary'))
+          .fontWeight(FontWeight.Bold)
+          .fontColor(Color.White)
+        Row() {
+          Text(this.aquarium?.volume || '0L')
+            .fontSize(14)
+            .fontColor(Color.White)
+            .opacity(0.8)
+          Text(' · ')
+            .fontSize(14)
+            .fontColor(Color.White)
+            .opacity(0.8)
+          Text(this.aquarium?.type || '淡水')
+            .fontSize(14)
+            .fontColor(Color.White)
+            .opacity(0.8)
+          Text(' · ')
+            .fontSize(14)
+            .fontColor(Color.White)
+            .opacity(0.8)
+          Text(this.aquarium?.temperature || '26°C')
+            .fontSize(14)
+            .fontColor(Color.White)
+            .opacity(0.8)
+        }
+        .margin({ top: 4 })
       }
-      .width(40)
-      .height(40)
-      .justifyContent(FlexAlign.Center)
-      .onClick(() => {
-        router.back()
-      })
-
-      Text('水族箱报告')
-        .fontSize(18)
-        .fontWeight(FontWeight.Bold)
-        .fontColor($r('app.color.text_primary'))
-        .layoutWeight(1)
-        .textAlign(TextAlign.Center)
-
-      Row() {
-        Text('✏️')
-          .fontSize(20)
-          .fontColor($r('app.color.primary'))
-      }
-      .width(40)
-      .height(40)
-      .justifyContent(FlexAlign.Center)
-      .onClick(() => {
-        router.pushUrl({ url: 'pages/aquarium/AquariumEditPage' })
-      })
+      .width('100%')
+      .padding({ left: 16, right: 16, bottom: 16 })
+      .alignItems(HorizontalAlign.Start)
+      .position({ x: 0, y: '100%' })
+      .translate({ y: '-100%' })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+    .height(220)
   }
 
   @Builder
@@ -92,7 +187,7 @@ struct AquariumReportPage {
     .backgroundColor($r('app.color.surface'))
     .borderRadius(12)
     .padding(4)
-    .margin({ top: 16 })
+    .margin({ left: 16, right: 16, top: 16 })
   }
 
   @Builder
@@ -148,7 +243,7 @@ struct AquariumReportPage {
       .borderRadius(16)
     }
     .width('100%')
-    .margin({ top: 24 })
+    .margin({ top: 16 })
   }
 
   @Builder

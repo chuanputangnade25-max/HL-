@@ -1,5 +1,5 @@
 // 鱼缸列表页面
-import { router } from '@kit.ArkUI'
+import { router, promptAction } from '@kit.ArkUI'
 import { AquariumData, aquariumStore } from '../../model/AquariumModel'
 
 @Entry
@@ -8,6 +8,8 @@ struct AquariumListPage {
   @State aquariums: AquariumData[] = []
   @State totalFish: number = 0
   @State totalVolume: number = 0
+  @State isEditMode: boolean = false
+  @State selectedIds: number[] = []
 
   aboutToAppear() {
     this.loadData()
@@ -66,15 +68,22 @@ struct AquariumListPage {
         .textAlign(TextAlign.Center)
 
       Row() {
-        Text('➕')
+        Text('🗑️')
           .fontSize(20)
-          .fontColor($r('app.color.primary'))
+          .fontColor(this.isEditMode ? $r('app.color.error') : $r('app.color.text_primary'))
       }
       .width(40)
       .height(40)
       .justifyContent(FlexAlign.Center)
       .onClick(() => {
-        router.pushUrl({ url: 'pages/aquarium/AquariumEditPage' })
+        if (this.isEditMode) {
+          // 退出编辑模式
+          this.isEditMode = false
+          this.selectedIds = []
+        } else {
+          // 进入编辑模式
+          this.isEditMode = true
+        }
       })
     }
     .width('100%')
@@ -134,13 +143,48 @@ struct AquariumListPage {
   @Builder
   AquariumCard(data: AquariumData) {
     Row() {
+      // 编辑模式下显示选择框
+      if (this.isEditMode) {
+        Checkbox()
+          .select(this.selectedIds.includes(data.id))
+          .selectedColor($r('app.color.primary'))
+          .width(24)
+          .height(24)
+          .margin({ right: 12 })
+          .onChange((value: boolean) => {
+            if (value) {
+              this.selectedIds.push(data.id)
+            } else {
+              this.selectedIds = this.selectedIds.filter((id: number) => id !== data.id)
+            }
+          })
+      }
+
       // 左侧图片区域
       Stack() {
-        Column()
-          .width(80)
-          .height(80)
-          .backgroundColor($r('app.color.card_highlight'))
-          .borderRadius(16)
+        if (data.coverImage && data.coverImage.length > 0) {
+          if (data.coverImage.startsWith('resource://')) {
+            // 使用资源图片
+            Image($r('app.media.OIP'))
+              .width(80)
+              .height(80)
+              .objectFit(ImageFit.Cover)
+              .borderRadius(16)
+          } else {
+            // 用户选择的照片
+            Image(data.coverImage)
+              .width(80)
+              .height(80)
+              .objectFit(ImageFit.Cover)
+              .borderRadius(16)
+          }
+        } else {
+          Column()
+            .width(80)
+            .height(80)
+            .backgroundColor($r('app.color.card_highlight'))
+            .borderRadius(16)
+        }
         Text(data.type)
           .fontSize(10)
           .fontColor($r('app.color.text_primary'))
@@ -196,7 +240,16 @@ struct AquariumListPage {
     .borderRadius(20)
     .margin({ bottom: 16 })
     .onClick(() => {
-      router.pushUrl({ url: 'pages/aquarium/AquariumReportPage' })
+      if (this.isEditMode) {
+        // 编辑模式下点击切换选中状态
+        if (this.selectedIds.includes(data.id)) {
+          this.selectedIds = this.selectedIds.filter((id: number) => id !== data.id)
+        } else {
+          this.selectedIds.push(data.id)
+        }
+      } else {
+        router.pushUrl({ url: 'pages/aquarium/AquariumReportPage', params: { aquariumId: data.id } })
+      }
     })
   }
 
@@ -215,25 +268,66 @@ struct AquariumListPage {
   @Builder
   AddButton() {
     Column() {
-      Button() {
-        Row() {
-          Text('➕').fontSize(20).fontColor($r('app.color.background'))
-          Text('添加新鱼缸')
-            .fontSize(16)
-            .fontWeight(FontWeight.Bold)
-            .fontColor($r('app.color.background'))
-            .margin({ left: 8 })
+      if (this.isEditMode) {
+        // 编辑模式下显示删除按钮
+        Button() {
+          Row() {
+            Text('🗑️').fontSize(20).fontColor(Color.White)
+            Text(`删除选中 (${this.selectedIds.length})`)
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+              .margin({ left: 8 })
+          }
         }
-      }
-      .width('100%')
-      .height(56)
-      .backgroundColor($r('app.color.primary'))
-      .borderRadius(16)
-      .onClick(() => {
-        router.pushUrl({ url: 'pages/aquarium/AquariumEditPage' }).then(() => {
-          // 返回时刷新数据
+        .width('100%')
+        .height(56)
+        .backgroundColor(this.selectedIds.length > 0 ? $r('app.color.error') : '#666666')
+        .borderRadius(16)
+        .enabled(this.selectedIds.length > 0)
+        .onClick(() => {
+          promptAction.showDialog({
+            title: '确认删除',
+            message: `确定要删除选中的 ${this.selectedIds.length} 个鱼缸吗？`,
+            buttons: [
+              { text: '取消', color: '#666666' },
+              { text: '删除', color: '#ef4444' }
+            ]
+          }).then((result) => {
+            if (result.index === 1) {
+              // 执行删除
+              for (let i = 0; i < this.selectedIds.length; i++) {
+                aquariumStore.deleteAquarium(this.selectedIds[i])
+              }
+              this.selectedIds = []
+              this.isEditMode = false
+              this.loadData()
+              promptAction.showToast({ message: '删除成功', duration: 2000 })
+            }
+          })
         })
-      })
+      } else {
+        // 正常模式下显示添加按钮
+        Button() {
+          Row() {
+            Text('➕').fontSize(20).fontColor($r('app.color.background'))
+            Text('添加新鱼缸')
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.background'))
+              .margin({ left: 8 })
+          }
+        }
+        .width('100%')
+        .height(56)
+        .backgroundColor($r('app.color.primary'))
+        .borderRadius(16)
+        .onClick(() => {
+          router.pushUrl({ url: 'pages/aquarium/AquariumEditPage' }).then(() => {
+            // 返回时刷新数据
+          })
+        })
+      }
     }
     .width('100%')
     .padding({ left: 16, right: 16, bottom: 32 })

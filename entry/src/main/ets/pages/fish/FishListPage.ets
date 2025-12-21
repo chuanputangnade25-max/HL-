@@ -385,7 +385,10 @@ struct FishListPage {
       .height(40)
       .justifyContent(FlexAlign.Center)
       .onClick(() => {
-        router.back()
+        // 只有在列表状态时才响应返回
+        if (!this.isDetailShow) {
+          router.back()
+        }
       })
 
       Column() {

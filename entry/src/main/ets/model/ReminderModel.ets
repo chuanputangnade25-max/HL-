@@ -417,6 +417,60 @@ class ReminderStore {
     return this.tempTasks.filter((t: TempTask) => t.date === todayStr)
   }
 
+  // 获取即将待办的临时任务（1小时内）
+  public getUpcomingTempTasks(): TempTask[] {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`
+
+    // 计算1小时后的时间
+    const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000)
+    const laterHour = oneHourLater.getHours()
+    const laterMinute = oneHourLater.getMinutes()
+    const laterTimeStr = `${laterHour.toString().padStart(2, '0')}:${laterMinute.toString().padStart(2, '0')}`
+
+    const todayTempTasks = this.getTodayTempTasks()
+    return todayTempTasks.filter((t: TempTask): boolean => {
+      // 任务时间在当前时间到1小时后之间，且未完成
+      return t.time >= currentTimeStr && t.time <= laterTimeStr && !t.isCompleted
+    })
+  }
+
+  // 获取今日待办的临时任务（不包括即将待办和逾期）
+  public getTodayLaterTempTasks(): TempTask[] {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`
+
+    // 计算1小时后的时间
+    const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000)
+    const laterHour = oneHourLater.getHours()
+    const laterMinute = oneHourLater.getMinutes()
+    const laterTimeStr = `${laterHour.toString().padStart(2, '0')}:${laterMinute.toString().padStart(2, '0')}`
+
+    const todayTempTasks = this.getTodayTempTasks()
+    return todayTempTasks.filter((t: TempTask): boolean => {
+      // 任务时间在1小时后，或者已完成（不包括逾期的）
+      return (t.time > laterTimeStr || t.isCompleted) && t.time >= currentTimeStr
+    })
+  }
+
+  // 获取逾期的临时任务
+  public getOverdueTempTasks(): TempTask[] {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`
+
+    const todayTempTasks = this.getTodayTempTasks()
+    return todayTempTasks.filter((t: TempTask): boolean => {
+      // 任务时间已过且未完成
+      return t.time < currentTimeStr && !t.isCompleted
+    })
+  }
+
   // 完成临时任务
   public completeTempTask(id: number): void {
     const task = this.tempTasks.find((t: TempTask) => t.id === id)
@@ -725,15 +779,18 @@ class ReminderStore {
   public getTasksForDate(year: number, month: number, day: number): ScheduledTask[] {
     const tasks: ScheduledTask[] = []
     const enabledReminders = this.getEnabledReminders()
+    const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`
 
     for (let i = 0; i < enabledReminders.length; i++) {
       const reminder = enabledReminders[i]
       if (this.isReminderOnDate(reminder, year, month, day)) {
-        // 获取鱼缸名称
+        // 获取鱼缸名称和ID
         let aquariumName = '所有鱼缸'
+        let aquariumId = 0
         if (reminder.aquariumIds.length > 0) {
+          aquariumId = reminder.aquariumIds[0]
           // 从 aquariumStore 获取真实鱼缸名称
-          const aquarium = aquariumStore.getAquariumById(reminder.aquariumIds[0])
+          const aquarium = aquariumStore.getAquariumById(aquariumId)
           if (aquarium) {
             aquariumName = aquarium.name
           }
@@ -742,12 +799,16 @@ class ReminderStore {
         // 为每个时间点创建任务
         for (let j = 0; j < reminder.times.length; j++) {
           const time = reminder.times[j]
+          // 检查任务是否已完成
+          const taskKey = this.generateTaskKey(dateStr, reminder.id, time, aquariumId)
+          const isCompleted = this.completedTasks.has(taskKey)
+
           const task = new ScheduledTask(
             reminder.icon,
             reminder.name,
             time,
             reminder.iconColor,
-            false,
+            isCompleted,
             aquariumName
           )
           tasks.push(task)
