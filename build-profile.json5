@@ -1,0 +1,56 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "storeFile": "H:/证书3/.p12",
+          "storePassword": "0000001EF1A829E92EDAC2B91147E6AACC9B35EEFDB3F2D545088C9CF8007963FA188353B5B4AAF9EBF243418A98",
+          "keyAlias": "yyb",
+          "keyPassword": "0000001E4E5B85E07210840F055539C5564FBBA10097879736F04429148D82CBF392F0401EB0C31C2E06C208C71E",
+          "signAlg": "SHA256withECDSA",
+          "profile": "H:/证书3/yyb调试Debug.p7b",
+          "certpath": "H:/证书3/yyb调试.cer"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "targetSdkVersion": "6.0.1(21)",
+        "compatibleSdkVersion": "5.0.5(17)",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug",
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

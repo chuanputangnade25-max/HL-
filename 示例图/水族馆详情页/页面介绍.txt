@@ -1,0 +1,1 @@
+Aquarium Details - Overview: This screen offers a detailed view of a selected aquarium, featuring tabbed navigation for overview, fish, equipment, and logs, with the overview tab displaying essential water parameters and maintenance records.

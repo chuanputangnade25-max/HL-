@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Fish Species List</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#36e27b",
+                        "background-light": "#f6f8f7",
+                        "background-dark": "#112117",
+                        "surface-dark": "#1C2A22",
+                        "surface-light": "#ffffff",
+                    },
+                    fontFamily: {
+                        "display": ["Lexend", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>.no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark text-[#111518] dark:text-white font-display overflow-x-hidden transition-colors duration-200">
+<div class="relative flex h-full min-h-screen w-full flex-col max-w-md mx-auto border-x border-neutral-200 dark:border-neutral-800 bg-background-light dark:bg-background-dark pb-24">
+<header class="px-4 pt-8 pb-2 sticky top-0 z-10 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-md">
+<h1 class="text-3xl font-bold leading-tight tracking-tight text-[#111518] dark:text-white">Species Library</h1>
+</header>
+<div class="px-4 py-3">
+<div class="flex gap-2">
+<label class="flex flex-col w-full">
+<div class="flex w-full items-center rounded-xl h-12 bg-surface-light dark:bg-surface-dark shadow-sm border border-neutral-200 dark:border-none">
+<div class="flex items-center justify-center pl-4 pr-2 text-[#9eb7a8]">
+<span class="material-symbols-outlined text-[24px]">search</span>
+</div>
+<input class="flex w-full flex-1 bg-transparent border-none focus:ring-0 text-base font-normal text-[#111518] dark:text-white placeholder:text-[#6b7280] dark:placeholder:text-[#9eb7a8] h-full" placeholder="Search species..." type="text"/>
+</div>
+</label>
+<button class="flex items-center justify-center h-12 w-12 rounded-xl bg-surface-light dark:bg-surface-dark shadow-sm border border-neutral-200 dark:border-none text-[#111518] dark:text-white shrink-0">
+<span class="material-symbols-outlined">tune</span>
+</button>
+</div>
+</div>
+<div class="flex gap-3 px-4 py-2 overflow-x-auto no-scrollbar mask-gradient">
+<button class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full bg-primary px-5 shadow-md shadow-primary/20">
+<span class="text-[#052e16] text-sm font-semibold">All</span>
+</button>
+<button class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full bg-surface-light dark:bg-surface-dark border border-neutral-200 dark:border-neutral-800 px-5">
+<span class="text-[#111518] dark:text-white text-sm font-medium">Freshwater</span>
+</button>
+<button class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full bg-surface-light dark:bg-surface-dark border border-neutral-200 dark:border-neutral-800 px-5">
+<span class="text-[#111518] dark:text-white text-sm font-medium">Saltwater</span>
+</button>
+<button class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full bg-surface-light dark:bg-surface-dark border border-neutral-200 dark:border-neutral-800 px-5">
+<span class="text-[#111518] dark:text-white text-sm font-medium">Small</span>
+</button>
+<button class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full bg-surface-light dark:bg-surface-dark border border-neutral-200 dark:border-neutral-800 px-5">
+<span class="text-[#111518] dark:text-white text-sm font-medium">Medium</span>
+</button>
+<button class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full bg-surface-light dark:bg-surface-dark border border-neutral-200 dark:border-neutral-800 px-5">
+<span class="text-[#111518] dark:text-white text-sm font-medium">Large</span>
+</button>
+<button class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full bg-surface-light dark:bg-surface-dark border border-neutral-200 dark:border-neutral-800 px-5">
+<span class="text-[#111518] dark:text-white text-sm font-medium">Peaceful</span>
+</button>
+<button class="flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full bg-surface-light dark:bg-surface-dark border border-neutral-200 dark:border-neutral-800 px-5">
+<span class="text-[#111518] dark:text-white text-sm font-medium">Beginner</span>
+</button>
+</div>
+<div class="h-4"></div>
+<div class="flex flex-col gap-3 px-4">
+<div class="group flex gap-4 p-3 bg-surface-light dark:bg-surface-dark rounded-xl items-center cursor-pointer hover:bg-neutral-50 dark:hover:bg-[#23332a] transition-colors shadow-sm border border-neutral-100 dark:border-none">
+<div class="relative shrink-0">
+<div class="bg-center bg-no-repeat bg-cover rounded-lg size-[70px] shadow-sm" data-alt="School of bright blue and red neon tetra fish swimming" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuACqVKdyZdDBCt-nbjdH4b17JyW0p3N-UOfiAgBVjb53d8mfOeSo2e1d3H8F0hCYky6q81WVuIOza2wQH3CC45LdKFF8Tw9EiA9cpYQXhWm0dNCr42bV6N-7eG5untSted8EaqqH-c2K2Skd1MdeGa9hdR5o8a4AIytbSnrkifXZCqAzJgLn1-bPpBd7RhnfoxjsDfurN2ldYP_wSTok3r0-Hj10F0AOR49eoFr53vODCb4Rf53LwXje1ChyuT9vP-KUOe91W8s4Vc");'>
+</div>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<h3 class="text-[#111518] dark:text-white text-base font-semibold leading-tight">Neon Tetra</h3>
+<p class="text-primary text-xs font-medium uppercase tracking-wide mt-1">Community Safe</p>
+<p class="text-[#6b7280] dark:text-[#9eb7a8] text-sm font-normal italic mt-0.5">Paracheirodon innesi</p>
+</div>
+<div class="shrink-0 text-neutral-400 group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined">chevron_right</span>
+</div>
+</div>
+<div class="group flex gap-4 p-3 bg-surface-light dark:bg-surface-dark rounded-xl items-center cursor-pointer hover:bg-neutral-50 dark:hover:bg-[#23332a] transition-colors shadow-sm border border-neutral-100 dark:border-none">
+<div class="relative shrink-0">
+<div class="bg-center bg-no-repeat bg-cover rounded-lg size-[70px] shadow-sm" data-alt="Vibrant red and blue Betta fish displaying fins" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAWldO6qjEusNzVwXd6IvsmgQmHfG7WeGdEPJhrNu6GE5LpXbcgmtYsO_tLbFHo8qk7I8XgNlSWi9d7FBYuRpEiOPqChBy_RH1UZT4HWHoKyPSQWBfEgdCH3wVn5sMZi9LiHvoSDLgUZPm-qCn-_ak2F7RTwxRpDXhPXzYCiSexJBx3Cb0IeqclzWS_gtadyjaPrG0GSyDZ_bge6t_6GkG0cti6C9Qg_O-bcCn3OrXsAE1mwgpibEZAXfJXldvFU-s1gj0KYgRLZrI");'>
+</div>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<h3 class="text-[#111518] dark:text-white text-base font-semibold leading-tight">Betta Splendens</h3>
+<p class="text-orange-400 text-xs font-medium uppercase tracking-wide mt-1">Solitary</p>
+<p class="text-[#6b7280] dark:text-[#9eb7a8] text-sm font-normal italic mt-0.5">Siamese fighting fish</p>
+</div>
+<div class="shrink-0 text-neutral-400 group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined">chevron_right</span>
+</div>
+</div>
+<div class="group flex gap-4 p-3 bg-surface-light dark:bg-surface-dark rounded-xl items-center cursor-pointer hover:bg-neutral-50 dark:hover:bg-[#23332a] transition-colors shadow-sm border border-neutral-100 dark:border-none">
+<div class="relative shrink-0">
+<div class="bg-center bg-no-repeat bg-cover rounded-lg size-[70px] shadow-sm" data-alt="Large orange Oscar fish swimming in dark water" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAy8heQRoYBg7LEhSu5WR7FlNXsuoNzTpBrd_7RhBzQTO8zT5M_JAtfnRUxJSOtozbvrJ55mDZWMF5EnFQFSDXCEr9G0aeq8X44VPSLr944XtzWm5tkgFrh52Qv3zDc4OGYTijBNpaJzw_qqs8noC_4jlUHLadyrBmDE3KZid4lJmQj_EOgvIhwhTX1bLaVgss0kgctpOa84hLl1HPC6kFd1JCGKN2I7_4ABtC71JYOKD4CjFCE105tv1HcJ7r8goyxBQO97PF0_Uw");'>
+</div>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<h3 class="text-[#111518] dark:text-white text-base font-semibold leading-tight">Oscar Cichlid</h3>
+<p class="text-red-400 text-xs font-medium uppercase tracking-wide mt-1">Aggressive</p>
+<p class="text-[#6b7280] dark:text-[#9eb7a8] text-sm font-normal italic mt-0.5">Astronotus ocellatus</p>
+</div>
+<div class="shrink-0 text-neutral-400 group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined">chevron_right</span>
+</div>
+</div>
+<div class="group flex gap-4 p-3 bg-surface-light dark:bg-surface-dark rounded-xl items-center cursor-pointer hover:bg-neutral-50 dark:hover:bg-[#23332a] transition-colors shadow-sm border border-neutral-100 dark:border-none">
+<div class="relative shrink-0">
+<div class="bg-center bg-no-repeat bg-cover rounded-lg size-[70px] shadow-sm" data-alt="Patterned Corydoras catfish resting on substrate" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBl8hUCyIpu8R_mwgJReuqQXLnTFHVMBdJqpSsLYModuqJntnXpnmlHyZS0GfMbojqWqIEKtNn1owK5P8UC2dNJ8cmWMJzXNlEjIcQA7gNWYr6xSiRpU-8Mb3i2n-KmgqC1EE4vs9cuPWkaFJJrr5ypcLVasB8wiJJ6e7hypy3owcVcGCJCV6ydsjztzq8BM6bqMnrsJkui2LONj3RTxHY_Azd2LIZH0QwCjwUqg65-v2y8iGNgRqRYgo4mDhnyuSQqGzQGLUAnAfg");'>
+</div>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<h3 class="text-[#111518] dark:text-white text-base font-semibold leading-tight">Cory Catfish</h3>
+<p class="text-blue-400 text-xs font-medium uppercase tracking-wide mt-1">Bottom Dweller</p>
+<p class="text-[#6b7280] dark:text-[#9eb7a8] text-sm font-normal italic mt-0.5">Corydoras</p>
+</div>
+<div class="shrink-0 text-neutral-400 group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined">chevron_right</span>
+</div>
+</div>
+<div class="group flex gap-4 p-3 bg-surface-light dark:bg-surface-dark rounded-xl items-center cursor-pointer hover:bg-neutral-50 dark:hover:bg-[#23332a] transition-colors shadow-sm border border-neutral-100 dark:border-none">
+<div class="relative shrink-0">
+<div class="bg-center bg-no-repeat bg-cover rounded-lg size-[70px] shadow-sm" data-alt="Elegant Angelfish with long fins" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDFjtAnm4XikSrCK0sNmV_L5HQn46ebtVqq3Y8qCX5aHQio1JXbRVRNRuPy24fpZHQ7ljrApoMFn21v_CWMq6JO3Asa5OZOPHbLN7t7cq3Yo_BWyCf20cf140z3LAyljjdZLxta8XGHVSL5zX86DB9RqWlJz0VJKm0rRDgDgXuTzAcMUw3rhtn9x193Maj7NOTNBlTVtz1m0B2n6Bym1BFaWPfzjtXzsFuZCzvnWsnTA5ZYAxK1PuFUFF2FjT1qe__is26bAiMtZ_c");'>
+</div>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<h3 class="text-[#111518] dark:text-white text-base font-semibold leading-tight">Angelfish</h3>
+<p class="text-yellow-400 text-xs font-medium uppercase tracking-wide mt-1">Semi-Aggressive</p>
+<p class="text-[#6b7280] dark:text-[#9eb7a8] text-sm font-normal italic mt-0.5">Pterophyllum scalare</p>
+</div>
+<div class="shrink-0 text-neutral-400 group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined">chevron_right</span>
+</div>
+</div>
+<div class="group flex gap-4 p-3 bg-surface-light dark:bg-surface-dark rounded-xl items-center cursor-pointer hover:bg-neutral-50 dark:hover:bg-[#23332a] transition-colors shadow-sm border border-neutral-100 dark:border-none">
+<div class="relative shrink-0">
+<div class="bg-center bg-no-repeat bg-cover rounded-lg size-[70px] shadow-sm" data-alt="Colorful Guppy fish with large tail" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBX_Pb9THtssR2HmFWyfPpXURamoPf-9x2SzGCHhtBtrnFGUNw0LMr1STiRFbxkMYFEk8XmGfbP6Sa-QLfhmUQfU_yYeYOMlv5umZwkyAlxNTAKat0rZC8JmSt59QkvKEgv7mVGEXPbi285RL-mFKRDk932ejVDs_hKBCC-w_aaHyU5ZT6LF_rezd9R3t6l-JkDEelCsdjjUGrb-qY9S7pFzEOaCdLmqpk2mhFelD3n1VWJGvj6J8_qMUd5Wk8kpgrxZoOMNDpG5N8");'>
+</div>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<h3 class="text-[#111518] dark:text-white text-base font-semibold leading-tight">Guppy</h3>
+<p class="text-primary text-xs font-medium uppercase tracking-wide mt-1">Beginner Friendly</p>
+<p class="text-[#6b7280] dark:text-[#9eb7a8] text-sm font-normal italic mt-0.5">Poecilia reticulata</p>
+</div>
+<div class="shrink-0 text-neutral-400 group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined">chevron_right</span>
+</div>
+</div>
+</div>
+<nav class="fixed bottom-0 w-full max-w-md bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-lg border-t border-neutral-200 dark:border-neutral-800 pb-5 pt-3 px-6 z-30">
+<div class="flex justify-between items-end">
+<div class="flex flex-col items-center gap-1 group cursor-pointer text-[#6b7280] dark:text-[#9eb7a8] hover:text-primary dark:hover:text-primary">
+<span class="material-symbols-outlined">home</span>
+<span class="text-[10px] font-medium">Home</span>
+</div>
+<div class="flex flex-col items-center gap-1 group cursor-pointer text-primary">
+<span class="material-symbols-outlined fill-current">grid_view</span>
+<span class="text-[10px] font-medium">Library</span>
+</div>
+<div class="flex flex-col items-center gap-1 group cursor-pointer text-[#6b7280] dark:text-[#9eb7a8] hover:text-primary dark:hover:text-primary">
+<span class="material-symbols-outlined">water_drop</span>
+<span class="text-[10px] font-medium">My Tank</span>
+</div>
+<div class="flex flex-col items-center gap-1 group cursor-pointer text-[#6b7280] dark:text-[#9eb7a8] hover:text-primary dark:hover:text-primary">
+<span class="material-symbols-outlined">settings</span>
+<span class="text-[10px] font-medium">Settings</span>
+</div>
+</div>
+</nav>
+</div>
+</body></html>

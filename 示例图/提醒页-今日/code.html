@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Reminder Center - Aquarium Manager</title>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Icons -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Config -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#36e27b",
+                        "background-light": "#f6f8f7",
+                        "background-dark": "#112117",
+                        "surface-dark": "#1c2a23",
+                        "surface-light": "#ffffff",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"],
+                        "body": ["Noto Sans", "sans-serif"]
+                    },
+                    borderRadius: { "DEFAULT": "1rem", "lg": "1.5rem", "xl": "2rem", "2xl": "3rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+<style>
+        /* Custom Scrollbar for cleaner look on web preview */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #36e27b40;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #36e27b;
+        }
+        
+        /* Hide radio inputs but keep functionality */
+        .tab-input:checked + .tab-label {
+            background-color: #36e27b;
+            color: #112117;
+            font-weight: 600;
+        }
+        .tab-input:not(:checked) + .tab-label {
+            color: #9eb7a8;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark font-display text-gray-900 dark:text-white min-h-screen flex flex-col overflow-x-hidden antialiased">
+<!-- Top App Bar -->
+<header class="sticky top-0 z-20 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b border-gray-200 dark:border-gray-800">
+<button class="flex items-center justify-center p-2 rounded-full hover:bg-gray-200 dark:hover:bg-[#29382f] transition-colors">
+<span class="material-symbols-outlined text-gray-900 dark:text-white" style="font-size: 24px;">arrow_back</span>
+</button>
+<h1 class="text-lg font-bold tracking-tight">Reminder Center</h1>
+<button class="text-primary font-bold text-sm hover:opacity-80 transition-opacity">
+            Edit
+        </button>
+</header>
+<!-- Content Container -->
+<main class="flex-1 w-full max-w-md mx-auto flex flex-col pb-24">
+<!-- Segmented Buttons (Tabs) -->
+<div class="px-4 py-4 sticky top-[60px] z-10 bg-background-light dark:bg-background-dark">
+<div class="flex h-12 w-full items-center justify-center rounded-full bg-gray-200 dark:bg-[#29382f] p-1 shadow-inner">
+<label class="relative flex-1 cursor-pointer h-full">
+<input checked="" class="peer sr-only tab-input" name="view-tab" type="radio"/>
+<div class="tab-label flex h-full w-full items-center justify-center rounded-full transition-all duration-200 ease-in-out text-sm">
+                        Today
+                    </div>
+</label>
+<label class="relative flex-1 cursor-pointer h-full">
+<input class="peer sr-only tab-input" name="view-tab" type="radio"/>
+<div class="tab-label flex h-full w-full items-center justify-center rounded-full transition-all duration-200 ease-in-out text-sm">
+                        This Week
+                    </div>
+</label>
+<label class="relative flex-1 cursor-pointer h-full">
+<input class="peer sr-only tab-input" name="view-tab" type="radio"/>
+<div class="tab-label flex h-full w-full items-center justify-center rounded-full transition-all duration-200 ease-in-out text-sm">
+                        Settings
+                    </div>
+</label>
+</div>
+</div>
+<!-- Section: Overdue Tasks -->
+<section class="mb-6">
+<div class="px-4 pb-2 pt-2 flex items-center justify-between">
+<h3 class="text-lg font-bold text-red-500 flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">warning</span>
+                    Overdue
+                </h3>
+</div>
+<div class="flex flex-col gap-3 px-4">
+<!-- Overdue Item 1 -->
+<div class="group relative flex items-center justify-between gap-4 rounded-2xl bg-surface-light dark:bg-surface-dark p-4 shadow-sm border border-red-500/20 dark:border-red-500/10">
+<div class="flex items-center gap-4">
+<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-500">
+<span class="material-symbols-outlined">water_drop</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-gray-900 dark:text-white leading-tight">Water Change</p>
+<p class="text-sm font-medium text-red-500 mt-1">1 day overdue • Living Room 60L Tank</p>
+</div>
+</div>
+<div class="shrink-0 relative z-10">
+<input class="h-6 w-6 rounded-full border-2 border-gray-300 dark:border-gray-600 bg-transparent text-primary focus:ring-0 focus:ring-offset-0 transition-all cursor-pointer" type="checkbox"/>
+</div>
+</div>
+</div>
+</section>
+<!-- Section: Today's To-Dos -->
+<section class="mb-6">
+<div class="px-4 pb-2 pt-2">
+<h3 class="text-lg font-bold text-gray-900 dark:text-white">Today's To-Dos</h3>
+</div>
+<div class="flex flex-col gap-3 px-4">
+<!-- Task Item 1 -->
+<div class="group relative flex items-center justify-between gap-4 rounded-2xl bg-surface-light dark:bg-surface-dark p-4 shadow-sm border border-transparent hover:border-primary/20 transition-colors">
+<div class="flex items-center gap-4">
+<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+<span class="material-symbols-outlined">restaurant</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-gray-900 dark:text-white leading-tight">Morning Feed</p>
+<p class="text-sm text-gray-500 dark:text-[#9eb7a8] mt-1">08:00 AM • Community Tank</p>
+</div>
+</div>
+<div class="shrink-0">
+<input class="h-6 w-6 rounded-full border-2 border-gray-300 dark:border-gray-600 bg-transparent text-primary focus:ring-0 focus:ring-offset-0 transition-all cursor-pointer" type="checkbox"/>
+</div>
+</div>
+<!-- Task Item 2 -->
+<div class="group relative flex items-center justify-between gap-4 rounded-2xl bg-surface-light dark:bg-surface-dark p-4 shadow-sm border border-transparent hover:border-primary/20 transition-colors">
+<div class="flex items-center gap-4">
+<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-400">
+<span class="material-symbols-outlined">science</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-gray-900 dark:text-white leading-tight">CO2 Check</p>
+<p class="text-sm text-gray-500 dark:text-[#9eb7a8] mt-1">12:00 PM • Planted Nano</p>
+</div>
+</div>
+<div class="shrink-0">
+<input class="h-6 w-6 rounded-full border-2 border-gray-300 dark:border-gray-600 bg-transparent text-primary focus:ring-0 focus:ring-offset-0 transition-all cursor-pointer" type="checkbox"/>
+</div>
+</div>
+<!-- Task Item 3 -->
+<div class="group relative flex items-center justify-between gap-4 rounded-2xl bg-surface-light dark:bg-surface-dark p-4 shadow-sm border border-transparent hover:border-primary/20 transition-colors">
+<div class="flex items-center gap-4">
+<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-purple-400">
+<span class="material-symbols-outlined">medication</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-gray-900 dark:text-white leading-tight">Dose Fertilizer</p>
+<p class="text-sm text-gray-500 dark:text-[#9eb7a8] mt-1">06:00 PM • Shrimp Tank</p>
+</div>
+</div>
+<div class="shrink-0">
+<input class="h-6 w-6 rounded-full border-2 border-gray-300 dark:border-gray-600 bg-transparent text-primary focus:ring-0 focus:ring-offset-0 transition-all cursor-pointer" type="checkbox"/>
+</div>
+</div>
+</div>
+</section>
+<!-- Section: Coming Up -->
+<section class="mb-6 opacity-60 hover:opacity-100 transition-opacity">
+<div class="px-4 pb-2 pt-2 flex items-center justify-between">
+<h3 class="text-lg font-bold text-gray-900 dark:text-white">Tomorrow</h3>
+<span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-[#9eb7a8]">Oct 24</span>
+</div>
+<div class="flex flex-col gap-3 px-4">
+<!-- Task Item Future -->
+<div class="group relative flex items-center justify-between gap-4 rounded-2xl bg-surface-light dark:bg-surface-dark p-4 shadow-sm">
+<div class="flex items-center gap-4 opacity-70">
+<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-200 dark:bg-[#29382f] text-gray-500 dark:text-gray-400">
+<span class="material-symbols-outlined text-[20px]">cleaning_services</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-medium text-gray-900 dark:text-white leading-tight">Clean Filter Media</p>
+<p class="text-xs text-gray-500 dark:text-[#9eb7a8] mt-1">All Tanks</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Empty State Illustration Placeholder (Optional, for context) -->
+<div class="mx-4 mt-8 p-6 rounded-3xl bg-surface-light dark:bg-[#1a2e24] flex flex-col items-center text-center border border-dashed border-primary/30">
+<div class="bg-primary/20 p-4 rounded-full mb-3">
+<span class="material-symbols-outlined text-primary text-3xl">add_task</span>
+</div>
+<p class="text-sm text-gray-600 dark:text-[#9eb7a8] mb-4">Need to add a one-off task for today?</p>
+<button class="w-full py-3 rounded-xl bg-primary text-background-dark font-bold text-sm hover:bg-primary/90 transition-colors">
+                Quick Add Task
+            </button>
+</div>
+</main>
+<!-- Floating Action Button -->
+<button class="fixed bottom-6 right-6 h-14 w-14 rounded-full bg-primary text-background-dark shadow-lg shadow-primary/30 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform z-50">
+<span class="material-symbols-outlined" style="font-size: 28px;">add</span>
+</button>
+<!-- Bottom Navigation (Simulated for context) -->
+<nav class="fixed bottom-0 w-full bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 pb-safe pt-2 px-6 flex justify-between items-center z-40 hidden md:flex">
+<!-- This is hidden on small screens to prioritize the phone view requested, but included for completeness if viewed larger -->
+</nav>
+<!-- "This Week" Content Preview (Hidden by default, shown conceptually via tabs) -->
+<!-- "Settings" Content Preview (Hidden by default) -->
+</body></html>

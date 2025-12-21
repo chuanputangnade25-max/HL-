@@ -1,0 +1,1 @@
+Disease Diagnosis: This screen allows users to select multiple symptoms their fish are exhibiting, then provides possible disease causes, triggers, treatment suggestions, and isolation advice.

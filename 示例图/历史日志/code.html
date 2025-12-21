@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>History Log</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+            extend: {
+                colors: {
+                "primary": "#36e27b",
+                "background-light": "#f6f8f7",
+                "background-dark": "#112117",
+                "surface-dark": "#1C2A22", 
+                "surface-light": "#ffffff",
+                },
+                fontFamily: {
+                "display": ["Lexend", "sans-serif"]
+                },
+                borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+            },
+            },
+        }
+    </script>
+<style>
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+<style>
+        body {
+          min-height: max(884px, 100dvh);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark font-display text-gray-900 dark:text-white antialiased selection:bg-primary selection:text-black">
+<div class="relative flex h-auto min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl">
+<header class="sticky top-0 z-50 flex items-center bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-md p-4 pb-2 justify-between border-b border-gray-200 dark:border-gray-800">
+<div class="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors cursor-pointer text-gray-900 dark:text-white">
+<span class="material-symbols-outlined">arrow_back</span>
+</div>
+<h2 class="text-lg font-bold leading-tight tracking-tight flex-1 text-center">History Log</h2>
+<div class="flex w-10 items-center justify-end cursor-pointer text-primary hover:text-primary/80 transition-colors">
+<span class="material-symbols-outlined">search</span>
+</div>
+</header>
+<main class="flex-1 flex flex-col p-4 gap-6">
+<div class="w-full overflow-x-auto hide-scrollbar -mx-4 px-4 pb-2">
+<div class="flex gap-2">
+<button class="flex items-center justify-center px-4 py-2 rounded-full bg-primary text-black font-semibold text-sm whitespace-nowrap shadow-sm">
+                        All
+                    </button>
+<button class="flex items-center justify-center px-4 py-2 rounded-full bg-white dark:bg-surface-dark border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 font-medium text-sm whitespace-nowrap hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                        Water Change
+                    </button>
+<button class="flex items-center justify-center px-4 py-2 rounded-full bg-white dark:bg-surface-dark border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 font-medium text-sm whitespace-nowrap hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                        Feeding
+                    </button>
+<button class="flex items-center justify-center px-4 py-2 rounded-full bg-white dark:bg-surface-dark border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 font-medium text-sm whitespace-nowrap hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                        Water Test
+                    </button>
+<button class="flex items-center justify-center px-4 py-2 rounded-full bg-white dark:bg-surface-dark border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 font-medium text-sm whitespace-nowrap hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                        Abnormalities
+                    </button>
+</div>
+</div>
+<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-3">
+<h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide ml-1">Today</h3>
+<div class="flex flex-col rounded-xl bg-white dark:bg-surface-dark shadow-sm border border-gray-100 dark:border-gray-800/50 overflow-hidden divide-y divide-gray-100 dark:divide-gray-800">
+<div class="flex items-start gap-4 p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="mt-1 size-10 rounded-full bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined">water_drop</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<p class="text-sm font-bold text-gray-900 dark:text-white">Water Change (30%)</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 font-medium">10:00 AM</p>
+</div>
+<p class="text-xs text-gray-600 dark:text-gray-300 truncate font-medium">Living Room 60L Tank</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Routine maintenance. Added conditioner.</p>
+</div>
+</div>
+<div class="flex items-start gap-4 p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="mt-1 size-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600 dark:text-orange-400 shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined">restaurant</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<p class="text-sm font-bold text-gray-900 dark:text-white">Fed Flakes</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 font-medium">08:30 AM</p>
+</div>
+<p class="text-xs text-gray-600 dark:text-gray-300 truncate font-medium">Bedroom Nano Tank</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Standard portion. Fish active.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-3">
+<h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide ml-1">Yesterday</h3>
+<div class="flex flex-col rounded-xl bg-white dark:bg-surface-dark shadow-sm border border-gray-100 dark:border-gray-800/50 overflow-hidden divide-y divide-gray-100 dark:divide-gray-800">
+<div class="flex items-start gap-4 p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="mt-1 size-10 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined">science</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<p class="text-sm font-bold text-gray-900 dark:text-white">Water Test</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 font-medium">6:30 PM</p>
+</div>
+<p class="text-xs text-gray-600 dark:text-gray-300 truncate font-medium">Living Room 60L Tank</p>
+<div class="flex gap-2 mt-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">pH: 7.0</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">NH3: 0</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">NO3: 10</span>
+</div>
+</div>
+</div>
+<div class="flex items-start gap-4 p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="mt-1 size-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined">warning</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<p class="text-sm font-bold text-gray-900 dark:text-white">Abnormality Reported</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 font-medium">2:15 PM</p>
+</div>
+<p class="text-xs text-gray-600 dark:text-gray-300 truncate font-medium">Office Shrimp Tank</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Found 1 dead cherry shrimp. Checked parameters.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-3">
+<h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide ml-1">Oct 24</h3>
+<div class="flex flex-col rounded-xl bg-white dark:bg-surface-dark shadow-sm border border-gray-100 dark:border-gray-800/50 overflow-hidden divide-y divide-gray-100 dark:divide-gray-800">
+<div class="flex items-start gap-4 p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="mt-1 size-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined">set_meal</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<p class="text-sm font-bold text-gray-900 dark:text-white">Fish Added</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 font-medium">4:45 PM</p>
+</div>
+<p class="text-xs text-gray-600 dark:text-gray-300 truncate font-medium">Living Room 60L Tank</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Added 3 Otocinclus Catfish.</p>
+</div>
+</div>
+<div class="flex items-start gap-4 p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="mt-1 size-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-400 shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined">build</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<p class="text-sm font-bold text-gray-900 dark:text-white">Equipment Changed</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 font-medium">11:00 AM</p>
+</div>
+<p class="text-xs text-gray-600 dark:text-gray-300 truncate font-medium">Bedroom Nano Tank</p>
+<p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Replaced filter cartridge.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="text-center py-4">
+<button class="text-sm font-medium text-primary hover:underline">Load More History</button>
+</div>
+</main>
+<nav class="sticky bottom-0 bg-background-light dark:bg-background-dark border-t border-gray-200 dark:border-gray-800 flex justify-around p-3 pb-6">
+<button class="flex flex-col items-center gap-1 text-gray-400 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">home</span>
+<span class="text-[10px] font-medium">Home</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-gray-400 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">analytics</span>
+<span class="text-[10px] font-medium">Report</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-primary">
+<span class="material-symbols-outlined fill-current">history_edu</span>
+<span class="text-[10px] font-medium">Log</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-gray-400 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">settings</span>
+<span class="text-[10px] font-medium">Settings</span>
+</button>
+</nav>
+</div>
+
+</body></html>

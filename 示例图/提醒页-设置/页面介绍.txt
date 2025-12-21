@@ -1,0 +1,1 @@
+Reminder Settings: This screen, accessed from the Reminder Center, allows users to configure recurring reminders for feeding, water changes, and water quality tests, with options for customization and adding custom reminders.

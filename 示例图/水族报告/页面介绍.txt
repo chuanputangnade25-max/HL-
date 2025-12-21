@@ -1,0 +1,1 @@
+Aquarium Report: This screen provides a comprehensive summary of an aquarium's historical data, including trends for water quality, feeding, and water changes, presented with clear data visualizations for easy understanding.

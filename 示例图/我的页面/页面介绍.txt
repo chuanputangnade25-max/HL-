@@ -1,0 +1,1 @@
+My - Personal Center: The personal profile screen, displaying user stats like fish-keeping days, aquarium count, and fish count, along with data statistics and quick links to various app functionalities.

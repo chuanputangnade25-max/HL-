@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Home - Dashboard</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#36e27b",
+                        "background-light": "#f6f8f7",
+                        "background-dark": "#112117",
+                        "surface-dark": "#1C2E24",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "1rem", 
+                        "lg": "1.5rem", 
+                        "xl": "2rem", 
+                        "2xl": "2.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white font-display antialiased selection:bg-primary selection:text-background-dark">
+<div class="relative flex flex-col min-h-screen w-full overflow-x-hidden pb-24">
+<header class="sticky top-0 z-20 flex items-center justify-between p-5 pb-2 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md">
+<div class="flex items-center gap-3">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 ring-2 ring-white/10" data-alt="User profile avatar showing a smiling person" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDaNwP7vkztVhIQwTlTvIvjN4Kx7O1IMHRS2x6S8IlbzDBncStG1wzW7bOFej1vA0VbRpseVQCsHSHabgxGP_3FqZ5hdGH0UMq7uwMHRDdqOMjFSLnd6ShZrvFKG9bXYC3bmTMVjg6Dubmy6FWLOJsKZek57JsZp45dfw12R9IMJ-O7OM53u7jRV-bFqDOj_GnAiHz6zIz6EH3OwlfLXW5mJh4qVAd2iZ-h57o-Hu6iG2iL_ozgy5Z2g2SZpKAnzR4jeFWa3QyGRKU");'>
+</div>
+<div class="absolute bottom-0 right-0 size-3 bg-primary rounded-full border-2 border-background-dark"></div>
+</div>
+<div class="flex flex-col">
+<span class="text-xs font-medium text-slate-500 dark:text-slate-400">Good Morning,</span>
+<h2 class="text-lg font-bold leading-tight tracking-tight">Alex</h2>
+</div>
+</div>
+<button class="flex items-center justify-center size-10 rounded-full bg-white dark:bg-white/5 hover:bg-white/10 transition-colors relative">
+<span class="material-symbols-outlined text-slate-700 dark:text-white" style="font-size: 24px;">notifications</span>
+<span class="absolute top-2.5 right-2.5 size-2 bg-red-500 rounded-full"></span>
+</button>
+</header>
+<section class="px-5 pt-6">
+<h2 class="text-xl font-bold mb-4 tracking-tight">Today's Overview</h2>
+<div class="grid grid-cols-2 gap-4">
+<div class="flex flex-col gap-3 rounded-2xl p-5 bg-white dark:bg-surface-dark border border-slate-200 dark:border-white/5 shadow-sm">
+<div class="flex justify-between items-start">
+<div class="p-2 bg-blue-500/10 rounded-full text-blue-500">
+<span class="material-symbols-outlined" style="font-size: 20px;">water_ph</span>
+</div>
+<span class="px-2 py-1 rounded-full bg-primary/20 text-primary text-xs font-bold">+OK</span>
+</div>
+<div>
+<p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Average pH</p>
+<p class="text-2xl font-bold tracking-tight">7.2</p>
+</div>
+</div>
+<div class="flex flex-col gap-3 rounded-2xl p-5 bg-white dark:bg-surface-dark border border-slate-200 dark:border-white/5 shadow-sm">
+<div class="flex justify-between items-start">
+<div class="p-2 bg-orange-500/10 rounded-full text-orange-500">
+<span class="material-symbols-outlined" style="font-size: 20px;">task_alt</span>
+</div>
+<span class="px-2 py-1 rounded-full bg-orange-500/20 text-orange-400 text-xs font-bold">!Alert</span>
+</div>
+<div>
+<p class="text-slate-500 dark:text-slate-400 text-sm font-medium">Pending Tasks</p>
+<p class="text-2xl font-bold tracking-tight">2</p>
+</div>
+</div>
+</div>
+</section>
+<section class="px-5 pt-8">
+<h2 class="text-xl font-bold mb-4 tracking-tight">养鱼工具箱</h2>
+<div class="grid grid-cols-4 gap-y-6 gap-x-4">
+<button class="group flex flex-col items-center gap-2 transition-transform active:scale-90 duration-300 ease-in-out">
+<div class="size-14 rounded-2xl bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 26px;">science</span>
+</div>
+<span class="text-[10px] font-medium text-slate-600 dark:text-slate-300 text-center leading-tight">水质检测</span>
+</button>
+<button class="group flex flex-col items-center gap-2 transition-transform active:scale-90 duration-300 ease-in-out">
+<div class="size-14 rounded-2xl bg-orange-100 dark:bg-orange-500/20 flex items-center justify-center text-orange-600 dark:text-orange-400 shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 26px;">thermostat</span>
+</div>
+<span class="text-[10px] font-medium text-slate-600 dark:text-slate-300 text-center leading-tight">温度控制</span>
+</button>
+<button class="group flex flex-col items-center gap-2 transition-transform active:scale-90 duration-300 ease-in-out">
+<div class="size-14 rounded-2xl bg-teal-100 dark:bg-teal-500/20 flex items-center justify-center text-teal-600 dark:text-teal-400 shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 26px;">cleaning_services</span>
+</div>
+<span class="text-[10px] font-medium text-slate-600 dark:text-slate-300 text-center leading-tight">清洁维护</span>
+</button>
+<button class="group flex flex-col items-center gap-2 transition-transform active:scale-90 duration-300 ease-in-out">
+<div class="size-14 rounded-2xl bg-red-100 dark:bg-red-500/20 flex items-center justify-center text-red-600 dark:text-red-400 shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 26px;">medical_services</span>
+</div>
+<span class="text-[10px] font-medium text-slate-600 dark:text-slate-300 text-center leading-tight">疾病防治</span>
+</button>
+<button class="group flex flex-col items-center gap-2 transition-transform active:scale-90 duration-300 ease-in-out">
+<div class="size-14 rounded-2xl bg-yellow-100 dark:bg-yellow-500/20 flex items-center justify-center text-yellow-600 dark:text-yellow-400 shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 26px;">restaurant</span>
+</div>
+<span class="text-[10px] font-medium text-slate-600 dark:text-slate-300 text-center leading-tight">喂食管理</span>
+</button>
+<button class="group flex flex-col items-center gap-2 transition-transform active:scale-90 duration-300 ease-in-out">
+<div class="size-14 rounded-2xl bg-cyan-100 dark:bg-cyan-500/20 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 26px;">air</span>
+</div>
+<span class="text-[10px] font-medium text-slate-600 dark:text-slate-300 text-center leading-tight">增氧设备</span>
+</button>
+<button class="group flex flex-col items-center gap-2 transition-transform active:scale-90 duration-300 ease-in-out">
+<div class="size-14 rounded-2xl bg-indigo-100 dark:bg-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 26px;">filter_alt</span>
+</div>
+<span class="text-[10px] font-medium text-slate-600 dark:text-slate-300 text-center leading-tight">过滤系统</span>
+</button>
+<button class="group flex flex-col items-center gap-2 transition-transform active:scale-90 duration-300 ease-in-out">
+<div class="size-14 rounded-2xl bg-slate-200 dark:bg-slate-700/50 flex items-center justify-center text-slate-600 dark:text-slate-400 shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 26px;">apps</span>
+</div>
+<span class="text-[10px] font-medium text-slate-600 dark:text-slate-300 text-center leading-tight">更多工具</span>
+</button>
+</div>
+</section>
+<section class="pt-8">
+<div class="px-5 flex justify-between items-end mb-4">
+<h2 class="text-xl font-bold tracking-tight">My Aquariums</h2>
+<button class="text-primary text-sm font-semibold">View All</button>
+</div>
+<div class="flex overflow-x-auto pb-6 px-5 gap-4 no-scrollbar snap-x">
+<div class="snap-center shrink-0 w-[280px] rounded-3xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-white/5 overflow-hidden shadow-sm relative group">
+<div class="h-32 bg-slate-800 relative">
+<div class="absolute inset-0 bg-cover bg-center opacity-80 group-hover:opacity-100 transition-opacity" data-alt="Lush green tropical planted aquarium with neon tetras" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCUEFmK0_GULYibudaN93RoWtJWVn9yGCJdM8eVS9xyP0BAwjKF_0RWwUDbksBNTCkgcSAgJbVfX4nACZRzr1t4SnEBM8WwHfxLB7ffPcAp5HgVwxnK34TKgjfkviK1f0knxVVFrwUmhVNc340cOjukLU3ICTiC55IuGzlK5lTjrCjTb_nWc_kpQyA7JskwgBBPj-pkN7igIBKRYorUlJB_XZJ8aO2OdECAxCEj0P0_pRAfOp2o-dBDt5GUyGdCJ4Sxp8Df9o7rETk");'></div>
+<div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
+<div class="absolute top-3 right-3 px-2 py-1 bg-primary/90 rounded-lg backdrop-blur-sm">
+<p class="text-[10px] font-bold text-background-dark uppercase tracking-wider">Optimal</p>
+</div>
+</div>
+<div class="p-5">
+<h3 class="text-lg font-bold mb-1">Tropical Community</h3>
+<div class="flex items-center gap-4 mt-3">
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">Vol</span>
+<span class="text-sm font-semibold">50 Gal</span>
+</div>
+<div class="w-px h-8 bg-slate-200 dark:bg-white/10"></div>
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">Fish</span>
+<span class="text-sm font-semibold">12</span>
+</div>
+<div class="w-px h-8 bg-slate-200 dark:bg-white/10"></div>
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">Temp</span>
+<span class="text-sm font-semibold">78°F</span>
+</div>
+</div>
+</div>
+</div>
+<div class="snap-center shrink-0 w-[280px] rounded-3xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-white/5 overflow-hidden shadow-sm relative group">
+<div class="h-32 bg-slate-800 relative">
+<div class="absolute inset-0 bg-cover bg-center opacity-80 group-hover:opacity-100 transition-opacity" data-alt="Small desktop tank with a blue Betta fish" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDM-UJunzSRqaB4yEgFeO40KnKWPlVmQ4Ar8wtuFqLAPWC03EH7iSuIe1d-Wq-waX1jfvTy8layCnqbNJvlz9Qt5UwfhM9SEu-v-Sd4JbQcc6Os3yoH3-0hvicbKhH78RT__z5To0lS8m_tVsQhU6OtSdSTbQ0ZtCMbqtbe38abBoEnzj0FkaiooqeMduCZw07Zag2-0roS9iFfQ7IIFw8lwn1E4enGaE1Tbi2-5Dc3ur85mM-CWt7n_W7yuP4HuhyywlVfzpJ-ySQ");'></div>
+<div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
+<div class="absolute top-3 right-3 px-2 py-1 bg-yellow-400/90 rounded-lg backdrop-blur-sm">
+<p class="text-[10px] font-bold text-background-dark uppercase tracking-wider">Check pH</p>
+</div>
+</div>
+<div class="p-5">
+<h3 class="text-lg font-bold mb-1">Betta Tank</h3>
+<div class="flex items-center gap-4 mt-3">
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">Vol</span>
+<span class="text-sm font-semibold">5 Gal</span>
+</div>
+<div class="w-px h-8 bg-slate-200 dark:bg-white/10"></div>
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">Fish</span>
+<span class="text-sm font-semibold">1</span>
+</div>
+<div class="w-px h-8 bg-slate-200 dark:bg-white/10"></div>
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">Temp</span>
+<span class="text-sm font-semibold">80°F</span>
+</div>
+</div>
+</div>
+</div>
+<div class="snap-center shrink-0 w-[140px] rounded-3xl bg-slate-100 dark:bg-white/5 border-2 border-dashed border-slate-300 dark:border-white/10 flex flex-col items-center justify-center gap-3 cursor-pointer hover:bg-slate-200 dark:hover:bg-white/10 transition-colors">
+<div class="size-12 rounded-full bg-slate-200 dark:bg-white/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-slate-400 dark:text-white/50">add</span>
+</div>
+<span class="text-sm font-bold text-slate-500 dark:text-white/50">Add Tank</span>
+</div>
+</div>
+</section>
+<section class="px-5 pt-2">
+<h2 class="text-xl font-bold mb-4 tracking-tight">Recent Activity</h2>
+<div class="flex flex-col gap-3">
+<div class="flex items-center gap-4 p-4 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-white/5">
+<div class="size-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0 text-blue-500">
+<span class="material-symbols-outlined" style="font-size: 20px;">opacity</span>
+</div>
+<div class="flex-1 min-w-0">
+<h4 class="text-sm font-bold truncate">Water Change Recorded</h4>
+<p class="text-xs text-slate-500 dark:text-slate-400">Tropical Community • 20% Change</p>
+</div>
+<span class="text-xs font-medium text-slate-400">10:00 AM</span>
+</div>
+<div class="flex items-center gap-4 p-4 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-white/5">
+<div class="size-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0 text-primary">
+<span class="material-symbols-outlined" style="font-size: 20px;">set_meal</span>
+</div>
+<div class="flex-1 min-w-0">
+<h4 class="text-sm font-bold truncate">Fed Betta Tank</h4>
+<p class="text-xs text-slate-500 dark:text-slate-400">Pellets • Manual Entry</p>
+</div>
+<span class="text-xs font-medium text-slate-400">Yesterday</span>
+</div>
+<div class="flex items-center gap-4 p-4 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-white/5">
+<div class="size-10 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0 text-purple-500">
+<span class="material-symbols-outlined" style="font-size: 20px;">edit_note</span>
+</div>
+<div class="flex-1 min-w-0">
+<h4 class="text-sm font-bold truncate">Notes Updated</h4>
+<p class="text-xs text-slate-500 dark:text-slate-400">Added plant fertilizer reminder</p>
+</div>
+<span class="text-xs font-medium text-slate-400">2d ago</span>
+</div>
+</div>
+</section>
+</div>
+<nav class="fixed bottom-0 left-0 w-full bg-white dark:bg-[#111714] border-t border-slate-200 dark:border-white/5 pb-6 pt-3 px-6 z-50">
+<div class="flex justify-between items-center max-w-md mx-auto">
+<button class="flex flex-col items-center gap-1 text-primary w-16">
+<span class="material-symbols-outlined filled" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="text-[10px] font-bold">Home</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-slate-400 dark:text-slate-500 w-16 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">list_alt</span>
+<span class="text-[10px] font-bold">Logs</span>
+</button>
+<div class="-mt-8 size-14 rounded-full bg-primary flex items-center justify-center shadow-lg shadow-primary/30 cursor-pointer">
+<span class="material-symbols-outlined text-background-dark text-3xl">add</span>
+</div>
+<button class="flex flex-col items-center gap-1 text-slate-400 dark:text-slate-500 w-16 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">menu_book</span>
+<span class="text-[10px] font-bold">Library</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-slate-400 dark:text-slate-500 w-16 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">settings</span>
+<span class="text-[10px] font-bold">Settings</span>
+</button>
+</div>
+</nav>
+</body></html>

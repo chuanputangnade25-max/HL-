@@ -1,0 +1,913 @@
+// 提醒数据模型
+import { aquariumStore } from './AquariumModel'
+import { systemReminderService } from '../service/SystemReminderService'
+
+// 计划任务（用于日程显示）
+export class ScheduledTask {
+  icon: string = ''
+  title: string = ''
+  time: string = ''
+  iconColor: string = ''
+  completed: boolean = false
+  aquariumName: string = ''
+
+  constructor(icon: string, title: string, time: string, iconColor: string, completed: boolean, aquariumName: string) {
+    this.icon = icon
+    this.title = title
+    this.time = time
+    this.iconColor = iconColor
+    this.completed = completed
+    this.aquariumName = aquariumName
+  }
+}
+
+// 提醒类型定义（系统预设的提醒类型）
+export class ReminderType {
+  id: string = ''
+  icon: string = ''
+  name: string = ''
+  category: string = ''
+  defaultFrequency: string = ''
+  description: string = ''
+  iconColor: string = ''
+
+  constructor(
+    id: string,
+    icon: string,
+    name: string,
+    category: string,
+    defaultFrequency: string,
+    description: string,
+    iconColor: string
+  ) {
+    this.id = id
+    this.icon = icon
+    this.name = name
+    this.category = category
+    this.defaultFrequency = defaultFrequency
+    this.description = description
+    this.iconColor = iconColor
+  }
+}
+
+// 用户配置的提醒
+export class UserReminder {
+  id: number = 0
+  typeId: string = ''
+  icon: string = ''
+  name: string = ''
+  enabled: boolean = true
+  aquariumIds: number[] = []
+  frequency: string = ''
+  times: string[] = []
+  weekDays: number[] = []
+  advanceMinutes: number = 5
+  repeatCount: number = 1
+  repeatInterval: number = 10
+  notes: string = ''
+  iconColor: string = ''
+
+  constructor(
+    id: number,
+    typeId: string,
+    icon: string,
+    name: string,
+    enabled: boolean,
+    aquariumIds: number[],
+    frequency: string,
+    times: string[],
+    iconColor: string
+  ) {
+    this.id = id
+    this.typeId = typeId
+    this.icon = icon
+    this.name = name
+    this.enabled = enabled
+    this.aquariumIds = aquariumIds
+    this.frequency = frequency
+    this.times = times
+    this.iconColor = iconColor
+  }
+}
+
+// 提醒任务（生成的具体任务）
+export class ReminderTask {
+  id: number = 0
+  icon: string = ''
+  title: string = ''
+  description: string = ''
+  iconColor: string = ''
+  isCompleted: boolean = false
+  isOverdue: boolean = false
+  dueDate: string = ''
+  dueTime: string = ''
+  aquariumId: number = 0
+  aquariumName: string = ''
+  category: string = ''
+
+  constructor(
+    id: number,
+    icon: string,
+    title: string,
+    description: string,
+    iconColor: string,
+    isCompleted: boolean,
+    isOverdue: boolean,
+    dueDate: string,
+    dueTime: string,
+    aquariumId: number,
+    aquariumName: string,
+    category: string
+  ) {
+    this.id = id
+    this.icon = icon
+    this.title = title
+    this.description = description
+    this.iconColor = iconColor
+    this.isCompleted = isCompleted
+    this.isOverdue = isOverdue
+    this.dueDate = dueDate
+    this.dueTime = dueTime
+    this.aquariumId = aquariumId
+    this.aquariumName = aquariumName
+    this.category = category
+  }
+}
+
+// 兼容旧代码的别名
+export class ReminderSetting extends UserReminder {}
+
+
+// 任务完成记录 - 用于持久化
+export class TaskCompletionRecord {
+  taskKey: string = '' // 格式: date_reminderId_time_aquariumId
+  completedAt: string = ''
+  reminderId: number = 0
+  date: string = ''
+  time: string = ''
+  aquariumId: number = 0
+
+  constructor(taskKey: string, completedAt: string, reminderId: number, date: string, time: string, aquariumId: number) {
+    this.taskKey = taskKey
+    this.completedAt = completedAt
+    this.reminderId = reminderId
+    this.date = date
+    this.time = time
+    this.aquariumId = aquariumId
+  }
+}
+
+// 临时任务 - 当日一次性任务，不计入计划
+export class TempTask {
+  id: number = 0
+  icon: string = ''
+  title: string = ''
+  date: string = ''
+  time: string = ''
+  aquariumId: number = 0
+  aquariumName: string = ''
+  isCompleted: boolean = false
+  iconColor: string = ''
+
+  constructor(id: number, icon: string, title: string, date: string, time: string,
+    aquariumId: number, aquariumName: string, iconColor: string) {
+    this.id = id
+    this.icon = icon
+    this.title = title
+    this.date = date
+    this.time = time
+    this.aquariumId = aquariumId
+    this.aquariumName = aquariumName
+    this.iconColor = iconColor
+  }
+}
+
+// 全局提醒数据存储
+class ReminderStore {
+  private static instance: ReminderStore
+  private reminderTypes: ReminderType[] = []
+  private userReminders: UserReminder[] = []
+  private tasks: ReminderTask[] = []
+  private tempTasks: TempTask[] = [] // 临时任务列表
+  private completedTasks: Map<string, TaskCompletionRecord> = new Map()
+  private nextReminderId: number = 1
+  private nextTaskId: number = 1
+  private nextTempTaskId: number = 1
+  private listeners: (() => void)[] = []
+
+  private constructor() {
+    this.initData()
+  }
+
+  public static getInstance(): ReminderStore {
+    if (!ReminderStore.instance) {
+      ReminderStore.instance = new ReminderStore()
+    }
+    return ReminderStore.instance
+  }
+
+  private initData(): void {
+    // 初始化系统预设提醒类型
+    this.reminderTypes = [
+      // 日常护理
+      new ReminderType('feeding', '🍽️', '喂食提醒', '日常护理', '每天', '定时喂食，保持鱼只健康', '#36e27b'),
+      new ReminderType('light', '💡', '灯光开关', '日常护理', '每天', '模拟日夜周期，定时开关灯', '#eab308'),
+      new ReminderType('air_pump', '🫧', '气泵检查', '日常护理', '每天', '检查增氧设备是否正常', '#06b6d4'),
+      new ReminderType('temperature', '🌡️', '水温检测', '日常护理', '每天', '检查水温是否在适宜范围', '#ef4444'),
+      // 周期维护
+      new ReminderType('water_change', '💧', '换水提醒', '周期维护', '每7天', '定期换水保持水质', '#3b82f6'),
+      new ReminderType('clean_glass', '🧽', '清洗缸壁', '周期维护', '每7天', '定期刮藻清洁缸壁', '#8b5cf6'),
+      new ReminderType('filter_media', '🔄', '更换滤棉', '周期维护', '每30天', '过滤器耗材更换', '#f97316'),
+      new ReminderType('bacteria', '🧫', '硝化细菌', '周期维护', '每14天', '新缸或换水后补充', '#10b981'),
+      new ReminderType('clean_sand', '🪨', '清洗底砂', '周期维护', '每30天', '定期翻砂清理', '#78716c'),
+      new ReminderType('trim_plants', '🌿', '修剪水草', '周期维护', '每14天', '草缸定期修剪', '#22c55e'),
+      new ReminderType('clean_filter', '🧹', '清洗滤材', '周期维护', '每30天', '清洗过滤器滤材', '#64748b'),
+      // 健康监测
+      new ReminderType('water_test', '🧪', '水质测试', '健康监测', '每3天', 'pH、氨氮、亚硝酸盐检测', '#a855f7'),
+      new ReminderType('health_check', '🩺', '健康检查', '健康监测', '每天', '定期观察鱼只状态', '#ec4899'),
+      new ReminderType('medication', '💊', '药物疗程', '健康监测', '自定义', '治疗期间的用药提醒', '#f43f5e'),
+      new ReminderType('quarantine', '🦠', '检疫期', '健康监测', '自定义', '新鱼入缸前的隔离期', '#fbbf24'),
+      new ReminderType('fertilizer', '💊', '施肥提醒', '健康监测', '每7天', '草缸定期施肥', '#84cc16'),
+      new ReminderType('co2_check', '🔬', 'CO2检查', '健康监测', '每天', '检查CO2供应是否正常', '#0ea5e9')
+    ]
+
+    // 初始化用户已启用的提醒 - 按水族箱分配
+    // aquariumId: 1=客厅60缸, 2=书房草缸, 3=阳台虾缸
+    this.userReminders = [
+      // 阳台虾缸(id=3)的提醒
+      new UserReminder(1, 'feeding', '🍽️', '喂食提醒', false, [3], '每天', ['09:00', '18:00'], '#36e27b'),
+      new UserReminder(2, 'water_change', '💧', '换水提醒', false, [3], '每7天', ['10:00'], '#3b82f6'),
+      new UserReminder(3, 'light', '💡', '灯光开关', false, [3], '每天', ['08:00', '20:00'], '#eab308'),
+      new UserReminder(4, 'water_test', '🧪', '水质测试', true, [3], '每3天', ['09:00'], '#a855f7'),
+      // 书房草缸(id=2)的提醒
+      new UserReminder(5, 'feeding', '🍽️', '喂食提醒', true, [2], '每天', ['08:00', '18:00'], '#36e27b'),
+      new UserReminder(6, 'light', '💡', '灯光开关', true, [2], '每天', ['07:00', '21:00'], '#eab308'),
+      new UserReminder(7, 'trim_plants', '🌿', '修剪水草', true, [2], '每14天', ['10:00'], '#22c55e'),
+      new UserReminder(8, 'water_change', '💧', '换水提醒', true, [2], '每7天', ['09:00'], '#3b82f6'),
+      new UserReminder(9, 'water_test', '🧪', '水质测试', false, [2], '每3天', ['09:00'], '#a855f7'),
+      // 客厅60缸(id=1)的提醒
+      new UserReminder(10, 'feeding', '🍽️', '喂食提醒', true, [1], '每天', ['08:00', '19:00'], '#36e27b'),
+      new UserReminder(11, 'water_change', '💧', '换水提醒', true, [1], '每7天', ['09:00'], '#3b82f6'),
+      new UserReminder(12, 'filter_media', '🔄', '更换滤棉', true, [1], '每30天', ['10:00'], '#f97316'),
+      new UserReminder(13, 'water_test', '🧪', '水质测试', true, [1], '每3天', ['10:00'], '#a855f7')
+    ]
+    this.nextReminderId = 14
+
+    // 初始化示例任务
+    this.tasks = [
+      new ReminderTask(1, '💧', '换水', '逾期1天 • 客厅60L缸', '#ef4444', false, true, '2024-12-19', '10:00', 1, '客厅60L缸', '维护'),
+      new ReminderTask(2, '🍽️', '早间喂食', '08:00 • 社区缸', '#36e27b', false, false, '2024-12-20', '08:00', 2, '社区缸', '喂食'),
+      new ReminderTask(3, '🧪', 'CO2检查', '12:00 • 草缸', '#3b82f6', false, false, '2024-12-20', '12:00', 3, '草缸', '检查'),
+      new ReminderTask(4, '💊', '施肥', '18:00 • 虾缸', '#a855f7', false, false, '2024-12-20', '18:00', 4, '虾缸', '维护'),
+      new ReminderTask(5, '🧹', '清洗滤材', '所有鱼缸', '#9eb7a8', false, false, '2024-12-21', '10:00', 0, '所有鱼缸', '维护'),
+      new ReminderTask(6, '🍽️', '晚间喂食', '18:00 • 社区缸', '#36e27b', false, false, '2024-12-20', '18:00', 2, '社区缸', '喂食')
+    ]
+    this.nextTaskId = 7
+  }
+
+  // 提醒类型相关方法
+  public getAllReminderTypes(): ReminderType[] {
+    return this.reminderTypes
+  }
+
+  public getReminderTypesByCategory(category: string): ReminderType[] {
+    return this.reminderTypes.filter((t: ReminderType) => t.category === category)
+  }
+
+  public getReminderTypeById(id: string): ReminderType | undefined {
+    return this.reminderTypes.find((t: ReminderType) => t.id === id)
+  }
+
+  public getReminderCategories(): string[] {
+    const result: string[] = []
+    for (let i = 0; i < this.reminderTypes.length; i++) {
+      const cat = this.reminderTypes[i].category
+      if (result.indexOf(cat) === -1) {
+        result.push(cat)
+      }
+    }
+    return result
+  }
+
+  // 用户提醒相关方法
+  public getAllUserReminders(): UserReminder[] {
+    return this.userReminders
+  }
+
+  public getEnabledReminders(): UserReminder[] {
+    return this.userReminders.filter((r: UserReminder) => r.enabled)
+  }
+
+  public getDisabledReminders(): UserReminder[] {
+    return this.userReminders.filter((r: UserReminder) => !r.enabled)
+  }
+
+  public getUserReminderById(id: number): UserReminder | undefined {
+    return this.userReminders.find((r: UserReminder) => r.id === id)
+  }
+
+  public isTypeEnabled(typeId: string): boolean {
+    const reminder = this.userReminders.find((r: UserReminder) => r.typeId === typeId)
+    return reminder !== undefined && reminder.enabled
+  }
+
+  public hasTypeConfigured(typeId: string): boolean {
+    return this.userReminders.some((r: UserReminder) => r.typeId === typeId)
+  }
+
+  public addUserReminder(reminder: UserReminder): void {
+    reminder.id = this.nextReminderId++
+    this.userReminders.push(reminder)
+    this.notifyListeners()
+  }
+
+  public updateUserReminder(id: number, reminder: UserReminder): void {
+    const index = this.userReminders.findIndex((r: UserReminder) => r.id === id)
+    if (index !== -1) {
+      this.userReminders[index] = reminder
+      this.notifyListeners()
+    }
+  }
+
+  public toggleReminderEnabled(id: number): void {
+    const reminder = this.userReminders.find((r: UserReminder) => r.id === id)
+    if (reminder) {
+      reminder.enabled = !reminder.enabled
+      this.notifyListeners()
+    }
+  }
+
+  public deleteUserReminder(id: number): void {
+    this.userReminders = this.userReminders.filter((r: UserReminder) => r.id !== id)
+    this.notifyListeners()
+  }
+
+  public enableReminderType(typeId: string, aquariumId?: number): void {
+    const type = this.getReminderTypeById(typeId)
+    if (type && !this.hasTypeConfigured(typeId)) {
+      const aquariumIds: number[] = aquariumId !== undefined && aquariumId > 0 ? [aquariumId] : []
+      const newReminder = new UserReminder(
+        0, typeId, type.icon, type.name, true, aquariumIds,
+        type.defaultFrequency, [], type.iconColor
+      )
+      this.addUserReminder(newReminder)
+    } else {
+      const reminder = this.userReminders.find((r: UserReminder) => r.typeId === typeId)
+      if (reminder) {
+        reminder.enabled = true
+        // 如果指定了水族箱且不在列表中，添加到关联列表
+        if (aquariumId !== undefined && aquariumId > 0 && reminder.aquariumIds.indexOf(aquariumId) === -1) {
+          reminder.aquariumIds.push(aquariumId)
+        }
+        this.notifyListeners()
+      }
+    }
+  }
+
+  // 兼容旧代码的方法
+  public getAllSettings(): UserReminder[] {
+    return this.userReminders
+  }
+
+  public getSettingsByCategory(category: string): UserReminder[] {
+    return this.userReminders.filter((r: UserReminder) => {
+      const type = this.getReminderTypeById(r.typeId)
+      return type && type.category === category
+    })
+  }
+
+  public toggleSettingEnabled(id: number): void {
+    this.toggleReminderEnabled(id)
+  }
+
+  // ==================== 临时任务管理 ====================
+
+  // 添加临时任务
+  public addTempTask(icon: string, title: string, time: string, aquariumId: number, iconColor: string): TempTask {
+    const now = new Date()
+    const dateStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
+
+    let aquariumName = '所有鱼缸'
+    if (aquariumId > 0) {
+      const aquarium = aquariumStore.getAquariumById(aquariumId)
+      if (aquarium) {
+        aquariumName = aquarium.name
+      }
+    }
+
+    const task = new TempTask(
+      this.nextTempTaskId++,
+      icon,
+      title,
+      dateStr,
+      time,
+      aquariumId,
+      aquariumName,
+      iconColor
+    )
+    this.tempTasks.push(task)
+    this.notifyListeners()
+    return task
+  }
+
+  // 获取今日临时任务
+  public getTodayTempTasks(): TempTask[] {
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
+    return this.tempTasks.filter((t: TempTask) => t.date === todayStr)
+  }
+
+  // 完成临时任务
+  public completeTempTask(id: number): void {
+    const task = this.tempTasks.find((t: TempTask) => t.id === id)
+    if (task) {
+      task.isCompleted = true
+      this.notifyListeners()
+    }
+  }
+
+  // 取消完成临时任务
+  public uncompleteTempTask(id: number): void {
+    const task = this.tempTasks.find((t: TempTask) => t.id === id)
+    if (task) {
+      task.isCompleted = false
+      this.notifyListeners()
+    }
+  }
+
+  // 删除临时任务
+  public deleteTempTask(id: number): void {
+    this.tempTasks = this.tempTasks.filter((t: TempTask) => t.id !== id)
+    this.notifyListeners()
+  }
+
+  // 清理过期的临时任务（非今日的）
+  public cleanOldTempTasks(): void {
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
+    this.tempTasks = this.tempTasks.filter((t: TempTask) => t.date === todayStr)
+  }
+
+  // 任务相关方法
+  public getAllTasks(): ReminderTask[] {
+    return this.tasks
+  }
+
+  public getOverdueTasks(): ReminderTask[] {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`
+
+    // 获取今日所有任务
+    const todayTasks = this.generateTasksForDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
+
+    // 筛选出已过期但未完成的任务
+    const overdueTasks: ReminderTask[] = []
+    for (let i = 0; i < todayTasks.length; i++) {
+      const task = todayTasks[i]
+      // 任务时间已过且未完成
+      if (task.dueTime < currentTimeStr && !task.isCompleted) {
+        task.isOverdue = true
+        // 计算逾期时间
+        const taskTimeParts = task.dueTime.split(':')
+        const taskHour = parseInt(taskTimeParts[0])
+        const taskMinute = parseInt(taskTimeParts[1])
+        const overdueMinutes = (currentHour - taskHour) * 60 + (currentMinute - taskMinute)
+        if (overdueMinutes >= 60) {
+          const hours = Math.floor(overdueMinutes / 60)
+          task.description = `逾期${hours}小时 · ${task.aquariumName}`
+        } else {
+          task.description = `逾期${overdueMinutes}分钟 · ${task.aquariumName}`
+        }
+        overdueTasks.push(task)
+      }
+    }
+
+    return overdueTasks
+  }
+
+  // 获取即将待办任务（1小时内）
+  public getUpcomingTasks(): ReminderTask[] {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`
+
+    // 计算1小时后的时间
+    const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000)
+    const laterHour = oneHourLater.getHours()
+    const laterMinute = oneHourLater.getMinutes()
+    const laterTimeStr = `${laterHour.toString().padStart(2, '0')}:${laterMinute.toString().padStart(2, '0')}`
+
+    // 获取今日所有任务
+    const allTasks = this.generateTasksForDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
+
+    // 筛选出1小时内的未完成任务
+    const upcomingTasks: ReminderTask[] = []
+    for (let i = 0; i < allTasks.length; i++) {
+      const task = allTasks[i]
+      // 任务时间在当前时间到1小时后之间，且未完成
+      if (task.dueTime >= currentTimeStr && task.dueTime <= laterTimeStr && !task.isCompleted) {
+        // 计算剩余时间
+        const taskTimeParts = task.dueTime.split(':')
+        const taskHour = parseInt(taskTimeParts[0])
+        const taskMinute = parseInt(taskTimeParts[1])
+        const remainMinutes = (taskHour - currentHour) * 60 + (taskMinute - currentMinute)
+        if (remainMinutes <= 0) {
+          task.description = `即将开始 · ${task.aquariumName}`
+        } else {
+          task.description = `${remainMinutes}分钟后 · ${task.aquariumName}`
+        }
+        upcomingTasks.push(task)
+      }
+    }
+
+    return upcomingTasks
+  }
+
+  // 获取今日所有待办任务（不包括逾期和即将待办）
+  public getTodayTasks(): ReminderTask[] {
+    const now = new Date()
+    const currentHour = now.getHours()
+    const currentMinute = now.getMinutes()
+    const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`
+
+    // 计算1小时后的时间
+    const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000)
+    const laterHour = oneHourLater.getHours()
+    const laterMinute = oneHourLater.getMinutes()
+    const laterTimeStr = `${laterHour.toString().padStart(2, '0')}:${laterMinute.toString().padStart(2, '0')}`
+
+    // 获取今日所有任务
+    const allTasks = this.generateTasksForDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
+
+    // 筛选出1小时后的任务（不包括逾期和即将待办）
+    const todayTasks: ReminderTask[] = []
+    for (let i = 0; i < allTasks.length; i++) {
+      const task = allTasks[i]
+      // 任务时间在1小时后，或者已完成
+      if (task.dueTime > laterTimeStr || task.isCompleted) {
+        todayTasks.push(task)
+      }
+    }
+
+    return todayTasks
+  }
+
+  public getTomorrowTasks(): ReminderTask[] {
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    return this.generateTasksForDate(tomorrow.getFullYear(), tomorrow.getMonth() + 1, tomorrow.getDate())
+  }
+
+  // 根据日期生成 ReminderTask 列表
+  private generateTasksForDate(year: number, month: number, day: number): ReminderTask[] {
+    const tasks: ReminderTask[] = []
+    const enabledReminders = this.getEnabledReminders()
+    let taskId = 1000
+    const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`
+
+    for (let i = 0; i < enabledReminders.length; i++) {
+      const reminder = enabledReminders[i]
+      if (this.isReminderOnDate(reminder, year, month, day)) {
+        // 获取鱼缸名称
+        let aquariumName = '所有鱼缸'
+        let aquariumId = 0
+        if (reminder.aquariumIds.length > 0) {
+          aquariumId = reminder.aquariumIds[0]
+          const aquarium = aquariumStore.getAquariumById(aquariumId)
+          if (aquarium) {
+            aquariumName = aquarium.name
+          }
+        }
+
+        // 获取提醒类型的分类
+        const type = this.getReminderTypeById(reminder.typeId)
+        const category = type ? type.category : ''
+
+        // 为每个时间点创建任务
+        for (let j = 0; j < reminder.times.length; j++) {
+          const time = reminder.times[j]
+          const description = `${time} · ${aquariumName}`
+
+          // 生成任务唯一标识
+          const taskKey = this.generateTaskKey(dateStr, reminder.id, time, aquariumId)
+          const isCompleted = this.completedTasks.has(taskKey)
+
+          const task = new ReminderTask(
+            taskId++,
+            reminder.icon,
+            reminder.name,
+            description,
+            reminder.iconColor,
+            isCompleted,
+            false,
+            dateStr,
+            time,
+            aquariumId,
+            aquariumName,
+            category
+          )
+          // 存储 taskKey 用于完成操作
+          task.id = taskId - 1
+          tasks.push(task)
+        }
+      }
+    }
+
+    // 按时间排序
+    tasks.sort((a: ReminderTask, b: ReminderTask): number => {
+      return a.dueTime.localeCompare(b.dueTime)
+    })
+
+    return tasks
+  }
+
+  // 生成任务唯一标识
+  private generateTaskKey(date: string, reminderId: number, time: string, aquariumId: number): string {
+    return `${date}_${reminderId}_${time}_${aquariumId}`
+  }
+
+  // 根据任务信息完成任务
+  public completeTaskByInfo(date: string, reminderId: number, time: string, aquariumId: number): void {
+    const taskKey = this.generateTaskKey(date, reminderId, time, aquariumId)
+    const now = new Date()
+    const completedAt = now.toISOString()
+
+    const record = new TaskCompletionRecord(taskKey, completedAt, reminderId, date, time, aquariumId)
+    this.completedTasks.set(taskKey, record)
+    this.notifyListeners()
+  }
+
+  // 根据任务对象完成任务
+  public completeTask(task: ReminderTask): void {
+    // 找到对应的 reminder
+    const reminders = this.userReminders.filter((r: UserReminder): boolean => {
+      return r.name === task.title && r.aquariumIds.indexOf(task.aquariumId) !== -1
+    })
+
+    if (reminders.length > 0) {
+      this.completeTaskByInfo(task.dueDate, reminders[0].id, task.dueTime, task.aquariumId)
+    } else {
+      // 如果找不到精确匹配，使用任务信息生成 key
+      const taskKey = `${task.dueDate}_${task.title}_${task.dueTime}_${task.aquariumId}`
+      const now = new Date()
+      const record = new TaskCompletionRecord(taskKey, now.toISOString(), 0, task.dueDate, task.dueTime, task.aquariumId)
+      this.completedTasks.set(taskKey, record)
+      this.notifyListeners()
+    }
+  }
+
+  // 取消完成任务
+  public uncompleteTask(task: ReminderTask): void {
+    const reminders = this.userReminders.filter((r: UserReminder): boolean => {
+      return r.name === task.title && r.aquariumIds.indexOf(task.aquariumId) !== -1
+    })
+
+    if (reminders.length > 0) {
+      const taskKey = this.generateTaskKey(task.dueDate, reminders[0].id, task.dueTime, task.aquariumId)
+      this.completedTasks.delete(taskKey)
+    } else {
+      const taskKey = `${task.dueDate}_${task.title}_${task.dueTime}_${task.aquariumId}`
+      this.completedTasks.delete(taskKey)
+    }
+    this.notifyListeners()
+  }
+
+  // 检查任务是否已完成
+  public isTaskCompleted(date: string, reminderId: number, time: string, aquariumId: number): boolean {
+    const taskKey = this.generateTaskKey(date, reminderId, time, aquariumId)
+    return this.completedTasks.has(taskKey)
+  }
+
+  // 获取所有已完成任务记录
+  public getCompletedTaskRecords(): TaskCompletionRecord[] {
+    const records: TaskCompletionRecord[] = []
+    this.completedTasks.forEach((value: TaskCompletionRecord) => {
+      records.push(value)
+    })
+    return records
+  }
+
+  // 根据频率字符串获取天数间隔
+  public getFrequencyDays(frequency: string): number {
+    if (frequency === '每天') return 1
+    if (frequency === '每2天') return 2
+    if (frequency === '每3天') return 3
+    if (frequency === '每7天') return 7
+    if (frequency === '每14天') return 14
+    if (frequency === '每30天') return 30
+    return 1 // 默认每天
+  }
+
+  // 检查指定日期是否有某个提醒的任务
+  public isReminderOnDate(reminder: UserReminder, year: number, month: number, day: number): boolean {
+    if (!reminder.enabled) return false
+
+    const targetDate = new Date(year, month - 1, day)
+    // 假设提醒从2024年12月1日开始（可以后续改为提醒创建日期）
+    const startDate = new Date(2024, 11, 1)
+    const frequencyDays = this.getFrequencyDays(reminder.frequency)
+
+    // 计算从开始日期到目标日期的天数差
+    const diffTime = targetDate.getTime() - startDate.getTime()
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+
+    // 如果目标日期在开始日期之前，返回false
+    if (diffDays < 0) return false
+
+    // 检查是否是频率的整数倍
+    return diffDays % frequencyDays === 0
+  }
+
+  // 获取指定日期的所有任务
+  public getTasksForDate(year: number, month: number, day: number): ScheduledTask[] {
+    const tasks: ScheduledTask[] = []
+    const enabledReminders = this.getEnabledReminders()
+
+    for (let i = 0; i < enabledReminders.length; i++) {
+      const reminder = enabledReminders[i]
+      if (this.isReminderOnDate(reminder, year, month, day)) {
+        // 获取鱼缸名称
+        let aquariumName = '所有鱼缸'
+        if (reminder.aquariumIds.length > 0) {
+          // 从 aquariumStore 获取真实鱼缸名称
+          const aquarium = aquariumStore.getAquariumById(reminder.aquariumIds[0])
+          if (aquarium) {
+            aquariumName = aquarium.name
+          }
+        }
+
+        // 为每个时间点创建任务
+        for (let j = 0; j < reminder.times.length; j++) {
+          const time = reminder.times[j]
+          const task = new ScheduledTask(
+            reminder.icon,
+            reminder.name,
+            time,
+            reminder.iconColor,
+            false,
+            aquariumName
+          )
+          tasks.push(task)
+        }
+      }
+    }
+
+    // 按时间排序
+    tasks.sort((a: ScheduledTask, b: ScheduledTask): number => {
+      return a.time.localeCompare(b.time)
+    })
+
+    return tasks
+  }
+
+  // 检查指定日期是否有任务
+  public hasTasksOnDate(year: number, month: number, day: number): boolean {
+    const enabledReminders = this.getEnabledReminders()
+    for (let i = 0; i < enabledReminders.length; i++) {
+      if (this.isReminderOnDate(enabledReminders[i], year, month, day)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  // 辅助方法
+  private getTodayDateString(): string {
+    const today = new Date()
+    return this.formatDate(today)
+  }
+
+  private getTomorrowDateString(): string {
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    return this.formatDate(tomorrow)
+  }
+
+  private formatDate(date: Date): string {
+    const year = date.getFullYear()
+    const month = (date.getMonth() + 1).toString().padStart(2, '0')
+    const day = date.getDate().toString().padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+
+  public formatDisplayDate(dateStr: string): string {
+    const date = new Date(dateStr)
+    const month = date.getMonth() + 1
+    const day = date.getDate()
+    return `${month}月${day}日`
+  }
+
+  // ==================== 系统提醒同步 ====================
+
+  // 同步所有启用的提醒到系统
+  public async syncAllRemindersToSystem(): Promise<void> {
+    const enabledReminders = this.getEnabledReminders()
+
+    for (let i = 0; i < enabledReminders.length; i++) {
+      const reminder = enabledReminders[i]
+      await this.syncReminderToSystem(reminder)
+    }
+    console.info(`[ReminderStore] 已同步 ${enabledReminders.length} 个提醒到系统`)
+  }
+
+  // 同步单个提醒到系统
+  public async syncReminderToSystem(reminder: UserReminder): Promise<void> {
+    if (!reminder.enabled || reminder.times.length === 0) {
+      return
+    }
+
+    // 获取鱼缸名称
+    let aquariumName = '所有鱼缸'
+    if (reminder.aquariumIds.length > 0) {
+      const aquarium = aquariumStore.getAquariumById(reminder.aquariumIds[0])
+      if (aquarium) {
+        aquariumName = aquarium.name
+      }
+    }
+
+    // 为每个时间点创建系统提醒
+    for (let i = 0; i < reminder.times.length; i++) {
+      const time = reminder.times[i]
+      const timeParts = time.split(':')
+      const hour = parseInt(timeParts[0])
+      const minute = parseInt(timeParts[1])
+
+      const reminderId = `${reminder.id}_${time}_${reminder.aquariumIds.join('-')}`
+      const content = `${aquariumName} - ${time}`
+
+      // 每天重复的提醒使用闹钟类型
+      if (systemReminderService.isDailyReminder(reminder.frequency)) {
+        await systemReminderService.publishAlarmReminder({
+          id: reminderId,
+          title: reminder.name,
+          content: content,
+          hour: hour,
+          minute: minute,
+          daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
+          enabled: true
+        })
+      } else {
+        // 非每天的提醒，计算下一次触发日期
+        const nextDate = this.getNextReminderDate(reminder)
+        if (nextDate) {
+          await systemReminderService.publishCalendarReminder(
+            reminderId,
+            reminder.name,
+            content,
+            nextDate.getFullYear(),
+            nextDate.getMonth() + 1,
+            nextDate.getDate(),
+            hour,
+            minute
+          )
+        }
+      }
+    }
+  }
+
+  // 取消提醒的系统通知
+  public async cancelReminderFromSystem(reminder: UserReminder): Promise<void> {
+    for (let i = 0; i < reminder.times.length; i++) {
+      const time = reminder.times[i]
+      const reminderId = `${reminder.id}_${time}_${reminder.aquariumIds.join('-')}`
+      await systemReminderService.cancelReminder(reminderId)
+    }
+  }
+
+  // 获取下一次提醒日期
+  private getNextReminderDate(reminder: UserReminder): Date | null {
+    const now = new Date()
+    const frequencyDays = this.getFrequencyDays(reminder.frequency)
+
+    // 从今天开始查找下一个符合频率的日期
+    for (let i = 0; i <= frequencyDays; i++) {
+      const checkDate = new Date(now)
+      checkDate.setDate(now.getDate() + i)
+
+      if (this.isReminderOnDate(reminder, checkDate.getFullYear(), checkDate.getMonth() + 1, checkDate.getDate())) {
+        return checkDate
+      }
+    }
+    return null
+  }
+
+  // 监听器
+  public addListener(listener: () => void): void {
+    this.listeners.push(listener)
+  }
+
+  public removeListener(listener: () => void): void {
+    this.listeners = this.listeners.filter((l: () => void) => l !== listener)
+  }
+
+  private notifyListeners(): void {
+    for (let i = 0; i < this.listeners.length; i++) {
+      this.listeners[i]()
+    }
+  }
+}
+
+export const reminderStore = ReminderStore.getInstance()

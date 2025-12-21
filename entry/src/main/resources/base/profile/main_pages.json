@@ -1,0 +1,17 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/aquarium/AquariumReportPage",
+    "pages/aquarium/AquariumListPage",
+    "pages/aquarium/AquariumEditPage",
+    "pages/fish/FishListPage",
+    "pages/fish/FishDetailPage",
+    "pages/tools/CompatibilityCheckPage",
+    "pages/tools/DiseaseDiagnosisPage",
+    "pages/tools/ToolDetailPage",
+    "pages/reminder/ReminderSettingsPage",
+    "pages/reminder/MoreRemindersPage",
+    "pages/profile/HistoryLogPage",
+    "pages/profile/SettingsPage"
+  ]
+}

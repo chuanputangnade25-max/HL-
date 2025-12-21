@@ -1,0 +1,1 @@
+Fish Species Details: This screen displays comprehensive information about a specific fish species, including an image, scientific name, basic care requirements, feeding suggestions, and mixed species compatibility, with an option to add it to the user's aquarium.

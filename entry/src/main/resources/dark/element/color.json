@@ -1,0 +1,68 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#112117"
+    },
+    {
+      "name": "primary",
+      "value": "#36e27b"
+    },
+    {
+      "name": "background",
+      "value": "#112117"
+    },
+    {
+      "name": "surface",
+      "value": "#1C2E24"
+    },
+    {
+      "name": "card",
+      "value": "#1C2E24"
+    },
+    {
+      "name": "text_primary",
+      "value": "#ffffff"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#9eb7a8"
+    },
+    {
+      "name": "divider",
+      "value": "#2a4a3a"
+    },
+    {
+      "name": "tab_bar",
+      "value": "#1C2E24"
+    },
+    {
+      "name": "success",
+      "value": "#36e27b"
+    },
+    {
+      "name": "warning",
+      "value": "#f97316"
+    },
+    {
+      "name": "error",
+      "value": "#ef4444"
+    },
+    {
+      "name": "info",
+      "value": "#3b82f6"
+    },
+    {
+      "name": "card_highlight",
+      "value": "#1a3a2a"
+    },
+    {
+      "name": "icon_bg",
+      "value": "#243d2e"
+    },
+    {
+      "name": "progress_bg",
+      "value": "#243d2e"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Aquarium Details - Fish Tab: This screen displays a clear list of all fish within a specific aquarium, including their species and quantity, along with a prominent option to add new fish.

@@ -1,0 +1,1 @@
+Reminder Center: This screen organizes user reminders with tabs for today's to-dos, this week's plan, and settings to configure recurring and custom reminders for aquarium maintenance.

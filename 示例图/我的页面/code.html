@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>My - Personal Center</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Theme Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#36e27b",
+                        "background-light": "#f6f8f7",
+                        "background-dark": "#112117",
+                        "card-dark": "#1a2c23", // Slightly lighter than background-dark for cards
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "1rem",
+                        "lg": "1.5rem",
+                        "xl": "2rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark font-display text-[#111714] dark:text-white overflow-x-hidden antialiased">
+<div class="relative flex h-full min-h-screen w-full flex-col pb-24">
+<!-- Top App Bar -->
+<div class="sticky top-0 z-50 flex items-center bg-background-light/90 dark:bg-background-dark/90 backdrop-blur-md p-4 pb-2 justify-between">
+<h2 class="text-[#111714] dark:text-white text-xl font-bold leading-tight tracking-tight flex-1">My Profile</h2>
+<button class="flex items-center justify-center w-10 h-10 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
+<span class="material-symbols-outlined text-2xl">notifications</span>
+</button>
+</div>
+<!-- Profile Header -->
+<div class="flex flex-col items-center pt-6 pb-8 px-4">
+<div class="relative group cursor-pointer">
+<!-- Glow effect behind avatar -->
+<div class="absolute -inset-1 bg-primary/30 rounded-full blur-xl opacity-70 group-hover:opacity-100 transition duration-500"></div>
+<!-- Avatar -->
+<div class="relative h-28 w-28 rounded-full border-4 border-background-light dark:border-background-dark bg-cover bg-center overflow-hidden" data-alt="Close up portrait of a young person smiling with aquatic lighting" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBS4sC11QlttrebpT-gbN9ehiFvvQa0NdIqw-8lltQAqzTrpsVsFMi25dqlSdIK6PHc8FzVyMhHZXLHx0oLLzyi4HZCys0UmYx6kayLcJWjZfmCaAj5DlXxzHwYA15ngX2geG1QkVUPGtXiJRXKwLvXvUeQfmuWAKDNZnT3UHfZPfUpleY7RPjZxlLMsMSEndVAdRLtM74zP6dBOObVKoJAa_UjN9zigtlRHHZFcxfiUpguilQF-7U-JQmkO88FjmljuiLcIR7MHnA');">
+</div>
+<!-- Edit Badge -->
+<div class="absolute bottom-1 right-1 bg-primary text-background-dark rounded-full p-1.5 border-[3px] border-background-light dark:border-background-dark flex items-center justify-center">
+<span class="material-symbols-outlined text-sm font-bold">edit</span>
+</div>
+</div>
+<div class="mt-4 flex flex-col items-center gap-1">
+<h1 class="text-2xl font-bold tracking-tight text-[#111714] dark:text-white">Aquatic Master</h1>
+<p class="text-gray-500 dark:text-[#9eb7a8] text-sm font-medium">Member since 2023</p>
+</div>
+</div>
+<!-- Milestones (Profile Stats) -->
+<div class="px-4 mb-8">
+<div class="flex gap-3 justify-between">
+<!-- Stat 1 -->
+<div class="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl bg-white dark:bg-card-dark p-4 shadow-sm border border-gray-100 dark:border-white/5">
+<p class="text-3xl font-bold text-primary tracking-tight">365</p>
+<p class="text-gray-500 dark:text-[#9eb7a8] text-xs font-medium uppercase tracking-wider text-center">Days Keeping</p>
+</div>
+<!-- Stat 2 -->
+<div class="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl bg-white dark:bg-card-dark p-4 shadow-sm border border-gray-100 dark:border-white/5">
+<p class="text-3xl font-bold text-primary tracking-tight">3</p>
+<p class="text-gray-500 dark:text-[#9eb7a8] text-xs font-medium uppercase tracking-wider text-center">Aquariums</p>
+</div>
+<!-- Stat 3 -->
+<div class="flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl bg-white dark:bg-card-dark p-4 shadow-sm border border-gray-100 dark:border-white/5">
+<p class="text-3xl font-bold text-primary tracking-tight">42</p>
+<p class="text-gray-500 dark:text-[#9eb7a8] text-xs font-medium uppercase tracking-wider text-center">Fish Count</p>
+</div>
+</div>
+</div>
+<!-- Data Statistics Section -->
+<div class="px-4 mb-2">
+<h2 class="text-[#111714] dark:text-white text-lg font-bold leading-tight mb-4">Data Statistics</h2>
+</div>
+<div class="px-4 mb-8 grid grid-cols-2 gap-3">
+<!-- Feedings Card -->
+<div class="col-span-1 rounded-2xl bg-white dark:bg-card-dark p-5 shadow-sm border border-gray-100 dark:border-white/5 flex flex-col justify-between h-32 relative overflow-hidden group">
+<div class="absolute right-[-10px] top-[-10px] opacity-5 dark:opacity-10 rotate-12">
+<span class="material-symbols-outlined text-8xl">restaurant</span>
+</div>
+<div class="flex items-center gap-2 mb-2">
+<div class="p-1.5 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-lg">restaurant</span>
+</div>
+<span class="text-sm font-medium text-gray-600 dark:text-gray-300">Feedings</span>
+</div>
+<p class="text-3xl font-bold text-[#111714] dark:text-white tracking-tight">1,204</p>
+</div>
+<!-- Water Changes Card -->
+<div class="col-span-1 rounded-2xl bg-white dark:bg-card-dark p-5 shadow-sm border border-gray-100 dark:border-white/5 flex flex-col justify-between h-32 relative overflow-hidden">
+<div class="absolute right-[-10px] top-[-10px] opacity-5 dark:opacity-10 rotate-12">
+<span class="material-symbols-outlined text-8xl">water_drop</span>
+</div>
+<div class="flex items-center gap-2 mb-2">
+<div class="p-1.5 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center">
+<span class="material-symbols-outlined text-lg">water_drop</span>
+</div>
+<span class="text-sm font-medium text-gray-600 dark:text-gray-300">Water Changes</span>
+</div>
+<p class="text-3xl font-bold text-[#111714] dark:text-white tracking-tight">52</p>
+</div>
+<!-- Survival Rate Card (Full Width) -->
+<div class="col-span-2 rounded-2xl bg-white dark:bg-card-dark p-5 shadow-sm border border-gray-100 dark:border-white/5 flex items-center justify-between relative overflow-hidden">
+<div class="flex flex-col gap-1 z-10">
+<p class="text-sm font-medium text-gray-600 dark:text-gray-300">Fish Survival Rate</p>
+<p class="text-4xl font-bold text-[#111714] dark:text-white tracking-tight">98%</p>
+<p class="text-xs text-primary mt-1 flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">trending_up</span> 
+                        Excellent condition
+                    </p>
+</div>
+<!-- Simple Circular Chart Representation -->
+<div class="relative w-20 h-20 flex items-center justify-center">
+<svg class="w-full h-full transform -rotate-90" viewbox="0 0 36 36">
+<!-- Background Circle -->
+<path class="text-gray-200 dark:text-white/10" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
+<!-- Progress Circle -->
+<path class="text-primary drop-shadow-[0_0_8px_rgba(54,226,123,0.5)]" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="98, 100" stroke-linecap="round" stroke-width="3.5"></path>
+</svg>
+<span class="absolute material-symbols-outlined text-2xl text-primary">health_and_safety</span>
+</div>
+</div>
+</div>
+<!-- Function Entry (Menu) -->
+<div class="px-4 mb-2">
+<h2 class="text-[#111714] dark:text-white text-lg font-bold leading-tight mb-4">Menu</h2>
+</div>
+<div class="px-4 mb-8">
+<div class="flex flex-col rounded-2xl bg-white dark:bg-card-dark overflow-hidden shadow-sm border border-gray-100 dark:border-white/5">
+<!-- Menu Item 1 -->
+<a class="flex items-center p-4 gap-4 active:bg-gray-50 dark:active:bg-white/5 transition-colors group" href="#">
+<div class="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-700 dark:text-gray-300 group-hover:bg-primary group-hover:text-background-dark transition-colors">
+<span class="material-symbols-outlined">assessment</span>
+</div>
+<div class="flex-1">
+<p class="text-[#111714] dark:text-white font-semibold">Aquarium Report</p>
+</div>
+<span class="material-symbols-outlined text-gray-400">chevron_right</span>
+</a>
+<div class="h-px w-full bg-gray-100 dark:bg-white/5 ml-[4.5rem]"></div>
+<!-- Menu Item 2 -->
+<a class="flex items-center p-4 gap-4 active:bg-gray-50 dark:active:bg-white/5 transition-colors group" href="#">
+<div class="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-700 dark:text-gray-300 group-hover:bg-primary group-hover:text-background-dark transition-colors">
+<span class="material-symbols-outlined">history</span>
+</div>
+<div class="flex-1">
+<p class="text-[#111714] dark:text-white font-semibold">History Log</p>
+</div>
+<span class="material-symbols-outlined text-gray-400">chevron_right</span>
+</a>
+<div class="h-px w-full bg-gray-100 dark:bg-white/5 ml-[4.5rem]"></div>
+<!-- Menu Item 3 -->
+<a class="flex items-center p-4 gap-4 active:bg-gray-50 dark:active:bg-white/5 transition-colors group" href="#">
+<div class="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-700 dark:text-gray-300 group-hover:bg-primary group-hover:text-background-dark transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</div>
+<div class="flex-1">
+<p class="text-[#111714] dark:text-white font-semibold">Settings</p>
+</div>
+<span class="material-symbols-outlined text-gray-400">chevron_right</span>
+</a>
+<div class="h-px w-full bg-gray-100 dark:bg-white/5 ml-[4.5rem]"></div>
+<!-- Menu Item 4 -->
+<a class="flex items-center p-4 gap-4 active:bg-gray-50 dark:active:bg-white/5 transition-colors group" href="#">
+<div class="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-700 dark:text-gray-300 group-hover:bg-primary group-hover:text-background-dark transition-colors">
+<span class="material-symbols-outlined">feedback</span>
+</div>
+<div class="flex-1">
+<p class="text-[#111714] dark:text-white font-semibold">Feedback &amp; Suggestions</p>
+</div>
+<span class="material-symbols-outlined text-gray-400">chevron_right</span>
+</a>
+<div class="h-px w-full bg-gray-100 dark:bg-white/5 ml-[4.5rem]"></div>
+<!-- Menu Item 5 -->
+<a class="flex items-center p-4 gap-4 active:bg-gray-50 dark:active:bg-white/5 transition-colors group" href="#">
+<div class="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center text-gray-700 dark:text-gray-300 group-hover:bg-primary group-hover:text-background-dark transition-colors">
+<span class="material-symbols-outlined">info</span>
+</div>
+<div class="flex-1">
+<p class="text-[#111714] dark:text-white font-semibold">About</p>
+</div>
+<span class="material-symbols-outlined text-gray-400">chevron_right</span>
+</a>
+</div>
+</div>
+<!-- Bottom Navigation (Simulated) -->
+<div class="fixed bottom-0 left-0 w-full bg-white/90 dark:bg-[#111714]/90 backdrop-blur-lg border-t border-gray-200 dark:border-white/5 pb-6 pt-3 px-6 flex justify-between items-center z-50">
+<button class="flex flex-col items-center gap-1 text-gray-400 dark:text-gray-500 hover:text-primary dark:hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-2xl">water_ec</span>
+<span class="text-[10px] font-medium">Tanks</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-gray-400 dark:text-gray-500 hover:text-primary dark:hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-2xl">set_meal</span>
+<span class="text-[10px] font-medium">Fish</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-primary">
+<span class="material-symbols-outlined text-2xl fill-1">person</span>
+<span class="text-[10px] font-medium">My</span>
+</button>
+</div>
+</div>
+</body></html>

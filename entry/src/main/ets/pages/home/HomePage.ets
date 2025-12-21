@@ -1,0 +1,470 @@
+// 首页 - Dashboard + 鱼缸管理
+import { router } from '@kit.ArkUI'
+import { curves } from '@kit.ArkUI'
+import { AquariumData, aquariumStore } from '../../model/AquariumModel'
+
+@Component
+export struct HomePage {
+  @State aquariums: AquariumData[] = []
+  @Prop @Watch('onRefresh') refreshKey: number = 0
+  @State actionScales: number[] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  @State addCardScale: number = 1.0
+  private listener: () => void = () => {}
+
+  aboutToAppear() {
+    this.loadData()
+    // 添加监听器，当数据变化时自动刷新
+    this.listener = () => {
+      this.loadData()
+    }
+    aquariumStore.addListener(this.listener)
+  }
+
+  aboutToDisappear() {
+    // 移除监听器
+    aquariumStore.removeListener(this.listener)
+  }
+
+  onRefresh() {
+    this.loadData()
+  }
+
+  loadData() {
+    this.aquariums = [...aquariumStore.getAquariums()]
+  }
+
+  build() {
+    Column() {
+      // 顶部Header
+      this.HeaderSection()
+
+      // 可滚动内容区
+      Scroll() {
+        Column() {
+          this.OverviewSection()
+          this.ToolboxSection()
+          this.AquariumsSection()
+          this.RecentActivitySection()
+        }
+        .width('100%')
+        .padding({ bottom: 20 })
+        .alignItems(HorizontalAlign.Start)
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Top)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor($r('app.color.background'))
+  }
+
+  @Builder
+  HeaderSection() {
+    Row() {
+      Row() {
+        Stack() {
+          Image($r('app.media.avatar_yyb'))
+            .width(40)
+            .height(40)
+            .borderRadius(20)
+          Circle()
+            .width(12)
+            .height(12)
+            .fill($r('app.color.primary'))
+            .stroke($r('app.color.background'))
+            .strokeWidth(2)
+            .position({ x: 28, y: 28 })
+        }
+        .width(40)
+        .height(40)
+
+        Column() {
+          Text('早上好,')
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+          Text('养鱼达人')
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+        }
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 12 })
+      }
+
+      Stack() {
+        Column()
+          .width(40)
+          .height(40)
+          .backgroundColor($r('app.color.icon_bg'))
+          .borderRadius(20)
+        Image($r('app.media.ic_bell'))
+          .width(24)
+          .height(24)
+          .fillColor($r('app.color.text_primary'))
+        Circle()
+          .width(8)
+          .height(8)
+          .fill($r('app.color.error'))
+          .position({ x: 26, y: 8 })
+      }
+      .width(40)
+      .height(40)
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.SpaceBetween)
+    .padding({ left: 20, right: 20, top: 48, bottom: 8 })
+  }
+
+  @Builder
+  OverviewSection() {
+    Column() {
+      Text('今日概览')
+        .fontSize(20)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 16 })
+
+      Row() {
+        Column() {
+          Row() {
+            Text('💧')
+              .fontSize(20)
+              .width(36)
+              .height(36)
+              .textAlign(TextAlign.Center)
+              .backgroundColor('#3b82f615')
+              .borderRadius(18)
+            Text('正常')
+              .fontSize(10)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.primary'))
+              .backgroundColor('#36e27b25')
+              .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+              .borderRadius(12)
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.SpaceBetween)
+
+          Text('平均pH值')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 12 })
+          Text('7.2')
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ top: 4 })
+        }
+        .width('48%')
+        .padding(20)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .alignItems(HorizontalAlign.Start)
+
+        Column() {
+          Row() {
+            Text('✓')
+              .fontSize(20)
+              .width(36)
+              .height(36)
+              .textAlign(TextAlign.Center)
+              .backgroundColor('#f9731615')
+              .borderRadius(18)
+            Text('待处理')
+              .fontSize(10)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.warning'))
+              .backgroundColor('#f9731625')
+              .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+              .borderRadius(12)
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.SpaceBetween)
+
+          Text('待办任务')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 12 })
+          Text('2')
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ top: 4 })
+        }
+        .width('48%')
+        .padding(20)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .alignItems(HorizontalAlign.Start)
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 24 })
+  }
+
+  @Builder
+  ToolboxSection() {
+    Column() {
+      Text('养鱼工具箱')
+        .fontSize(20)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 16 })
+
+      // 第一行工具
+      Row() {
+        this.ToolButton('🧪', '水质检测', '#3b82f6', 0)
+        this.ToolButton('🌡️', '温度控制', '#f97316', 1)
+        this.ToolButton('🧹', '清洁维护', '#14b8a6', 2)
+        this.ToolButton('💊', '疾病防治', '#ef4444', 3)
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+
+      // 第二行工具
+      Row() {
+        this.ToolButton('🍽️', '喂食管理', '#eab308', 4)
+        this.ToolButton('💨', '增氧设备', '#06b6d4', 5)
+        this.ToolButton('🔄', '过滤系统', '#6366f1', 6)
+        this.ToolButton('📱', '更多工具', '#6b7280', 7)
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+      .margin({ top: 16 })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 32 })
+  }
+
+  @Builder
+  ToolButton(icon: string, label: string, bgColor: string, index: number) {
+    Column() {
+      Text(icon)
+        .fontSize(26)
+        .width(56)
+        .height(56)
+        .textAlign(TextAlign.Center)
+        .backgroundColor(bgColor + '20')
+        .borderRadius(16)
+        .scale({ x: this.actionScales[index], y: this.actionScales[index] })
+        .animation({ curve: curves.springMotion(0.35, 0.7) })
+
+      Text(label)
+        .fontSize(10)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ top: 8 })
+        .textAlign(TextAlign.Center)
+    }
+    .width('22%')
+    .onClick(() => {
+      this.actionScales[index] = 0.85
+      setTimeout(() => {
+        this.actionScales[index] = 1.1
+        setTimeout(() => {
+          this.actionScales[index] = 1.0
+          // 根据工具类型跳转到对应详情页
+          const toolIdMap: Record<string, string> = {
+            '水质检测': 'water_test',
+            '温度控制': 'temperature',
+            '清洁维护': 'cleaning',
+            '疾病防治': 'disease',
+            '喂食管理': 'feeding',
+            '增氧设备': 'aeration',
+            '过滤系统': 'filtration',
+            '更多工具': ''
+          }
+          const toolId = toolIdMap[label]
+          if (toolId) {
+            router.pushUrl({
+              url: 'pages/tools/ToolDetailPage',
+              params: { toolId: toolId }
+            })
+          }
+        }, 150)
+      }, 80)
+    })
+  }
+
+  @Builder
+  AquariumsSection() {
+    Column() {
+      Row() {
+        Text('我的鱼缸')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Text('查看全部')
+          .fontSize(14)
+          .fontColor($r('app.color.primary'))
+          .onClick(() => {
+            router.pushUrl({ url: 'pages/aquarium/AquariumListPage' })
+          })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+      .margin({ bottom: 16 })
+
+      Scroll() {
+        Row() {
+          ForEach(this.aquariums.slice(0, 2), (item: AquariumData) => {
+            this.AquariumCard(item.name, item.volume, item.fishCount.toString(), item.temperature, item.status, item.statusColor)
+          })
+          this.AddCard()
+        }
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 32 })
+  }
+
+  @Builder
+  AquariumCard(name: string, vol: string, fish: string, temp: string, status: string, statusColor: string) {
+    Column() {
+      Stack() {
+        Column()
+          .width('100%')
+          .height(120)
+          .backgroundColor($r('app.color.card_highlight'))
+          .borderRadius({ topLeft: 20, topRight: 20 })
+        Text(status)
+          .fontSize(10)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.background'))
+          .backgroundColor(statusColor)
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .borderRadius(8)
+          .position({ x: 180, y: 12 })
+      }
+
+      Column() {
+        Text(name)
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Row() {
+          Column() {
+            Text('容量').fontSize(10).fontColor($r('app.color.text_secondary'))
+            Text(vol).fontSize(14).fontColor($r('app.color.text_primary')).margin({ top: 2 })
+          }
+          Divider().vertical(true).height(28).color($r('app.color.divider')).margin({ left: 12, right: 12 })
+          Column() {
+            Text('鱼只').fontSize(10).fontColor($r('app.color.text_secondary'))
+            Text(fish).fontSize(14).fontColor($r('app.color.text_primary')).margin({ top: 2 })
+          }
+          Divider().vertical(true).height(28).color($r('app.color.divider')).margin({ left: 12, right: 12 })
+          Column() {
+            Text('温度').fontSize(10).fontColor($r('app.color.text_secondary'))
+            Text(temp).fontSize(14).fontColor($r('app.color.text_primary')).margin({ top: 2 })
+          }
+        }
+        .margin({ top: 12 })
+      }
+      .width('100%')
+      .padding(16)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width(260)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(20)
+    .margin({ right: 16 })
+    .onClick(() => {
+      router.pushUrl({ url: 'pages/aquarium/AquariumReportPage' })
+    })
+  }
+
+  @Builder
+  AddCard() {
+    Column() {
+      Text('+')
+        .fontSize(32)
+        .fontColor($r('app.color.text_secondary'))
+      Text('添加鱼缸')
+        .fontSize(14)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ top: 8 })
+    }
+    .width(120)
+    .height(200)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(20)
+    .borderWidth(2)
+    .borderColor($r('app.color.divider'))
+    .borderStyle(BorderStyle.Dashed)
+    .justifyContent(FlexAlign.Center)
+    .scale({ x: this.addCardScale, y: this.addCardScale })
+    .animation({ curve: curves.springMotion(0.4, 0.7) })
+    .onClick(() => {
+      this.addCardScale = 0.9
+      setTimeout(() => {
+        this.addCardScale = 1.05
+        setTimeout(() => {
+          this.addCardScale = 1.0
+          router.pushUrl({ url: 'pages/aquarium/AquariumEditPage' })
+        }, 150)
+      }, 80)
+    })
+  }
+
+  @Builder
+  RecentActivitySection() {
+    Column() {
+      Text('最近动态')
+        .fontSize(20)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 16 })
+
+      this.ActivityItem('💧', '换水记录', '热带社区缸 • 20%', '10:00', '#3b82f6')
+      this.ActivityItem('🐟', '喂食斗鱼缸', '颗粒饲料 • 手动记录', '昨天', '#36e27b')
+      this.ActivityItem('📝', '备注更新', '添加施肥提醒', '2天前', '#a855f7')
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 8 })
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  ActivityItem(icon: string, title: string, desc: string, time: string, bgColor: string) {
+    Row() {
+      Text(icon)
+        .fontSize(18)
+        .width(40)
+        .height(40)
+        .textAlign(TextAlign.Center)
+        .backgroundColor(bgColor + '30')
+        .borderRadius(20)
+
+      Column() {
+        Text(title)
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Text(desc)
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 2 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .margin({ left: 16 })
+
+      Text(time)
+        .fontSize(12)
+        .fontColor($r('app.color.text_secondary'))
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+    .margin({ bottom: 12 })
+  }
+}

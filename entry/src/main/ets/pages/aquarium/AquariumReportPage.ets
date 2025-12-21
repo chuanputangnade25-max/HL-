@@ -1,0 +1,422 @@
+// 水族箱报告页面
+import { router } from '@kit.ArkUI'
+
+@Entry
+@Component
+struct AquariumReportPage {
+  @State selectedTab: number = 0
+  private tabOptions: string[] = ['本周', '本月', '全年']
+
+  build() {
+    Column() {
+      this.HeaderSection()
+      Scroll() {
+        Column() {
+          this.DateFilterSection()
+          this.StabilityScoreSection()
+          this.StatsGridSection()
+          this.InsightBannerSection()
+          this.WaterChartSection()
+          this.ActivityLogSection()
+          this.InhabitantsSection()
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, bottom: 20 })
+        .alignItems(HorizontalAlign.Start)
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Top)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor($r('app.color.background'))
+  }
+
+  @Builder
+  HeaderSection() {
+    Row() {
+      Row() {
+        Text('←')
+          .fontSize(24)
+          .fontColor($r('app.color.text_primary'))
+      }
+      .width(40)
+      .height(40)
+      .justifyContent(FlexAlign.Center)
+      .onClick(() => {
+        router.back()
+      })
+
+      Text('水族箱报告')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .layoutWeight(1)
+        .textAlign(TextAlign.Center)
+
+      Row() {
+        Text('✏️')
+          .fontSize(20)
+          .fontColor($r('app.color.primary'))
+      }
+      .width(40)
+      .height(40)
+      .justifyContent(FlexAlign.Center)
+      .onClick(() => {
+        router.pushUrl({ url: 'pages/aquarium/AquariumEditPage' })
+      })
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+  }
+
+  @Builder
+  DateFilterSection() {
+    Row() {
+      ForEach(this.tabOptions, (item: string, index: number) => {
+        Text(item)
+          .fontSize(14)
+          .fontWeight(this.selectedTab === index ? FontWeight.Bold : FontWeight.Medium)
+          .fontColor(this.selectedTab === index ? $r('app.color.primary') : $r('app.color.text_secondary'))
+          .backgroundColor(this.selectedTab === index ? $r('app.color.surface') : Color.Transparent)
+          .layoutWeight(1)
+          .height(36)
+          .textAlign(TextAlign.Center)
+          .borderRadius(8)
+          .onClick(() => { this.selectedTab = index })
+      })
+    }
+    .width('100%')
+    .height(44)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(12)
+    .padding(4)
+    .margin({ top: 16 })
+  }
+
+  @Builder
+  StabilityScoreSection() {
+    Column() {
+      Text('鱼缸稳定性评分')
+        .fontSize(20)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 12 })
+
+      Column() {
+        Row() {
+          Text('92%')
+            .fontSize(40)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.primary'))
+          Text('状态优秀')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ left: 16, bottom: 8 })
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.SpaceBetween)
+        .alignItems(VerticalAlign.Bottom)
+
+        // 进度条
+        Stack({ alignContent: Alignment.Start }) {
+          Row()
+            .width('100%')
+            .height(12)
+            .backgroundColor($r('app.color.icon_bg'))
+            .borderRadius(6)
+          Row()
+            .width('92%')
+            .height(12)
+            .backgroundColor($r('app.color.primary'))
+            .borderRadius(6)
+        }
+        .width('100%')
+        .margin({ top: 12 })
+
+        Text('水质参数处于最佳状态，过去7天内未检测到明显波动。')
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 12 })
+          .width('100%')
+      }
+      .width('100%')
+      .padding(20)
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+    }
+    .width('100%')
+    .margin({ top: 24 })
+  }
+
+  @Builder
+  StatsGridSection() {
+    Row() {
+      this.StatCard('🌡️', '平均温度', '26°C', '#3b82f6')
+      this.StatCard('💧', '当前pH', '7.0', '#a855f7')
+      this.StatCard('🐟', '鱼只数量', '12', '#f97316')
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.SpaceBetween)
+    .margin({ top: 16 })
+  }
+
+  @Builder
+  StatCard(icon: string, label: string, value: string, iconBgColor: string) {
+    Column() {
+      Column() {
+        Text(icon).fontSize(20)
+      }
+      .width(40)
+      .height(40)
+      .backgroundColor(iconBgColor + '20')
+      .borderRadius(20)
+      .justifyContent(FlexAlign.Center)
+      .margin({ bottom: 8 })
+
+      Text(label)
+        .fontSize(10)
+        .fontColor($r('app.color.text_secondary'))
+        .fontWeight(FontWeight.Medium)
+      Text(value)
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .margin({ top: 4 })
+    }
+    .width('31%')
+    .padding(16)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  @Builder
+  InsightBannerSection() {
+    Row() {
+      Text('ℹ️')
+        .fontSize(20)
+        .margin({ right: 12 })
+      Column() {
+        Text('轻微pH波动')
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#ca8a04')
+        Text('周二晚间pH略有下降，建议检查CO2注入速率。')
+          .fontSize(12)
+          .fontColor('#a16207')
+          .margin({ top: 4 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor('#fef3c720')
+    .borderRadius(16)
+    .borderWidth(1)
+    .borderColor('#fef3c750')
+    .margin({ top: 16 })
+  }
+
+  @Builder
+  WaterChartSection() {
+    Column() {
+      Row() {
+        Text('水质参数')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Text('完整历史')
+          .fontSize(14)
+          .fontColor($r('app.color.primary'))
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+      .margin({ bottom: 16 })
+
+      Column() {
+        // 图例
+        Row() {
+          Row() {
+            Circle().width(8).height(8).fill($r('app.color.primary'))
+            Text('温度').fontSize(12).fontColor($r('app.color.text_secondary')).margin({ left: 6 })
+          }
+          Row() {
+            Circle().width(8).height(8).fill('#3b82f6')
+            Text('pH').fontSize(12).fontColor($r('app.color.text_secondary')).margin({ left: 6 })
+          }
+          .margin({ left: 16 })
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.End)
+        .margin({ bottom: 16 })
+
+        // 简化的图表区域
+        Column() {
+          // 模拟折线图的简化显示
+          Row() {
+            ForEach([65, 55, 70, 50, 60, 55, 58], (height: number, index: number) => {
+              Column() {
+                Column()
+                  .width(8)
+                  .height(height)
+                  .backgroundColor($r('app.color.primary'))
+                  .borderRadius(4)
+              }
+              .height(80)
+              .justifyContent(FlexAlign.End)
+              .layoutWeight(1)
+            })
+          }
+          .width('100%')
+          .height(80)
+        }
+        .width('100%')
+        .margin({ bottom: 8 })
+
+        // X轴标签
+        Row() {
+          Text('周一').fontSize(10).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center)
+          Text('周二').fontSize(10).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center)
+          Text('周三').fontSize(10).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center)
+          Text('周四').fontSize(10).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center)
+          Text('周五').fontSize(10).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center)
+          Text('周六').fontSize(10).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center)
+          Text('周日').fontSize(10).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center)
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .padding(20)
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+    }
+    .width('100%')
+    .margin({ top: 24 })
+  }
+
+  @Builder
+  ActivityLogSection() {
+    Column() {
+      Text('活动日志')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 16 })
+
+      Column() {
+        this.ActivityItem('💧', '换水 (20%)', '参数稳定', '今天', '10:00', '#14b8a6', true)
+        this.ActivityItem('🍽️', '喂食', '薄片 & 血虫', '昨天', '18:30', '#f97316', true)
+        this.ActivityItem('🧪', '水质测试', '氨: 0ppm, 亚硝酸盐: 0ppm', '10月24日', '16:15', '#a855f7', false)
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width('100%')
+    .margin({ top: 24 })
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  ActivityItem(icon: string, title: string, desc: string, date: string, time: string, iconBgColor: string, showDivider: boolean) {
+    Column() {
+      Row() {
+        Column() {
+          Text(icon).fontSize(18)
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor(iconBgColor + '20')
+        .borderRadius(20)
+        .justifyContent(FlexAlign.Center)
+
+        Column() {
+          Text(title)
+            .fontSize(14)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Text(desc)
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 2 })
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 16 })
+
+        Column() {
+          Text(date)
+            .fontSize(12)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Text(time)
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 2 })
+        }
+        .alignItems(HorizontalAlign.End)
+      }
+      .width('100%')
+      .padding(16)
+
+      if (showDivider) {
+        Divider().color($r('app.color.divider')).margin({ left: 72 })
+      }
+    }
+  }
+
+  @Builder
+  InhabitantsSection() {
+    Column() {
+      Text('鱼缸成员')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 16 })
+
+      Row() {
+        this.FishCard('红绿灯', 8)
+        this.FishCard('斗鱼', 1)
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+    }
+    .width('100%')
+    .margin({ top: 24 })
+  }
+
+  @Builder
+  FishCard(name: string, count: number) {
+    Row() {
+      Column()
+        .width(48)
+        .height(48)
+        .backgroundColor($r('app.color.card_highlight'))
+        .borderRadius(12)
+
+      Column() {
+        Text(name)
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Text(`数量: ${count}`)
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 2 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 })
+    }
+    .width('48%')
+    .padding(12)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+  }
+}

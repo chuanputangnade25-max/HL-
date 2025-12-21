@@ -1,0 +1,1 @@
+Settings: This screen allows users to manage their account details, app preferences (like units or theme), notification settings, access help and support, view legal information, and log out.

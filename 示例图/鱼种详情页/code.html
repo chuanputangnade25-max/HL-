@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Fish Species Details</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#36e27b",
+                        "background-light": "#f6f8f7",
+                        "background-dark": "#112117",
+                        "surface-dark": "#1c2620",
+                        "surface-light": "#ffffff",
+                    },
+                    fontFamily: {
+                        "display": ["Lexend", "Noto Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        /* Hide scrollbar for Chrome, Safari and Opera */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        /* Hide scrollbar for IE, Edge and Firefox */
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-white antialiased selection:bg-primary selection:text-background-dark">
+<div class="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24">
+<!-- Header / Hero Section -->
+<div class="relative w-full h-[45vh] min-h-[360px]">
+<!-- Back Button Overlay -->
+<div class="absolute top-0 left-0 z-20 w-full p-4 pt-12 flex justify-between items-start bg-gradient-to-b from-black/60 to-transparent">
+<button class="flex items-center justify-center size-10 rounded-full bg-white/10 backdrop-blur-md text-white border border-white/20 active:scale-95 transition-transform">
+<span class="material-symbols-outlined">arrow_back_ios_new</span>
+</button>
+<button class="flex items-center justify-center size-10 rounded-full bg-white/10 backdrop-blur-md text-white border border-white/20 active:scale-95 transition-transform">
+<span class="material-symbols-outlined">favorite</span>
+</button>
+</div>
+<!-- Hero Image -->
+<div class="absolute inset-0 bg-cover bg-center" data-alt="Close up of a colorful Guppy fish swimming in dark water" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD8v5iFqDBul-GwQkVcvgLrWASQM8aioaxJ7uTqhKbt1J_7GcRWjLgHd27m2c1KPEpzlK41Gx8HeYa0HSWaFLR8_1e_tjAWwTbd4SQ1mRo-WoXVbCS6qCR_3nu6G1jQPw3EEpNh1_2S2QFFJZUPstvfJY06zsHeqXmxhq7Mb85Hoj6H-CHi2Za_LQiOXBq3ggy3Rx_rOh9l9XAet3Ks44KHx2k1COMfPBjvI73q42vzcSG7bM0G3UgUnMOgUnN-sR_7ohU2Q_qf6o8");'>
+<!-- Gradient Overlay for Text Readability -->
+<div class="absolute inset-0 bg-gradient-to-t from-background-dark via-background-dark/60 to-transparent"></div>
+</div>
+<!-- Title Content -->
+<div class="absolute bottom-0 left-0 w-full p-6 flex flex-col justify-end">
+<span class="inline-block px-3 py-1 mb-2 text-xs font-bold tracking-wider text-background-dark uppercase bg-primary rounded-full w-fit">Freshwater</span>
+<h1 class="text-3xl font-bold text-white leading-tight">孔雀鱼 <span class="block text-xl font-normal text-slate-300 italic opacity-80 mt-1">Poecilia reticulata</span></h1>
+</div>
+</div>
+<!-- Content Body -->
+<div class="flex flex-col gap-6 px-4 -mt-4 relative z-10">
+<!-- Basic Information Section -->
+<section>
+<div class="flex items-center justify-between mb-4">
+<h3 class="text-lg font-bold leading-tight">Basic Information</h3>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<!-- Water Type -->
+<div class="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-surface-light dark:bg-surface-dark p-4 shadow-sm">
+<div class="text-primary" data-icon="Drop">
+<span class="material-symbols-outlined text-[28px]">water_drop</span>
+</div>
+<div>
+<p class="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wide">Water Type</p>
+<h2 class="text-base font-bold mt-0.5">Freshwater</h2>
+</div>
+</div>
+<!-- Size -->
+<div class="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-surface-light dark:bg-surface-dark p-4 shadow-sm">
+<div class="text-primary" data-icon="Ruler">
+<span class="material-symbols-outlined text-[28px]">straighten</span>
+</div>
+<div>
+<p class="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wide">Adult Size</p>
+<h2 class="text-base font-bold mt-0.5">3-6 cm</h2>
+</div>
+</div>
+<!-- Min Tank -->
+<div class="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-surface-light dark:bg-surface-dark p-4 shadow-sm">
+<div class="text-primary" data-icon="Box">
+<span class="material-symbols-outlined text-[28px]">water_full</span>
+</div>
+<div>
+<p class="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wide">Min Tank</p>
+<h2 class="text-base font-bold mt-0.5">40L</h2>
+</div>
+</div>
+<!-- Temp -->
+<div class="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-surface-light dark:bg-surface-dark p-4 shadow-sm">
+<div class="text-primary" data-icon="Thermometer">
+<span class="material-symbols-outlined text-[28px]">device_thermostat</span>
+</div>
+<div>
+<p class="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wide">Temp</p>
+<h2 class="text-base font-bold mt-0.5">22-28°C</h2>
+</div>
+</div>
+<!-- pH -->
+<div class="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-surface-light dark:bg-surface-dark p-4 shadow-sm">
+<div class="text-primary" data-icon="Science">
+<span class="material-symbols-outlined text-[28px]">science</span>
+</div>
+<div>
+<p class="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wide">pH Level</p>
+<h2 class="text-base font-bold mt-0.5">6.8 - 7.8</h2>
+</div>
+</div>
+<!-- Lifespan -->
+<div class="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-surface-light dark:bg-surface-dark p-4 shadow-sm">
+<div class="text-primary" data-icon="Hourglass">
+<span class="material-symbols-outlined text-[28px]">hourglass_bottom</span>
+</div>
+<div>
+<p class="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wide">Lifespan</p>
+<h2 class="text-base font-bold mt-0.5">2-3 Years</h2>
+</div>
+</div>
+<!-- Temperament (Full Width) -->
+<div class="col-span-2 flex flex-row items-center gap-4 rounded-xl border border-slate-200 dark:border-white/10 bg-surface-light dark:bg-surface-dark p-4 shadow-sm">
+<div class="flex items-center justify-center size-10 rounded-full bg-primary/10 text-primary shrink-0">
+<span class="material-symbols-outlined text-[24px]">sentiment_satisfied</span>
+</div>
+<div class="flex-1">
+<p class="text-slate-500 dark:text-slate-400 text-xs font-medium uppercase tracking-wide">Temperament</p>
+<h2 class="text-base font-bold mt-0.5">Peaceful &amp; Community Friendly</h2>
+</div>
+</div>
+</div>
+</section>
+<!-- Difficulty Rating -->
+<section class="rounded-xl bg-surface-light dark:bg-surface-dark border border-slate-200 dark:border-white/10 p-5 shadow-sm">
+<div class="flex justify-between items-end mb-2">
+<h3 class="text-base font-bold">Beginner Friendliness</h3>
+<span class="text-primary font-bold text-lg">95%</span>
+</div>
+<div class="h-3 w-full bg-slate-100 dark:bg-black/40 rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 95%"></div>
+</div>
+<p class="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                    Excellent for beginners. Very hardy and adapts well to various water conditions.
+                </p>
+</section>
+<!-- Feeding Suggestions -->
+<section>
+<h3 class="text-lg font-bold leading-tight mb-4 px-1">Feeding Suggestions</h3>
+<div class="rounded-xl border border-slate-200 dark:border-white/10 bg-surface-light dark:bg-surface-dark overflow-hidden shadow-sm">
+<!-- Feed Type -->
+<div class="flex items-center gap-4 p-4 border-b border-slate-100 dark:border-white/5">
+<div class="size-10 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center">
+<span class="material-symbols-outlined">restaurant</span>
+</div>
+<div class="flex-1">
+<p class="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase">Diet Type</p>
+<p class="font-bold text-base">Omnivore (Flakes, Pellets)</p>
+</div>
+</div>
+<!-- Frequency -->
+<div class="flex items-center gap-4 p-4 border-b border-slate-100 dark:border-white/5">
+<div class="size-10 rounded-full bg-purple-500/10 text-purple-500 flex items-center justify-center">
+<span class="material-symbols-outlined">schedule</span>
+</div>
+<div class="flex-1">
+<p class="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase">Frequency</p>
+<p class="font-bold text-base">1-2 times daily</p>
+</div>
+</div>
+<!-- Amount -->
+<div class="flex items-center gap-4 p-4">
+<div class="size-10 rounded-full bg-orange-500/10 text-orange-500 flex items-center justify-center">
+<span class="material-symbols-outlined">grain</span>
+</div>
+<div class="flex-1">
+<p class="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase">Amount</p>
+<p class="font-bold text-base">Eaten within 2 minutes</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Compatibility Section -->
+<section>
+<h3 class="text-lg font-bold leading-tight mb-4 px-1">Mixed Species Compatibility</h3>
+<div class="flex flex-col gap-4">
+<!-- Recommended -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center gap-2 mb-1">
+<span class="material-symbols-outlined text-primary text-sm">check_circle</span>
+<span class="text-sm font-bold text-slate-700 dark:text-slate-200">Recommended</span>
+</div>
+<div class="flex flex-wrap gap-2">
+<div class="px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary-dark dark:text-primary text-sm font-medium">Neon Tetras</div>
+<div class="px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary-dark dark:text-primary text-sm font-medium">Cory Catfish</div>
+<div class="px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary-dark dark:text-primary text-sm font-medium">Mollies</div>
+<div class="px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary-dark dark:text-primary text-sm font-medium">Platies</div>
+</div>
+</div>
+<!-- Cautious -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center gap-2 mb-1">
+<span class="material-symbols-outlined text-yellow-500 text-sm">warning</span>
+<span class="text-sm font-bold text-slate-700 dark:text-slate-200">Handle with Caution</span>
+</div>
+<div class="flex flex-wrap gap-2">
+<div class="px-3 py-1.5 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-yellow-600 dark:text-yellow-400 text-sm font-medium">Betta Splendens</div>
+<div class="px-3 py-1.5 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-yellow-600 dark:text-yellow-400 text-sm font-medium">Gouramis</div>
+</div>
+</div>
+<!-- Prohibited -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center gap-2 mb-1">
+<span class="material-symbols-outlined text-red-500 text-sm">block</span>
+<span class="text-sm font-bold text-slate-700 dark:text-slate-200">Not Compatible</span>
+</div>
+<div class="flex flex-wrap gap-2">
+<div class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm font-medium">Cichlids</div>
+<div class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm font-medium">Goldfish</div>
+<div class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm font-medium">Tiger Barbs</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Bottom spacer to prevent content from being hidden behind fixed footer -->
+<div class="h-8"></div>
+</div>
+<!-- Sticky Footer -->
+<div class="fixed bottom-0 left-0 w-full z-50 p-4 bg-white/80 dark:bg-[#111714]/80 backdrop-blur-xl border-t border-slate-200 dark:border-white/5">
+<button class="w-full bg-primary hover:bg-green-400 text-background-dark font-bold text-lg h-14 rounded-xl shadow-lg shadow-primary/20 flex items-center justify-center gap-2 transition-colors">
+<span class="material-symbols-outlined">add_circle</span>
+                Add to My Aquarium
+            </button>
+</div>
+</div>
+</body></html>

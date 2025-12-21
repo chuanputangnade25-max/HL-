@@ -1,0 +1,1 @@
+Home - Dashboard: This screen provides an overview of today's status with quick action buttons, a list of managed aquariums showing their key details, and a section for recent activities.

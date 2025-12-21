@@ -1,0 +1,1 @@
+Encyclopedia Home: The main entry point for the fish encyclopedia, featuring a search bar, popular categories, quick access to mixed species compatibility checks and disease diagnosis, and recommended fish species.

@@ -1,0 +1,1 @@
+History Log: This screen provides a chronological record of all aquarium-related activities with filtering options, allowing users to easily review past events and details.

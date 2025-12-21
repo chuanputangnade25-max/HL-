@@ -1,0 +1,1 @@
+Add/Edit Aquarium: A dedicated screen designed for adding new aquariums or editing existing ones, including fields for name, capacity, water type, filter type, and location notes

@@ -1,0 +1,2025 @@
+// 提醒页 - 今日/计划/设置 三标签页
+import { router, curves } from '@kit.ArkUI'
+import { ReminderTask, UserReminder, ReminderType, ScheduledTask, TempTask, reminderStore } from '../../model/ReminderModel'
+import { AquariumData, aquariumStore } from '../../model/AquariumModel'
+
+// 计划项数据类
+class PlanItem {
+  icon: string = ''
+  name: string = ''
+  time: string = ''
+
+  constructor(icon: string, name: string, time: string) {
+    this.icon = icon
+    this.name = name
+    this.time = time
+  }
+}
+
+// 快速添加任务配置
+class QuickTaskConfig {
+  typeId: string = ''
+  time: string = ''
+  aquariumId: number = -1
+
+  constructor(typeId: string, time: string, aquariumId: number) {
+    this.typeId = typeId
+    this.time = time
+    this.aquariumId = aquariumId
+  }
+}
+
+// 分组任务数据类 - 按任务类型分组
+class GroupedTask {
+  title: string = ''
+  icon: string = ''
+  iconColor: string = ''
+  items: TaskSubItem[] = []
+
+  constructor(title: string, icon: string, iconColor: string) {
+    this.title = title
+    this.icon = icon
+    this.iconColor = iconColor
+  }
+}
+
+// 任务子项 - 时间+鱼缸
+class TaskSubItem {
+  time: string = ''
+  aquariumName: string = ''
+  completed: boolean = false
+
+  constructor(time: string, aquariumName: string, completed: boolean) {
+    this.time = time
+    this.aquariumName = aquariumName
+    this.completed = completed
+  }
+}
+
+@Component
+export struct ReminderPage {
+  @State currentTab: number = 0
+  @State overdueTasks: ReminderTask[] = []
+  @State upcomingTasks: ReminderTask[] = []  // 即将待办（1小时内）
+  @State todayTasks: ReminderTask[] = []
+  @State enabledReminders: UserReminder[] = []
+  @State allReminders: UserReminder[] = []
+  @State reminderTypes: ReminderType[] = []
+  @State aquariums: AquariumData[] = []
+  @State selectedAquariumId: number = -1
+  // 今日待办折叠状态
+  @State isTodayTasksExpanded: boolean = false
+  @State expandButtonScale: number = 1.0
+  // 快速添加按钮动画
+  @State quickAddButtonScale: number = 1.0
+  // 计划页日历状态
+  @State currentYear: number = 2024
+  @State currentMonth: number = 12
+  @State selectedDay: number = 20
+  // 设置页弹窗状态
+  @State showAddReminderSheet: boolean = false
+  @State editingReminderId: number = -1
+  @State editingTimeIndex: number = -1
+  @State frequencyOptions: string[] = ['每天', '每2天', '每3天', '每7天', '每14天', '每30天']
+  // Select组件选项
+  @State aquariumSelectOptions: SelectOption[] = []
+  @State selectedAquariumIndex: number = 0
+  // 设置页临时状态 - 只有点击确认后才保存
+  @State pendingReminders: UserReminder[] = []
+  @State hasUnsavedChanges: boolean = false
+  // 快速添加任务弹窗状态
+  @State showQuickAddSheet: boolean = false
+  @State tempTasks: TempTask[] = []
+  @State isMultiSelectMode: boolean = false // 多选模式
+  @State selectedTaskTypes: string[] = [] // 多选时选中的任务类型
+  @State multiTaskConfigs: Map<string, QuickTaskConfig> = new Map() // 多选任务配置
+  // 单选模式状态
+  @State quickAddSelectedType: string = ''
+  @State quickAddSelectedTime: string = ''
+  @State quickAddSelectedAquarium: number = -1
+
+  aboutToAppear(): void {
+    this.loadData()
+    const now = new Date()
+    this.currentYear = now.getFullYear()
+    this.currentMonth = now.getMonth() + 1
+    this.selectedDay = now.getDate()
+    // 默认选择第一个水族箱
+    if (this.aquariums.length > 0 && this.selectedAquariumId === -1) {
+      this.selectedAquariumId = this.aquariums[0].id
+    }
+    reminderStore.addListener((): void => this.loadData())
+    aquariumStore.addListener((): void => {
+      this.aquariums = aquariumStore.getAquariums()
+      // 如果当前选中的水族箱被删除，选择第一个
+      if (this.selectedAquariumId !== -1) {
+        const exists = this.aquariums.some((a: AquariumData) => a.id === this.selectedAquariumId)
+        if (!exists && this.aquariums.length > 0) {
+          this.selectedAquariumId = this.aquariums[0].id
+        }
+      }
+    })
+  }
+
+  loadData(): void {
+    this.overdueTasks = reminderStore.getOverdueTasks()
+    this.upcomingTasks = reminderStore.getUpcomingTasks()
+    this.todayTasks = reminderStore.getTodayTasks()
+    this.tempTasks = reminderStore.getTodayTempTasks()
+    this.enabledReminders = reminderStore.getEnabledReminders()
+    this.allReminders = reminderStore.getAllUserReminders()
+    this.reminderTypes = reminderStore.getAllReminderTypes()
+    this.aquariums = aquariumStore.getAquariums()
+    // 更新Select选项
+    this.updateAquariumSelectOptions()
+    // 初始化临时状态（深拷贝）
+    this.initPendingReminders()
+  }
+
+  // 初始化临时提醒状态（深拷贝）
+  initPendingReminders(): void {
+    this.pendingReminders = this.allReminders.map((r: UserReminder): UserReminder => {
+      const copy = new UserReminder(
+        r.id, r.typeId, r.icon, r.name, r.enabled,
+        [...r.aquariumIds], r.frequency, [...r.times], r.iconColor
+      )
+      copy.weekDays = [...r.weekDays]
+      copy.advanceMinutes = r.advanceMinutes
+      copy.repeatCount = r.repeatCount
+      copy.repeatInterval = r.repeatInterval
+      copy.notes = r.notes
+      return copy
+    })
+    this.hasUnsavedChanges = false
+  }
+
+  updateAquariumSelectOptions(): void {
+    this.aquariumSelectOptions = this.aquariums.map((a: AquariumData): SelectOption => {
+      const option: SelectOption = { value: a.name }
+      return option
+    })
+    // 更新选中索引
+    const idx = this.aquariums.findIndex((a: AquariumData): boolean => a.id === this.selectedAquariumId)
+    this.selectedAquariumIndex = idx >= 0 ? idx : 0
+  }
+
+  build() {
+    Stack() {
+      Column() {
+        this.HeaderSection()
+        this.TabSection()
+        Scroll() {
+          Column() {
+            if (this.currentTab === 0) {
+              this.TodayContent()
+            } else if (this.currentTab === 1) {
+              this.PlanContent()
+            } else {
+              this.SettingsContent()
+            }
+          }
+          .width('100%')
+          .padding({ bottom: 100 })
+          .alignItems(HorizontalAlign.Start)
+        }
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+        .align(Alignment.Top)
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor($r('app.color.background'))
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  HeaderSection() {
+    Row() {
+      Text('提醒中心')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .textAlign(TextAlign.Center)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+  }
+
+  @Builder
+  TabSection() {
+    Row() {
+      this.TabItem('今日', 0)
+      this.TabItem('计划', 1)
+      this.TabItem('设置', 2)
+    }
+    .width('100%')
+    .height(48)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(24)
+    .padding(4)
+    .margin({ left: 16, right: 16, top: 16 })
+  }
+
+  @Builder
+  TabItem(label: string, index: number) {
+    Text(label)
+      .fontSize(14)
+      .fontWeight(this.currentTab === index ? FontWeight.Bold : FontWeight.Medium)
+      .fontColor(this.currentTab === index ? $r('app.color.background') : $r('app.color.text_secondary'))
+      .backgroundColor(this.currentTab === index ? $r('app.color.primary') : Color.Transparent)
+      .layoutWeight(1)
+      .height('100%')
+      .textAlign(TextAlign.Center)
+      .borderRadius(20)
+      .onClick(() => {
+        this.currentTab = index
+      })
+  }
+
+  // ==================== 今日内容 ====================
+  @Builder
+  TodayContent() {
+    Column() {
+      // 1. 逾期提示
+      if (this.overdueTasks.length > 0) {
+        this.OverdueSection()
+      }
+      // 2. 即将待办（1小时内）
+      if (this.upcomingTasks.length > 0) {
+        this.UpcomingSection()
+      }
+      // 3. 今日待办（包含临时任务，可折叠）
+      this.TodaySection()
+      // 快速添加
+      this.QuickAddSection()
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  // TempTaskItem 用于在今日待办中显示临时任务
+
+  @Builder
+  TempTaskItem(task: TempTask) {
+    Row() {
+      Column() {
+        Text(task.icon).fontSize(20)
+      }
+      .width(48)
+      .height(48)
+      .backgroundColor(task.iconColor + '20')
+      .borderRadius(24)
+      .justifyContent(FlexAlign.Center)
+
+      Column() {
+        Row() {
+          Text(task.title)
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(task.isCompleted ? $r('app.color.text_secondary') : $r('app.color.text_primary'))
+            .decoration({ type: task.isCompleted ? TextDecorationType.LineThrough : TextDecorationType.None })
+          Text('临时')
+            .fontSize(10)
+            .fontColor($r('app.color.primary'))
+            .backgroundColor('#36e27b20')
+            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            .borderRadius(4)
+            .margin({ left: 8 })
+        }
+
+        Text(`${task.time} · ${task.aquariumName}`)
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 4 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 16 })
+
+      Checkbox()
+        .select(task.isCompleted)
+        .width(24)
+        .height(24)
+        .selectedColor($r('app.color.primary'))
+        .onChange((isChecked: boolean) => {
+          if (isChecked) {
+            reminderStore.completeTempTask(task.id)
+          } else {
+            reminderStore.uncompleteTempTask(task.id)
+          }
+          this.loadData()
+        })
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+    .margin({ bottom: 12 })
+    .opacity(task.isCompleted ? 0.6 : 1)
+  }
+
+  @Builder
+  OverdueSection() {
+    Column() {
+      Row() {
+        Text('⚠️').fontSize(16)
+        Text('逾期')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.error'))
+          .margin({ left: 8 })
+        Text(`(${this.overdueTasks.length})`)
+          .fontSize(14)
+          .fontColor($r('app.color.error'))
+          .margin({ left: 4 })
+      }
+      .width('100%')
+      .margin({ bottom: 12 })
+
+      ForEach(this.overdueTasks, (task: ReminderTask) => {
+        this.TaskItem(task, true)
+      })
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  @Builder
+  UpcomingSection() {
+    Column() {
+      Row() {
+        Text('⏰').fontSize(16)
+        Text('即将待办')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.primary'))
+          .margin({ left: 8 })
+        Text(`(${this.upcomingTasks.length})`)
+          .fontSize(14)
+          .fontColor($r('app.color.primary'))
+          .margin({ left: 4 })
+        Blank()
+        Text('1小时内')
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(8)
+      }
+      .width('100%')
+      .margin({ bottom: 12 })
+
+      ForEach(this.upcomingTasks, (task: ReminderTask) => {
+        this.TaskItem(task, false)
+      })
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  // 获取今日待办总数（包含临时任务）
+  getTodayTotalCount(): number {
+    return this.todayTasks.length + this.tempTasks.filter((t: TempTask) => !t.isCompleted).length
+  }
+
+  @Builder
+  TodaySection() {
+    Column() {
+      Row() {
+        Text('📋').fontSize(16)
+        Text('今日待办')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+          .margin({ left: 8 })
+        if (this.getTodayTotalCount() > 0) {
+          Text(`(${this.getTodayTotalCount()})`)
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ left: 4 })
+        }
+        Blank()
+        // 折叠/展开按钮
+        if (this.getTodayTotalCount() > 0) {
+          Row() {
+            Text(this.isTodayTasksExpanded ? '收起' : '展开')
+              .fontSize(12)
+              .fontColor($r('app.color.text_secondary'))
+            Text(this.isTodayTasksExpanded ? ' ▲' : ' ▼')
+              .fontSize(10)
+              .fontColor($r('app.color.text_secondary'))
+          }
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(12)
+          .scale({ x: this.expandButtonScale, y: this.expandButtonScale })
+          .animation({ curve: curves.springMotion(0.35, 0.7) })
+          .onClick(() => {
+            this.expandButtonScale = 0.85
+            setTimeout(() => {
+              this.isTodayTasksExpanded = !this.isTodayTasksExpanded
+              this.expandButtonScale = 1.1
+              setTimeout(() => {
+                this.expandButtonScale = 1.0
+              }, 150)
+            }, 80)
+          })
+        }
+      }
+      .width('100%')
+      .margin({ bottom: 12 })
+
+      if (this.getTodayTotalCount() > 0) {
+        if (this.isTodayTasksExpanded) {
+          // 临时任务（带标签）
+          ForEach(this.tempTasks, (task: TempTask) => {
+            this.TempTaskItem(task)
+          })
+          // 常规任务
+          ForEach(this.todayTasks, (task: ReminderTask) => {
+            this.TaskItem(task, false)
+          })
+        } else {
+          // 折叠状态显示摘要
+          Row() {
+            Text('📌').fontSize(14)
+            Text(`还有 ${this.getTodayTotalCount()} 项待办任务`)
+              .fontSize(14)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ left: 8 })
+          }
+          .width('100%')
+          .padding(16)
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(12)
+        }
+      } else if (this.overdueTasks.length === 0 && this.upcomingTasks.length === 0) {
+        Column() {
+          Text('✅').fontSize(48).margin({ bottom: 12 })
+          Text('今日任务已完成')
+            .fontSize(16)
+            .fontColor($r('app.color.text_secondary'))
+        }
+        .width('100%')
+        .padding(32)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+      }
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  @Builder
+  TaskItem(task: ReminderTask, isOverdue: boolean) {
+    Row() {
+      Column() {
+        Text(task.icon).fontSize(20)
+      }
+      .width(48)
+      .height(48)
+      .backgroundColor(task.iconColor + '20')
+      .borderRadius(24)
+      .justifyContent(FlexAlign.Center)
+
+      Column() {
+        Text(task.title)
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text_primary'))
+        Text(task.description)
+          .fontSize(14)
+          .fontColor(isOverdue ? $r('app.color.error') : $r('app.color.text_secondary'))
+          .margin({ top: 4 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 16 })
+
+      Checkbox()
+        .select(task.isCompleted)
+        .width(24)
+        .height(24)
+        .selectedColor($r('app.color.primary'))
+        .onChange((isChecked: boolean) => {
+          if (isChecked) {
+            reminderStore.completeTask(task)
+          } else {
+            reminderStore.uncompleteTask(task)
+          }
+          this.loadData()
+        })
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+    .borderWidth(isOverdue ? 1 : 0)
+    .borderColor(isOverdue ? '#ef444430' : Color.Transparent)
+    .margin({ bottom: 12 })
+  }
+
+  @Builder
+  QuickAddSection() {
+    Column() {
+      Column() {
+        Column() {
+          Text('➕').fontSize(28)
+        }
+        .width(56)
+        .height(56)
+        .backgroundColor('#36e27b30')
+        .borderRadius(28)
+        .justifyContent(FlexAlign.Center)
+        .margin({ bottom: 12 })
+
+        Text('需要添加临时任务？')
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ bottom: 16 })
+
+        Button('快速添加任务')
+          .width('100%')
+          .height(48)
+          .backgroundColor($r('app.color.primary'))
+          .fontColor($r('app.color.background'))
+          .fontWeight(FontWeight.Bold)
+          .borderRadius(12)
+          .scale({ x: this.quickAddButtonScale, y: this.quickAddButtonScale })
+          .animation({ curve: curves.springMotion(0.35, 0.75) })
+          .onClick(() => {
+            this.quickAddButtonScale = 0.92
+            setTimeout(() => {
+              this.quickAddButtonScale = 1.05
+              setTimeout(() => {
+                this.quickAddButtonScale = 1.0
+                this.quickAddSelectedType = ''
+                this.quickAddSelectedTime = ''
+                this.quickAddSelectedAquarium = this.aquariums.length > 0 ? this.aquariums[0].id : -1
+                this.showQuickAddSheet = true
+              }, 100)
+            }, 80)
+          })
+      }
+      .width('100%')
+      .padding(24)
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(24)
+      .borderWidth(1)
+      .borderColor('#36e27b30')
+      .borderStyle(BorderStyle.Dashed)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 32 })
+    .bindSheet($$this.showQuickAddSheet, this.QuickAddSheetContent(), {
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      showClose: true,
+      backgroundColor: $r('app.color.background'),
+      title: { title: '快速添加任务' }
+    })
+  }
+
+  // 单选模式：选中任务类型后弹出时间选择
+  handleSingleSelectType(type: ReminderType): void {
+    this.quickAddSelectedType = type.id
+    const now = new Date()
+    TimePickerDialog.show({
+      selected: new Date(2024, 0, 1, now.getHours(), now.getMinutes()),
+      useMilitaryTime: true,
+      onAccept: (value: TimePickerResult): void => {
+        if (value.hour !== undefined && value.minute !== undefined) {
+          this.quickAddSelectedTime = `${value.hour.toString().padStart(2, '0')}:${value.minute.toString().padStart(2, '0')}`
+          this.showAquariumSelectDialog(type)
+        }
+      }
+    })
+  }
+
+  // 显示水族箱选择对话框
+  showAquariumSelectDialog(type: ReminderType): void {
+    if (this.aquariums.length === 0) {
+      this.addTaskAndClose(type, -1)
+      return
+    }
+    if (this.aquariums.length === 1) {
+      this.addTaskAndClose(type, this.aquariums[0].id)
+      return
+    }
+    const aquariumNames: string[] = this.aquariums.map((a: AquariumData): string => a.name)
+    TextPickerDialog.show({
+      range: aquariumNames,
+      selected: 0,
+      canLoop: false,
+      onAccept: (value: TextPickerResult): void => {
+        if (value.index !== undefined) {
+          const idx = value.index as number
+          this.addTaskAndClose(type, this.aquariums[idx].id)
+        }
+      }
+    })
+  }
+
+  // 添加任务并关闭弹窗
+  addTaskAndClose(type: ReminderType, aquariumId: number): void {
+    reminderStore.addTempTask(type.icon, type.name, this.quickAddSelectedTime, aquariumId, type.iconColor)
+    this.showQuickAddSheet = false
+    this.loadData()
+  }
+
+  // 多选模式：切换任务类型选中状态
+  toggleMultiSelectType(typeId: string): void {
+    const idx = this.selectedTaskTypes.indexOf(typeId)
+    if (idx >= 0) {
+      this.selectedTaskTypes = this.selectedTaskTypes.filter((id: string): boolean => id !== typeId)
+      this.multiTaskConfigs.delete(typeId)
+    } else {
+      this.selectedTaskTypes = [...this.selectedTaskTypes, typeId]
+      const defaultAquarium = this.aquariums.length > 0 ? this.aquariums[0].id : -1
+      this.multiTaskConfigs.set(typeId, new QuickTaskConfig(typeId, '', defaultAquarium))
+    }
+  }
+
+  // 检查多选任务是否都配置完成
+  isMultiTasksReady(): boolean {
+    if (this.selectedTaskTypes.length === 0) return false
+    for (let i = 0; i < this.selectedTaskTypes.length; i++) {
+      const config = this.multiTaskConfigs.get(this.selectedTaskTypes[i])
+      if (!config || config.time === '') return false
+    }
+    return true
+  }
+
+  // 批量添加多选任务
+  addMultiTasks(): void {
+    for (let i = 0; i < this.selectedTaskTypes.length; i++) {
+      const typeId = this.selectedTaskTypes[i]
+      const config = this.multiTaskConfigs.get(typeId)
+      const type = reminderStore.getReminderTypeById(typeId)
+      if (config && type && config.time !== '') {
+        reminderStore.addTempTask(type.icon, type.name, config.time, config.aquariumId, type.iconColor)
+      }
+    }
+    this.showQuickAddSheet = false
+    this.loadData()
+  }
+
+  getTypeIcon(typeId: string): string {
+    const type = reminderStore.getReminderTypeById(typeId)
+    return type ? type.icon : '📋'
+  }
+
+  getTypeName(typeId: string): string {
+    const type = reminderStore.getReminderTypeById(typeId)
+    return type ? type.name : '未知任务'
+  }
+
+  getTypeIconColor(typeId: string): string {
+    const type = reminderStore.getReminderTypeById(typeId)
+    return type ? type.iconColor : '#36e27b'
+  }
+
+  getMultiTaskTime(typeId: string): string {
+    const config = this.multiTaskConfigs.get(typeId)
+    return config ? config.time : ''
+  }
+
+  getMultiTaskAquariumName(typeId: string): string {
+    const config = this.multiTaskConfigs.get(typeId)
+    if (!config || config.aquariumId < 0) {
+      return this.aquariums.length > 0 ? this.aquariums[0].name : '无水族箱'
+    }
+    const aquarium = this.aquariums.find((a: AquariumData): boolean => a.id === config.aquariumId)
+    return aquarium ? aquarium.name : '无水族箱'
+  }
+
+  showMultiTaskTimePicker(typeId: string): void {
+    const now = new Date()
+    TimePickerDialog.show({
+      selected: new Date(2024, 0, 1, now.getHours(), now.getMinutes()),
+      useMilitaryTime: true,
+      onAccept: (value: TimePickerResult): void => {
+        if (value.hour !== undefined && value.minute !== undefined) {
+          const time = `${value.hour.toString().padStart(2, '0')}:${value.minute.toString().padStart(2, '0')}`
+          const config = this.multiTaskConfigs.get(typeId)
+          if (config) {
+            config.time = time
+            this.multiTaskConfigs = new Map(this.multiTaskConfigs)
+          }
+        }
+      }
+    })
+  }
+
+  showMultiTaskAquariumPicker(typeId: string): void {
+    if (this.aquariums.length === 0) return
+    const aquariumNames: string[] = this.aquariums.map((a: AquariumData): string => a.name)
+    const config = this.multiTaskConfigs.get(typeId)
+    const currentIdx = config ? this.aquariums.findIndex((a: AquariumData): boolean => a.id === config.aquariumId) : 0
+    TextPickerDialog.show({
+      range: aquariumNames,
+      selected: currentIdx >= 0 ? currentIdx : 0,
+      canLoop: false,
+      onAccept: (value: TextPickerResult): void => {
+        if (value.index !== undefined) {
+          const idx = value.index as number
+          const cfg = this.multiTaskConfigs.get(typeId)
+          if (cfg) {
+            cfg.aquariumId = this.aquariums[idx].id
+            this.multiTaskConfigs = new Map(this.multiTaskConfigs)
+          }
+        }
+      }
+    })
+  }
+
+  @Builder
+  QuickAddSheetContent() {
+    Column() {
+      // 顶部：模式切换
+      Row() {
+        Text(this.isMultiSelectMode ? '多选模式' : '单选模式')
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+        Blank()
+        Text(this.isMultiSelectMode ? '单选' : '多选')
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.primary'))
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .backgroundColor('#36e27b20')
+          .borderRadius(12)
+          .onClick(() => {
+            this.isMultiSelectMode = !this.isMultiSelectMode
+            this.selectedTaskTypes = []
+            this.multiTaskConfigs = new Map()
+            this.quickAddSelectedType = ''
+          })
+      }
+      .width('100%')
+      .margin({ bottom: 16 })
+
+      if (this.isMultiSelectMode) {
+        this.MultiSelectContent()
+      } else {
+        this.SingleSelectContent()
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .padding(16)
+  }
+
+  @Builder
+  SingleSelectContent() {
+    Column() {
+      Text('点击任务类型即可添加')
+        .fontSize(14)
+        .fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .margin({ bottom: 12 })
+
+      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+        ForEach(this.reminderTypes, (type: ReminderType) => {
+          Column() {
+            Column() {
+              Text(type.icon).fontSize(24)
+            }
+            .width(48)
+            .height(48)
+            .backgroundColor(type.iconColor + '20')
+            .borderRadius(24)
+            .justifyContent(FlexAlign.Center)
+
+            Text(type.name)
+              .fontSize(12)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ top: 6 })
+              .maxLines(1)
+          }
+          .width('25%')
+          .padding(8)
+          .onClick(() => {
+            this.handleSingleSelectType(type)
+          })
+        })
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(12)
+      .padding(8)
+    }
+    .width('100%')
+  }
+
+  @Builder
+  MultiSelectContent() {
+    Scroll() {
+      Column() {
+        Text('选择任务类型（可多选）')
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+          .width('100%')
+          .margin({ bottom: 12 })
+
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+          ForEach(this.reminderTypes, (type: ReminderType) => {
+            Column() {
+              Stack() {
+                Column() {
+                  Text(type.icon).fontSize(20)
+                }
+                .width(40)
+                .height(40)
+                .backgroundColor(this.selectedTaskTypes.indexOf(type.id) >= 0 ? '#36e27b30' : type.iconColor + '20')
+                .borderRadius(20)
+                .justifyContent(FlexAlign.Center)
+
+                if (this.selectedTaskTypes.indexOf(type.id) >= 0) {
+                  Column() {
+                    Text('✓').fontSize(10).fontColor(Color.White)
+                  }
+                  .width(16)
+                  .height(16)
+                  .backgroundColor($r('app.color.primary'))
+                  .borderRadius(8)
+                  .justifyContent(FlexAlign.Center)
+                  .position({ x: 26, y: 0 })
+                }
+              }
+              .width(40)
+              .height(40)
+
+              Text(type.name)
+                .fontSize(11)
+                .fontColor(this.selectedTaskTypes.indexOf(type.id) >= 0 ? $r('app.color.primary') : $r('app.color.text_secondary'))
+                .margin({ top: 4 })
+                .maxLines(1)
+            }
+            .width('25%')
+            .padding(8)
+            .onClick(() => {
+              this.toggleMultiSelectType(type.id)
+            })
+          })
+        }
+        .width('100%')
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(12)
+        .padding(8)
+        .margin({ bottom: 16 })
+
+        if (this.selectedTaskTypes.length > 0) {
+          Text('配置任务时间')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .width('100%')
+            .margin({ bottom: 12 })
+
+          ForEach(this.selectedTaskTypes, (typeId: string) => {
+            this.MultiTaskConfigItem(typeId)
+          })
+        }
+      }
+      .width('100%')
+    }
+    .layoutWeight(1)
+    .scrollBar(BarState.Off)
+
+    if (this.selectedTaskTypes.length > 0) {
+      Button(`添加 ${this.selectedTaskTypes.length} 个任务`)
+        .width('100%')
+        .height(48)
+        .backgroundColor(this.isMultiTasksReady() ? $r('app.color.primary') : $r('app.color.divider'))
+        .fontColor($r('app.color.background'))
+        .fontWeight(FontWeight.Bold)
+        .borderRadius(12)
+        .margin({ top: 16 })
+        .enabled(this.isMultiTasksReady())
+        .onClick(() => {
+          this.addMultiTasks()
+        })
+    }
+  }
+
+  @Builder
+  MultiTaskConfigItem(typeId: string) {
+    Column() {
+      Row() {
+        Column() {
+          Text(this.getTypeIcon(typeId)).fontSize(18)
+        }
+        .width(36)
+        .height(36)
+        .backgroundColor(this.getTypeIconColor(typeId) + '20')
+        .borderRadius(18)
+        .justifyContent(FlexAlign.Center)
+
+        Text(this.getTypeName(typeId))
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text_primary'))
+          .margin({ left: 12 })
+          .layoutWeight(1)
+
+        Text('✕')
+          .fontSize(16)
+          .fontColor($r('app.color.text_secondary'))
+          .onClick(() => {
+            this.toggleMultiSelectType(typeId)
+          })
+      }
+      .width('100%')
+      .margin({ bottom: 12 })
+
+      Row() {
+        Row() {
+          Text('🕐').fontSize(14)
+          Text(this.getMultiTaskTime(typeId) || '选择时间')
+            .fontSize(13)
+            .fontColor(this.getMultiTaskTime(typeId) ? $r('app.color.text_primary') : $r('app.color.text_secondary'))
+            .margin({ left: 6 })
+        }
+        .layoutWeight(1)
+        .padding(10)
+        .backgroundColor($r('app.color.card_highlight'))
+        .borderRadius(8)
+        .onClick(() => {
+          this.showMultiTaskTimePicker(typeId)
+        })
+
+        Row() {
+          Text('🐠').fontSize(14)
+          Text(this.getMultiTaskAquariumName(typeId))
+            .fontSize(13)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ left: 6 })
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .layoutWeight(1)
+        .padding(10)
+        .backgroundColor($r('app.color.card_highlight'))
+        .borderRadius(8)
+        .margin({ left: 8 })
+        .onClick(() => {
+          this.showMultiTaskAquariumPicker(typeId)
+        })
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(12)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(12)
+    .margin({ bottom: 12 })
+  }
+
+  // ==================== 计划内容 ====================
+  @Builder
+  PlanContent() {
+    Column() {
+      this.CalendarSection()
+      this.ScheduleSection()
+      this.ByAquariumSection()
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  CalendarSection() {
+    Column() {
+      Column() {
+        // 月份导航
+        Row() {
+          Text('‹')
+            .fontSize(24)
+            .fontColor($r('app.color.text_secondary'))
+            .padding(8)
+            .onClick(() => this.prevMonth())
+          Blank()
+          Text(`${this.currentYear}年${this.currentMonth}月`)
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Blank()
+          Text('›')
+            .fontSize(24)
+            .fontColor($r('app.color.text_secondary'))
+            .padding(8)
+            .onClick(() => this.nextMonth())
+        }
+        .width('100%')
+        .margin({ bottom: 16 })
+
+        // 星期标题
+        Row() {
+          ForEach(['日', '一', '二', '三', '四', '五', '六'], (day: string) => {
+            Text(day)
+              .fontSize(12)
+              .fontColor($r('app.color.text_secondary'))
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+          })
+        }
+        .width('100%')
+        .margin({ bottom: 8 })
+
+        // 日期网格
+        this.CalendarGrid()
+      }
+      .width('100%')
+      .padding(16)
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  @Builder
+  CalendarGrid() {
+    Column() {
+      ForEach(this.getCalendarWeeks(), (week: number[], weekIndex: number) => {
+        Row() {
+          ForEach(week, (day: number, dayIndex: number) => {
+            this.CalendarDay(day, weekIndex * 7 + dayIndex)
+          })
+        }
+        .width('100%')
+      })
+    }
+    .width('100%')
+  }
+
+  @Builder
+  CalendarDay(day: number, index: number) {
+    Column() {
+      if (day > 0) {
+        Text(day.toString())
+          .fontSize(14)
+          .fontWeight(day === this.selectedDay ? FontWeight.Bold : FontWeight.Normal)
+          .fontColor(day === this.selectedDay ? $r('app.color.background') : $r('app.color.text_primary'))
+        // 有任务的日期显示小圆点
+        if (this.hasTaskOnDay(day)) {
+          Circle()
+            .width(4)
+            .height(4)
+            .fill($r('app.color.primary'))
+            .margin({ top: 2 })
+        }
+      }
+    }
+    .layoutWeight(1)
+    .height(40)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(day === this.selectedDay ? $r('app.color.primary') : Color.Transparent)
+    .borderRadius(20)
+    .onClick(() => {
+      if (day > 0) {
+        this.selectedDay = day
+      }
+    })
+  }
+
+  hasTaskOnDay(day: number): boolean {
+    if (day <= 0) return false
+    return reminderStore.hasTasksOnDate(this.currentYear, this.currentMonth, day)
+  }
+
+  getCalendarWeeks(): number[][] {
+    const weeks: number[][] = []
+    const firstDay = new Date(this.currentYear, this.currentMonth - 1, 1).getDay()
+    const daysInMonth = new Date(this.currentYear, this.currentMonth, 0).getDate()
+    let currentWeek: number[] = []
+    // 填充月初空白
+    for (let i = 0; i < firstDay; i++) {
+      currentWeek.push(0)
+    }
+    // 填充日期
+    for (let day = 1; day <= daysInMonth; day++) {
+      currentWeek.push(day)
+      if (currentWeek.length === 7) {
+        weeks.push(currentWeek)
+        currentWeek = []
+      }
+    }
+    // 填充月末空白
+    if (currentWeek.length > 0) {
+      while (currentWeek.length < 7) {
+        currentWeek.push(0)
+      }
+      weeks.push(currentWeek)
+    }
+    return weeks
+  }
+
+  prevMonth(): void {
+    if (this.currentMonth === 1) {
+      this.currentMonth = 12
+      this.currentYear--
+    } else {
+      this.currentMonth--
+    }
+    this.selectedDay = 1
+  }
+
+  nextMonth(): void {
+    if (this.currentMonth === 12) {
+      this.currentMonth = 1
+      this.currentYear++
+    } else {
+      this.currentMonth++
+    }
+    this.selectedDay = 1
+  }
+
+  // 获取选中日期的任务
+  getSelectedDateTasks(): ScheduledTask[] {
+    return reminderStore.getTasksForDate(this.currentYear, this.currentMonth, this.selectedDay)
+  }
+
+  // 获取分组后的任务
+  getGroupedTasks(): GroupedTask[] {
+    const tasks = this.getSelectedDateTasks()
+    const groupMap: Map<string, GroupedTask> = new Map()
+
+    for (let i = 0; i < tasks.length; i++) {
+      const task = tasks[i]
+      const key = task.title
+
+      if (!groupMap.has(key)) {
+        groupMap.set(key, new GroupedTask(task.title, task.icon, task.iconColor))
+      }
+
+      const group = groupMap.get(key)
+      if (group) {
+        group.items.push(new TaskSubItem(task.time, task.aquariumName, task.completed))
+      }
+    }
+
+    // 转换为数组
+    const result: GroupedTask[] = []
+    groupMap.forEach((value: GroupedTask) => {
+      result.push(value)
+    })
+    return result
+  }
+
+  @Builder
+  ScheduleSection() {
+    Column() {
+      Row() {
+        Text(`日程 · ${this.currentMonth}月${this.selectedDay}日`)
+          .fontSize(12)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_secondary'))
+        Blank()
+        Text(`${this.getSelectedDateTasks().length} 任务`)
+          .fontSize(10)
+          .fontColor($r('app.color.text_secondary'))
+          .backgroundColor($r('app.color.surface'))
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .borderRadius(8)
+      }
+      .width('100%')
+      .margin({ bottom: 12 })
+
+      // 按任务类型分组显示
+      if (this.getGroupedTasks().length > 0) {
+        ForEach(this.getGroupedTasks(), (group: GroupedTask) => {
+          this.GroupedTaskCard(group)
+        })
+      } else {
+        Column() {
+          Text('📭').fontSize(32).margin({ bottom: 8 })
+          Text('当天没有计划任务')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+        }
+        .width('100%')
+        .padding(24)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(12)
+      }
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  @Builder
+  GroupedTaskCard(group: GroupedTask) {
+    Column() {
+      // 一级标题：任务名称
+      Row() {
+        Column() {
+          Text(group.icon).fontSize(18)
+        }
+        .width(36)
+        .height(36)
+        .backgroundColor(group.iconColor + '20')
+        .borderRadius(18)
+        .justifyContent(FlexAlign.Center)
+
+        Text(group.title)
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+          .margin({ left: 12 })
+
+        Blank()
+
+        Text(`${group.items.length}`)
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .backgroundColor($r('app.color.card_highlight'))
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .borderRadius(10)
+      }
+      .width('100%')
+      .margin({ bottom: 12 })
+
+      // 二级标题：时间+鱼缸名列表
+      Column() {
+        ForEach(group.items, (item: TaskSubItem, index: number) => {
+          Row() {
+            Text(item.time)
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(item.completed ? $r('app.color.text_secondary') : $r('app.color.primary'))
+              .width(50)
+
+            Text(item.aquariumName)
+              .fontSize(14)
+              .fontColor(item.completed ? $r('app.color.text_secondary') : $r('app.color.text_primary'))
+              .margin({ left: 12 })
+              .layoutWeight(1)
+              .decoration({ type: item.completed ? TextDecorationType.LineThrough : TextDecorationType.None })
+
+            // 完成状态
+            if (item.completed) {
+              Column() {
+                Text('✓').fontSize(12).fontColor(Color.White)
+              }
+              .width(20)
+              .height(20)
+              .backgroundColor($r('app.color.primary'))
+              .borderRadius(10)
+              .justifyContent(FlexAlign.Center)
+            } else {
+              Circle()
+                .width(20)
+                .height(20)
+                .fill(Color.Transparent)
+                .stroke($r('app.color.divider'))
+                .strokeWidth(2)
+            }
+          }
+          .width('100%')
+          .padding({ top: 8, bottom: 8 })
+          .backgroundColor(index % 2 === 0 ? Color.Transparent : $r('app.color.card_highlight'))
+          .borderRadius(8)
+          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+        })
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.card_highlight'))
+      .borderRadius(12)
+      .padding(4)
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+    .margin({ bottom: 12 })
+  }
+
+  @Builder
+  ByAquariumSection() {
+    Column() {
+      Text('按水族箱')
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .padding({ left: 16 })
+        .margin({ bottom: 12 })
+
+      // 横向滚动的水族箱卡片
+      Scroll() {
+        Row({ space: 12 }) {
+          // 水族箱1
+          this.AquariumPlanCard('🐠', '主缸', '200L 草缸', '#14b8a6', [
+            new PlanItem('🍽️', '喂食', '09:00'),
+            new PlanItem('💧', '换水', '每7天'),
+            new PlanItem('🧪', '水质测试', '每3天'),
+            new PlanItem('💡', '灯光', '08:00')
+          ])
+
+          // 水族箱2
+          this.AquariumPlanCard('🦐', '虾缸', '30L 造景', '#6366f1', [
+            new PlanItem('🍽️', '藻片投喂', '10:00'),
+            new PlanItem('💧', '换水', '每7天')
+          ])
+
+          // 水族箱3
+          this.AquariumPlanCard('🐟', '草缸', '60L 水草', '#22c55e', [
+            new PlanItem('🍽️', '喂食', '09:00'),
+            new PlanItem('💊', '施肥', '每7天'),
+            new PlanItem('🌿', '修剪', '每14天')
+          ])
+        }
+        .padding({ left: 16, right: 16 })
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+    }
+    .width('100%')
+    .padding({ top: 24 })
+  }
+
+  @Builder
+  AquariumPlanCard(icon: string, name: string, desc: string, color: string, plans: PlanItem[]) {
+    Column() {
+      // 头部：图标 + 名称
+      Row() {
+        Column() {
+          Text(icon).fontSize(24)
+        }
+        .width(48)
+        .height(48)
+        .backgroundColor(color + '20')
+        .borderRadius(24)
+        .justifyContent(FlexAlign.Center)
+
+        Column() {
+          Text(name)
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Text(desc)
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 2 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 12 })
+      }
+      .width('100%')
+      .margin({ bottom: 16 })
+
+      // 双列任务网格
+      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+        ForEach(plans, (plan: PlanItem) => {
+          Row() {
+            Text(plan.icon).fontSize(14)
+            Column() {
+              Text(plan.name)
+                .fontSize(12)
+                .fontColor($r('app.color.text_primary'))
+              Text(plan.time)
+                .fontSize(10)
+                .fontColor($r('app.color.text_secondary'))
+                .margin({ top: 2 })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .margin({ left: 8 })
+          }
+          .width('48%')
+          .padding(10)
+          .backgroundColor($r('app.color.card_highlight'))
+          .borderRadius(8)
+          .margin({ bottom: 8 })
+        })
+      }
+      .width('100%')
+    }
+    .width('63.6%')
+    .constraintSize({ minHeight: 200 })
+    .padding(16)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+  }
+
+  // ==================== 设置内容 ====================
+  @Builder
+  SettingsContent() {
+    Column() {
+      this.AquariumSelector()
+      this.DailyRoutineSection()
+      this.MaintenanceSection()
+      this.HealthMonitorSection()
+      this.AddCustomReminderButton()
+      this.ConfirmButton()
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  ConfirmButton() {
+    Column() {
+      Row() {
+        Text('✓')
+          .fontSize(20)
+          .fontColor($r('app.color.background'))
+          .margin({ right: 8 })
+        Text('确认设置')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.background'))
+      }
+      .width('100%')
+      .height(56)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor($r('app.color.primary'))
+      .borderRadius(16)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 16, bottom: 32 })
+    .onClick(() => {
+      // 保存临时状态到 store
+      this.saveAllPendingChanges()
+      // 切换到今日标签页
+      this.currentTab = 0
+    })
+  }
+
+  // 保存所有临时更改到 store
+  saveAllPendingChanges(): void {
+    for (let i = 0; i < this.pendingReminders.length; i++) {
+      const pending = this.pendingReminders[i]
+      // 如果是新添加的提醒（ID >= 1000），需要添加到 store
+      if (pending.id >= 1000) {
+        pending.id = 0 // 重置ID，让 store 分配新ID
+        reminderStore.addUserReminder(pending)
+      } else {
+        reminderStore.updateUserReminder(pending.id, pending)
+      }
+    }
+    this.hasUnsavedChanges = false
+    // 同步到系统提醒
+    reminderStore.syncAllRemindersToSystem()
+    // 重新加载数据
+    this.loadData()
+  }
+
+  // 切换临时提醒的启用状态
+  togglePendingReminderEnabled(id: number): void {
+    const reminder = this.pendingReminders.find((r: UserReminder): boolean => r.id === id)
+    if (reminder) {
+      reminder.enabled = !reminder.enabled
+      this.hasUnsavedChanges = true
+      // 触发UI更新
+      this.pendingReminders = [...this.pendingReminders]
+    }
+  }
+
+  // 添加新提醒到临时状态
+  addPendingReminder(typeId: string): void {
+    const type = reminderStore.getReminderTypeById(typeId)
+    if (!type) return
+
+    // 检查是否已存在该类型的提醒（针对当前水族箱）
+    const existing = this.pendingReminders.find((r: UserReminder): boolean =>
+      r.typeId === typeId && r.aquariumIds.indexOf(this.selectedAquariumId) !== -1
+    )
+    if (existing) {
+      existing.enabled = true
+      this.hasUnsavedChanges = true
+      this.pendingReminders = [...this.pendingReminders]
+      return
+    }
+
+    // 创建新的临时提醒
+    const newId = this.getNextPendingReminderId()
+    const aquariumIds: number[] = this.selectedAquariumId > 0 ? [this.selectedAquariumId] : []
+    const newReminder = new UserReminder(
+      newId, typeId, type.icon, type.name, true, aquariumIds,
+      type.defaultFrequency, [], type.iconColor
+    )
+    this.pendingReminders = [...this.pendingReminders, newReminder]
+    this.hasUnsavedChanges = true
+  }
+
+  // 获取下一个临时提醒ID
+  getNextPendingReminderId(): number {
+    let maxId = 0
+    for (let i = 0; i < this.pendingReminders.length; i++) {
+      if (this.pendingReminders[i].id > maxId) {
+        maxId = this.pendingReminders[i].id
+      }
+    }
+    return maxId + 1000 // 使用大数避免与已有ID冲突
+  }
+
+  getEditingReminderFrequency(): string {
+    const reminder = this.pendingReminders.find((r: UserReminder): boolean => r.id === this.editingReminderId)
+    return reminder ? reminder.frequency : ''
+  }
+
+  updateReminderFrequency(frequency: string): void {
+    const reminder = this.pendingReminders.find((r: UserReminder): boolean => r.id === this.editingReminderId)
+    if (reminder) {
+      reminder.frequency = frequency
+      this.hasUnsavedChanges = true
+      // 触发UI更新
+      this.pendingReminders = [...this.pendingReminders]
+    }
+  }
+
+  // 显示频率选择器 - 使用 TextPickerDialog
+  showFrequencyPickerDialog(reminderId: number): void {
+    this.editingReminderId = reminderId
+    const currentFreq = this.getEditingReminderFrequency()
+    const selectedIdx = this.frequencyOptions.indexOf(currentFreq)
+
+    TextPickerDialog.show({
+      range: this.frequencyOptions,
+      selected: selectedIdx >= 0 ? selectedIdx : 0,
+      canLoop: false,
+      disappearTextStyle: { color: $r('app.color.text_secondary'), font: { size: 14 } },
+      textStyle: { color: $r('app.color.text_secondary'), font: { size: 16 } },
+      selectedTextStyle: { color: $r('app.color.primary'), font: { size: 18, weight: FontWeight.Bold } },
+      onAccept: (value: TextPickerResult): void => {
+        if (value.index !== undefined) {
+          const idx = value.index as number
+          this.updateReminderFrequency(this.frequencyOptions[idx])
+        }
+      }
+    })
+  }
+
+  // 显示时间选择器 - 使用 TimePickerDialog
+  showTimePickerDialog(reminderId: number, timeIndex: number): void {
+    this.editingReminderId = reminderId
+    this.editingTimeIndex = timeIndex
+    const reminder = this.allReminders.find((r: UserReminder): boolean => r.id === reminderId)
+    let hour = 9
+    let minute = 0
+    if (reminder && reminder.times.length > timeIndex) {
+      const timeParts = reminder.times[timeIndex].split(':')
+      hour = parseInt(timeParts[0]) || 9
+      minute = parseInt(timeParts[1]) || 0
+    }
+
+    TimePickerDialog.show({
+      selected: new Date(2024, 0, 1, hour, minute),
+      useMilitaryTime: true,
+      disappearTextStyle: { color: $r('app.color.text_secondary'), font: { size: 14 } },
+      textStyle: { color: $r('app.color.text_secondary'), font: { size: 16 } },
+      selectedTextStyle: { color: $r('app.color.primary'), font: { size: 18, weight: FontWeight.Bold } },
+      onAccept: (value: TimePickerResult): void => {
+        if (value.hour !== undefined && value.minute !== undefined) {
+          const newTime = `${value.hour.toString().padStart(2, '0')}:${value.minute.toString().padStart(2, '0')}`
+          this.updateReminderTime(newTime)
+        }
+      }
+    })
+  }
+
+  updateReminderTime(newTime: string): void {
+    const reminder = this.pendingReminders.find((r: UserReminder): boolean => r.id === this.editingReminderId)
+    if (reminder) {
+      if (this.editingTimeIndex >= 0 && this.editingTimeIndex < reminder.times.length) {
+        reminder.times[this.editingTimeIndex] = newTime
+      } else {
+        reminder.times.push(newTime)
+      }
+      this.hasUnsavedChanges = true
+      // 触发UI更新
+      this.pendingReminders = [...this.pendingReminders]
+    }
+  }
+
+  getUnenabledReminderTypes(): ReminderType[] {
+    return this.reminderTypes.filter((type: ReminderType) => {
+      return !reminderStore.hasTypeConfigured(type.id) || !reminderStore.isTypeEnabled(type.id)
+    })
+  }
+
+  // 记录刚添加的提醒类型ID，用于显示✓动画
+  // 记录已添加的提醒类型ID集合
+  @State addedTypeIds: string[] = []
+
+  isTypeAdded(typeId: string): boolean {
+    return this.addedTypeIds.indexOf(typeId) !== -1
+  }
+
+  @Builder
+  UnenabledReminderItem(type: ReminderType) {
+    Row() {
+      Column() {
+        Text(type.icon).fontSize(20)
+      }
+      .width(44)
+      .height(44)
+      .backgroundColor(type.iconColor + '20')
+      .borderRadius(22)
+      .justifyContent(FlexAlign.Center)
+
+      Column() {
+        Text(type.name)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.isTypeAdded(type.id) ? $r('app.color.text_secondary') : $r('app.color.text_primary'))
+        Text(this.isTypeAdded(type.id) ? '已添加' : type.description)
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 2 })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 })
+
+      // 右侧图标：添加后显示✓，否则显示➕
+      if (this.isTypeAdded(type.id)) {
+        Text('✓')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.primary'))
+      } else {
+        Text('➕')
+          .fontSize(20)
+          .fontColor($r('app.color.primary'))
+      }
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 12, bottom: 12 })
+    .backgroundColor(this.isTypeAdded(type.id) ? $r('app.color.card_highlight') : Color.Transparent)
+    .borderRadius(12)
+    .onClick((): void => {
+      if (!this.isTypeAdded(type.id)) {
+        // 添加到已添加列表
+        this.addedTypeIds = [...this.addedTypeIds, type.id]
+        // 添加到临时状态而不是直接保存
+        this.addPendingReminder(type.id)
+      }
+    })
+    .stateStyles({
+      pressed: {
+        .scale({ x: 0.97, y: 0.97 })
+        .opacity(0.8)
+      }
+    })
+    .animation({ duration: 150, curve: Curve.EaseOut })
+  }
+
+  @Builder
+  AquariumSelector() {
+    Column() {
+      Text('选择水族箱')
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ bottom: 8 })
+
+      if (this.aquariums.length > 0) {
+        Select(this.aquariumSelectOptions)
+          .selected(this.selectedAquariumIndex)
+          .value(this.getSelectedAquariumName())
+          .font({ size: 16, weight: FontWeight.Medium })
+          .fontColor($r('app.color.text_primary'))
+          .selectedOptionFont({ size: 16, weight: FontWeight.Bold })
+          .selectedOptionFontColor($r('app.color.primary'))
+          .optionFont({ size: 14 })
+          .optionFontColor($r('app.color.text_primary'))
+          .width('100%')
+          .height(64)
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(16)
+          .onSelect((index: number): void => {
+            this.selectedAquariumIndex = index
+            if (index < this.aquariums.length) {
+              this.selectedAquariumId = this.aquariums[index].id
+            }
+          })
+      } else {
+        Row() {
+          Text('📭').fontSize(20)
+          Text('暂无水族箱，请先添加')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ left: 12 })
+        }
+        .width('100%')
+        .padding(16)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+      }
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  getSelectedAquariumName(): string {
+    if (this.aquariums.length === 0) {
+      return '暂无水族箱'
+    }
+    const aquarium = this.aquariums.find((a: AquariumData) => a.id === this.selectedAquariumId)
+    if (aquarium) {
+      return aquarium.name
+    }
+    // 如果没找到，返回第一个
+    return this.aquariums[0].name
+  }
+
+  @Builder
+  DailyRoutineSection() {
+    Column() {
+      Text('日常护理')
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ bottom: 12 })
+
+      Column() {
+        ForEach(this.getRemindersByCategory('日常护理'), (reminder: UserReminder, index: number) => {
+          Column() {
+            if (index > 0) {
+              Divider().color($r('app.color.divider'))
+            }
+            this.ReminderSettingItemDynamic(reminder)
+          }
+        })
+        // 如果没有日常护理提醒，显示添加按钮
+        if (this.getRemindersByCategory('日常护理').length === 0) {
+          this.AddReminderHint('日常护理')
+        }
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  @Builder
+  MaintenanceSection() {
+    Column() {
+      Text('周期维护')
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ bottom: 12 })
+
+      Column() {
+        ForEach(this.getRemindersByCategory('周期维护'), (reminder: UserReminder, index: number) => {
+          Column() {
+            if (index > 0) {
+              Divider().color($r('app.color.divider'))
+            }
+            this.ReminderSettingItemDynamic(reminder)
+          }
+        })
+        if (this.getRemindersByCategory('周期维护').length === 0) {
+          this.AddReminderHint('周期维护')
+        }
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  @Builder
+  HealthMonitorSection() {
+    Column() {
+      Text('健康监测')
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ bottom: 12 })
+
+      Column() {
+        ForEach(this.getRemindersByCategory('健康监测'), (reminder: UserReminder, index: number) => {
+          Column() {
+            if (index > 0) {
+              Divider().color($r('app.color.divider'))
+            }
+            this.ReminderSettingItemDynamic(reminder)
+          }
+        })
+        if (this.getRemindersByCategory('健康监测').length === 0) {
+          this.AddReminderHint('健康监测')
+        }
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+  }
+
+  getRemindersByCategory(category: string): UserReminder[] {
+    return this.pendingReminders.filter((r: UserReminder) => {
+      const type = reminderStore.getReminderTypeById(r.typeId)
+      if (type === undefined || type.category !== category) {
+        return false
+      }
+      // 如果提醒没有关联任何水族箱，则显示在所有水族箱下
+      if (r.aquariumIds.length === 0) {
+        return true
+      }
+      // 如果提醒关联了特定水族箱，只在选中该水族箱时显示
+      return r.aquariumIds.indexOf(this.selectedAquariumId) !== -1
+    })
+  }
+
+  @Builder
+  AddReminderHint(category: string) {
+    Row() {
+      Text('📭').fontSize(16)
+      Text(`暂无${category}提醒`)
+        .fontSize(14)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ left: 8 })
+    }
+    .width('100%')
+    .padding(16)
+    .justifyContent(FlexAlign.Center)
+  }
+
+  @Builder
+  ReminderSettingItemDynamic(reminder: UserReminder) {
+    Column() {
+      Row() {
+        Column() {
+          Text(reminder.icon).fontSize(20)
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor(reminder.iconColor + '20')
+        .borderRadius(20)
+        .justifyContent(FlexAlign.Center)
+
+        Text(reminder.name)
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text_primary'))
+          .margin({ left: 12 })
+          .layoutWeight(1)
+
+        Toggle({ type: ToggleType.Switch, isOn: reminder.enabled })
+          .selectedColor($r('app.color.primary'))
+          .onChange((isOn: boolean): void => {
+            this.togglePendingReminderEnabled(reminder.id)
+          })
+      }
+      .width('100%')
+
+      if (reminder.enabled) {
+        Column() {
+          // 频率选择 - 点击弹出 TextPickerDialog
+          Row() {
+            Text('频率')
+              .fontSize(14)
+              .fontColor($r('app.color.text_secondary'))
+            Blank()
+            Row() {
+              Text(reminder.frequency)
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('app.color.text_primary'))
+              Text(' ▼')
+                .fontSize(12)
+                .fontColor($r('app.color.text_secondary'))
+            }
+            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+            .backgroundColor($r('app.color.card_highlight'))
+            .borderRadius(8)
+            .onClick((): void => {
+              this.showFrequencyPickerDialog(reminder.id)
+            })
+            .stateStyles({
+              pressed: {
+                .opacity(0.6)
+              }
+            })
+          }
+          .width('100%')
+
+          // 时间选择 - 点击弹出 TimePickerDialog
+          if (reminder.times.length > 0) {
+            Row() {
+              Text('时间')
+                .fontSize(14)
+                .fontColor($r('app.color.text_secondary'))
+              Blank()
+              Row() {
+                Text(reminder.times.join(', '))
+                  .fontSize(14)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor($r('app.color.primary'))
+                Text(' ✎')
+                  .fontSize(12)
+                  .fontColor($r('app.color.primary'))
+              }
+              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .backgroundColor('#36e27b20')
+              .borderRadius(8)
+              .onClick((): void => {
+                this.showTimePickerDialog(reminder.id, 0)
+              })
+              .stateStyles({
+                pressed: {
+                  .opacity(0.6)
+                }
+              })
+            }
+            .width('100%')
+            .margin({ top: 12 })
+          }
+        }
+        .width('100%')
+        .padding({ left: 52, top: 12 })
+        .backgroundColor($r('app.color.card_highlight'))
+        .borderRadius(8)
+        .margin({ top: 12 })
+      }
+    }
+    .width('100%')
+    .padding(16)
+  }
+
+  @Builder
+  AddCustomReminderButton() {
+    Column() {
+      Row() {
+        Text('➕')
+          .fontSize(18)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ right: 8 })
+        Text('添加提醒')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_secondary'))
+      }
+      .width('100%')
+      .height(56)
+      .justifyContent(FlexAlign.Center)
+      .borderWidth(2)
+      .borderColor($r('app.color.divider'))
+      .borderStyle(BorderStyle.Dashed)
+      .borderRadius(16)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
+    .onClick(() => {
+      this.addedTypeIds = []
+      this.showAddReminderSheet = true
+    })
+    .bindSheet($$this.showAddReminderSheet, this.AddReminderSheetContent(), {
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      showClose: true,
+      backgroundColor: $r('app.color.background'),
+      title: { title: '添加提醒' },
+      onDisappear: (): void => {
+        this.addedTypeIds = []
+      }
+    })
+  }
+
+  @Builder
+  AddReminderSheetContent() {
+    Column() {
+      // 未启用的提醒类型列表
+      Scroll() {
+        Column() {
+          ForEach(this.getUnenabledReminderTypes(), (type: ReminderType) => {
+            this.UnenabledReminderItem(type)
+          })
+
+          if (this.getUnenabledReminderTypes().length === 0) {
+            Column() {
+              Text('✅').fontSize(32).margin({ bottom: 8 })
+              Text('所有提醒类型都已启用')
+                .fontSize(14)
+                .fontColor($r('app.color.text_secondary'))
+            }
+            .width('100%')
+            .padding(32)
+          }
+        }
+        .width('100%')
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ top: 8 })
+  }
+}

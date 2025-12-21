@@ -1,0 +1,1 @@
+Mixed Species Compatibility Check: This screen allows users to select an existing aquarium or manually add fish to check for compatibility, providing a detection result on overall compatibility, density, conflict risks, and detailed suggestions.
