@@ -13,6 +13,15 @@ export class AquariumFish {
   iconBgColor: string = ''
 }
 
+// BLE 最后状态缓存
+export interface LastBleStatus {
+  temperature: number    // 水温，单位 0.1℃
+  ph: number             // pH值，单位 0.01
+  tds: number            // TDS，单位 ppm
+  waterLevel: number     // 水位，0-100%
+  timestamp: number      // 时间戳
+}
+
 export class AquariumData {
   id: number = 0
   name: string = ''
@@ -26,6 +35,13 @@ export class AquariumData {
   locationNotes: string = ''
   coverImage: string = ''  // 鱼缸封面照片URI
   fishes: AquariumFish[] = []
+  createdAt: string = ''   // 鱼缸创建日期，格式: YYYY-MM-DD
+
+  // 蓝牙相关字段
+  boundDeviceId: string = ''      // 绑定的设备ID
+  boundDeviceMac: string = ''     // 绑定的设备MAC地址
+  boundDeviceName: string = ''    // 绑定的设备名称
+  lastBleStatus: LastBleStatus | null = null  // 最后一次BLE状态
 
   constructor(
     id: number,
@@ -74,6 +90,11 @@ export class AquariumData {
     return result
   }
 
+  // 检查是否绑定了蓝牙设备
+  hasBoundDevice(): boolean {
+    return this.boundDeviceMac.length > 0
+  }
+
   // 转换为JSON字符串用于存储
   toJsonString(): string {
     return JSON.stringify({
@@ -88,7 +109,12 @@ export class AquariumData {
       filterType: this.filterType,
       locationNotes: this.locationNotes,
       coverImage: this.coverImage,
-      fishes: this.fishes
+      fishes: this.fishes,
+      createdAt: this.createdAt,
+      boundDeviceId: this.boundDeviceId,
+      boundDeviceMac: this.boundDeviceMac,
+      boundDeviceName: this.boundDeviceName,
+      lastBleStatus: this.lastBleStatus
     } as AquariumStorageData)
   }
 
@@ -108,6 +134,12 @@ export class AquariumData {
     aquarium.locationNotes = obj.locationNotes || ''
     aquarium.coverImage = obj.coverImage || ''
     aquarium.fishes = obj.fishes || []
+    aquarium.createdAt = obj.createdAt || ''
+    // 蓝牙相关
+    aquarium.boundDeviceId = obj.boundDeviceId || ''
+    aquarium.boundDeviceMac = obj.boundDeviceMac || ''
+    aquarium.boundDeviceName = obj.boundDeviceName || ''
+    aquarium.lastBleStatus = obj.lastBleStatus || null
     return aquarium
   }
 }
@@ -126,6 +158,12 @@ interface AquariumStorageData {
   locationNotes: string
   coverImage: string
   fishes: AquariumFish[]
+  createdAt: string
+  // 蓝牙相关
+  boundDeviceId: string
+  boundDeviceMac: string
+  boundDeviceName: string
+  lastBleStatus: LastBleStatus | null
 }
 
 // 全局鱼缸数据存储
@@ -145,11 +183,16 @@ class AquariumStore {
   }
 
   private initDefaultData(): void {
+    // 获取今天的日期作为默认鱼缸的创建日期
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
+
     // 初始化示例水族箱数据 - 只保留书房草缸
     const aquarium1 = new AquariumData(1, '书房草缸', '120L', 25, '25°C', '优秀', '#36e27b', '草缸')
     aquarium1.filterType = '滤筒'
     aquarium1.locationNotes = '书房窗边'
     aquarium1.coverImage = 'resource://app.media.OIP'  // 默认封面图片
+    aquarium1.createdAt = todayStr  // 设置创建日期为今天
 
     this.aquariums = [aquarium1]
     this.nextId = 2
@@ -162,7 +205,13 @@ class AquariumStore {
     }
     try {
       this.dataStore = await preferences.getPreferences(context, AquariumStore.STORE_NAME)
-      await this.loadFromStorage()
+
+      // 临时：强制重置为默认数据（清除旧测试数据）
+      // TODO: 发布前删除这段代码
+      await this.dataStore.clear()
+      await this.dataStore.flush()
+      this.initDefaultData()
+
       this.isInitialized = true
     } catch (err) {
       console.error('AquariumStore: Failed to init storage', err)
@@ -218,6 +267,11 @@ class AquariumStore {
 
   public addAquarium(aquarium: AquariumData): void {
     aquarium.id = this.nextId++
+    // 设置创建日期为今天
+    if (!aquarium.createdAt) {
+      const now = new Date()
+      aquarium.createdAt = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
+    }
     this.aquariums.push(aquarium)
     this.saveToStorage()
     this.notifyListeners()
@@ -267,6 +321,20 @@ class AquariumStore {
 
   public removeListener(listener: () => void): void {
     this.listeners = this.listeners.filter((l: () => void) => l !== listener)
+  }
+
+  // 重置为默认数据（清除所有存储的数据）
+  public async resetToDefault(): Promise<void> {
+    this.initDefaultData()
+    if (this.dataStore) {
+      try {
+        await this.dataStore.clear()
+        await this.dataStore.flush()
+      } catch (err) {
+        console.error('AquariumStore: Failed to clear storage', err)
+      }
+    }
+    this.notifyListeners()
   }
 
   private notifyListeners(): void {

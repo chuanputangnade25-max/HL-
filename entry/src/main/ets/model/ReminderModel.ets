@@ -231,38 +231,20 @@ class ReminderStore {
       new ReminderType('co2_check', '🔬', 'CO2检查', '健康监测', '每天', '检查CO2供应是否正常', '#0ea5e9')
     ]
 
-    // 初始化用户已启用的提醒 - 按水族箱分配
-    // aquariumId: 1=客厅60缸, 2=书房草缸, 3=阳台虾缸
+    // 初始化用户已启用的提醒 - 只为默认鱼缸(书房草缸 id=1)设置
+    // 新创建的鱼缸不会自动添加提醒，需要用户手动设置
     this.userReminders = [
-      // 阳台虾缸(id=3)的提醒
-      new UserReminder(1, 'feeding', '🍽️', '喂食提醒', false, [3], '每天', ['09:00', '18:00'], '#36e27b'),
-      new UserReminder(2, 'water_change', '💧', '换水提醒', false, [3], '每7天', ['10:00'], '#3b82f6'),
-      new UserReminder(3, 'light', '💡', '灯光开关', false, [3], '每天', ['08:00', '20:00'], '#eab308'),
-      new UserReminder(4, 'water_test', '🧪', '水质测试', true, [3], '每3天', ['09:00'], '#a855f7'),
-      // 书房草缸(id=2)的提醒
-      new UserReminder(5, 'feeding', '🍽️', '喂食提醒', true, [2], '每天', ['08:00', '18:00'], '#36e27b'),
-      new UserReminder(6, 'light', '💡', '灯光开关', true, [2], '每天', ['07:00', '21:00'], '#eab308'),
-      new UserReminder(7, 'trim_plants', '🌿', '修剪水草', true, [2], '每14天', ['10:00'], '#22c55e'),
-      new UserReminder(8, 'water_change', '💧', '换水提醒', true, [2], '每7天', ['09:00'], '#3b82f6'),
-      new UserReminder(9, 'water_test', '🧪', '水质测试', false, [2], '每3天', ['09:00'], '#a855f7'),
-      // 客厅60缸(id=1)的提醒
-      new UserReminder(10, 'feeding', '🍽️', '喂食提醒', true, [1], '每天', ['08:00', '19:00'], '#36e27b'),
-      new UserReminder(11, 'water_change', '💧', '换水提醒', true, [1], '每7天', ['09:00'], '#3b82f6'),
-      new UserReminder(12, 'filter_media', '🔄', '更换滤棉', true, [1], '每30天', ['10:00'], '#f97316'),
-      new UserReminder(13, 'water_test', '🧪', '水质测试', true, [1], '每3天', ['10:00'], '#a855f7')
+      // 书房草缸(id=1)的提醒
+      new UserReminder(1, 'feeding', '🍽️', '喂食提醒', true, [1], '每天', ['08:00', '18:00'], '#36e27b'),
+      new UserReminder(2, 'light', '💡', '灯光开关', true, [1], '每天', ['07:00', '21:00'], '#eab308'),
+      new UserReminder(3, 'trim_plants', '🌿', '修剪水草', true, [1], '每14天', ['10:00'], '#22c55e'),
+      new UserReminder(4, 'water_change', '💧', '换水提醒', true, [1], '每7天', ['09:00'], '#3b82f6')
     ]
-    this.nextReminderId = 14
+    this.nextReminderId = 5
 
-    // 初始化示例任务
-    this.tasks = [
-      new ReminderTask(1, '💧', '换水', '逾期1天 • 客厅60L缸', '#ef4444', false, true, '2024-12-19', '10:00', 1, '客厅60L缸', '维护'),
-      new ReminderTask(2, '🍽️', '早间喂食', '08:00 • 社区缸', '#36e27b', false, false, '2024-12-20', '08:00', 2, '社区缸', '喂食'),
-      new ReminderTask(3, '🧪', 'CO2检查', '12:00 • 草缸', '#3b82f6', false, false, '2024-12-20', '12:00', 3, '草缸', '检查'),
-      new ReminderTask(4, '💊', '施肥', '18:00 • 虾缸', '#a855f7', false, false, '2024-12-20', '18:00', 4, '虾缸', '维护'),
-      new ReminderTask(5, '🧹', '清洗滤材', '所有鱼缸', '#9eb7a8', false, false, '2024-12-21', '10:00', 0, '所有鱼缸', '维护'),
-      new ReminderTask(6, '🍽️', '晚间喂食', '18:00 • 社区缸', '#36e27b', false, false, '2024-12-20', '18:00', 2, '社区缸', '喂食')
-    ]
-    this.nextTaskId = 7
+    // 示例任务已清空，任务会根据提醒配置动态生成
+    this.tasks = []
+    this.nextTaskId = 1
   }
 
   // 提醒类型相关方法
@@ -760,9 +742,26 @@ class ReminderStore {
     if (!reminder.enabled) return false
 
     const targetDate = new Date(year, month - 1, day)
-    // 假设提醒从2024年12月1日开始（可以后续改为提醒创建日期）
-    const startDate = new Date(2024, 11, 1)
     const frequencyDays = this.getFrequencyDays(reminder.frequency)
+
+    // 获取提醒关联的鱼缸的创建日期作为起始日期
+    let startDate: Date
+    if (reminder.aquariumIds.length > 0) {
+      const aquarium = aquariumStore.getAquariumById(reminder.aquariumIds[0])
+      if (aquarium && aquarium.createdAt) {
+        // 使用鱼缸创建日期
+        const parts = aquarium.createdAt.split('-')
+        startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+      } else {
+        // 如果没有创建日期，使用今天
+        startDate = new Date()
+        startDate.setHours(0, 0, 0, 0)
+      }
+    } else {
+      // 没有关联鱼缸，使用今天
+      startDate = new Date()
+      startDate.setHours(0, 0, 0, 0)
+    }
 
     // 计算从开始日期到目标日期的天数差
     const diffTime = targetDate.getTime() - startDate.getTime()

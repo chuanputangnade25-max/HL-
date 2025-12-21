@@ -3,6 +3,8 @@ import { router } from '@kit.ArkUI'
 import { curves } from '@kit.ArkUI'
 import { AquariumData, aquariumStore } from '../../model/AquariumModel'
 import { ReminderTask, TempTask, reminderStore } from '../../model/ReminderModel'
+import { bleManager, ConnectionState } from '../../services/BleManager'
+import { BluetoothIcon } from '../../components/BluetoothIcon'
 
 @Component
 export struct HomePage {
@@ -15,8 +17,12 @@ export struct HomePage {
   @State notificationPanelProgress: number = 0
   @State upcomingTasks: ReminderTask[] = []
   @State upcomingTempTasks: TempTask[] = []  // 即将待办的临时任务
+  // 蓝牙连接状态
+  @State bleConnectionState: ConnectionState = 'disconnected'
+  @State connectedDeviceMac: string | null = null
   private listener: () => void = () => {}
   private reminderListener: () => void = () => {}
+  private bleStateListener: (state: ConnectionState) => void = () => {}
 
   aboutToAppear() {
     this.loadData()
@@ -27,14 +33,32 @@ export struct HomePage {
     this.reminderListener = () => {
       this.loadData()
     }
+    // 蓝牙状态监听
+    this.bleStateListener = (state: ConnectionState) => {
+      this.bleConnectionState = state
+      this.connectedDeviceMac = bleManager.connectedDeviceMac
+    }
     aquariumStore.addListener(this.listener)
     reminderStore.addListener(this.reminderListener)
+    bleManager.addStateListener(this.bleStateListener)
+    // 初始化蓝牙状态
+    this.bleConnectionState = bleManager.connectionState
+    this.connectedDeviceMac = bleManager.connectedDeviceMac
+  }
+
+  // 页面重新显示时刷新数据
+  onPageShow() {
+    this.loadData()
+    // 刷新蓝牙状态
+    this.bleConnectionState = bleManager.connectionState
+    this.connectedDeviceMac = bleManager.connectedDeviceMac
   }
 
   aboutToDisappear() {
     // 移除监听器
     aquariumStore.removeListener(this.listener)
     reminderStore.removeListener(this.reminderListener)
+    bleManager.removeStateListener(this.bleStateListener)
   }
 
   onRefresh() {
@@ -541,8 +565,18 @@ export struct HomePage {
       Scroll() {
         Row() {
           ForEach(this.aquariums, (item: AquariumData) => {
-            this.AquariumCard(item.name, item.volume, item.fishCount.toString(), item.temperature, item.status,
-              item.statusColor, item.coverImage, item.id)
+            this.AquariumCard(
+              item.name,
+              item.volume,
+              item.fishCount.toString(),
+              item.temperature,
+              item.status,
+              item.statusColor,
+              item.coverImage,
+              item.id,
+              item.boundDeviceMac,
+              item.boundDeviceMac === this.connectedDeviceMac && this.bleConnectionState === 'connected'
+            )
           })
           this.AddCard()
         }
@@ -556,7 +590,7 @@ export struct HomePage {
 
   @Builder
   AquariumCard(name: string, vol: string, fish: string, temp: string, status: string, statusColor: string,
-    coverImage: string, aquariumId: number) {
+    coverImage: string, aquariumId: number, boundDeviceMac: string, isConnected: boolean) {
     Column() {
       Stack() {
         if (coverImage && coverImage.length > 0) {
@@ -583,14 +617,30 @@ export struct HomePage {
             .backgroundColor($r('app.color.card_highlight'))
             .borderRadius({ topLeft: 20, topRight: 20 })
         }
-        Text(status)
-          .fontSize(10)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.background'))
-          .backgroundColor(statusColor)
-          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-          .borderRadius(8)
-          .position({ x: 180, y: 12 })
+
+        // 顶部状态栏：蓝牙图标 + 状态标签
+        Row() {
+          // 蓝牙图标
+          if (boundDeviceMac && boundDeviceMac.length > 0) {
+            BluetoothIcon({
+              isConnected: isConnected,
+              hasBoundDevice: true,
+              iconSize: 16
+            })
+          }
+
+          Blank()
+
+          Text(status)
+            .fontSize(10)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.background'))
+            .backgroundColor(statusColor)
+            .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+            .borderRadius(8)
+        }
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 12 })
       }
 
       Column() {

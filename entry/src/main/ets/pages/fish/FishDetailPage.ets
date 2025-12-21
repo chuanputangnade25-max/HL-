@@ -1,7 +1,16 @@
 // 鱼种详情页面 - 配合一镜到底动效
 import { router } from '@kit.ArkUI'
 import { curves } from '@kit.ArkUI'
+import { promptAction } from '@kit.ArkUI'
 import { FishSpecies, fishStore } from '../../model/FishModel'
+import { AquariumData, AquariumFish, aquariumStore } from '../../model/AquariumModel'
+
+// 兼容性检查结果
+interface CompatibilityResult {
+  tag: string
+  color: string
+  isCompatible: boolean
+}
 
 @Entry
 @Component
@@ -11,6 +20,12 @@ struct FishDetailPage {
   @State favoriteScale: number = 1.0
   @State addButtonScale: number = 1.0
   @State fromList: boolean = false
+
+  // 添加到鱼缸弹窗状态
+  @State showAddSheet: boolean = false
+  @State aquariums: AquariumData[] = []
+  @State selectedAquariumId: number = -1
+  @State fishCount: number = 1
 
   aboutToAppear() {
     const params = router.getParams() as Record<string, Object>
@@ -22,6 +37,11 @@ struct FishDetailPage {
     }
     if (!this.fish) {
       this.fish = fishStore.getAllFishes()[0]
+    }
+    // 加载鱼缸列表
+    this.aquariums = aquariumStore.getAquariums()
+    if (this.aquariums.length > 0) {
+      this.selectedAquariumId = this.aquariums[0].id
     }
   }
 
@@ -499,6 +519,13 @@ struct FishDetailPage {
           this.addButtonScale = 1.05
           setTimeout(() => {
             this.addButtonScale = 1.0
+            // 重置状态并打开弹窗
+            this.fishCount = 1
+            this.aquariums = aquariumStore.getAquariums()
+            if (this.aquariums.length > 0 && this.selectedAquariumId < 0) {
+              this.selectedAquariumId = this.aquariums[0].id
+            }
+            this.showAddSheet = true
           }, 150)
         }, 100)
       })
@@ -508,5 +535,329 @@ struct FishDetailPage {
     .backgroundColor($r('app.color.background'))
     .position({ x: 0, y: '100%' })
     .translate({ y: -104 })
+    .bindSheet($$this.showAddSheet, this.AddToAquariumSheetContent(), {
+      height: 380,
+      dragBar: true,
+      showClose: true,
+      backgroundColor: $r('app.color.background'),
+      title: { title: '添加到鱼缸' }
+    })
+  }
+
+  @Builder
+  AddToAquariumSheetContent() {
+    Column() {
+      // 选择鱼缸
+      Text('选择鱼缸')
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 12 })
+
+      if (this.aquariums.length > 0) {
+        Scroll() {
+          Row({ space: 12 }) {
+            ForEach(this.aquariums, (aquarium: AquariumData) => {
+              this.AquariumSelectCard(aquarium, this.checkCompatibility(aquarium))
+            }, (aquarium: AquariumData) => aquarium.id.toString())
+          }
+          .padding({ right: 16 })
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
+        .margin({ left: -16, bottom: 16 })
+        .padding({ left: 16 })
+      } else {
+        Column() {
+          Text('🐠').fontSize(40)
+          Text('暂无鱼缸')
+            .fontSize(16)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 12 })
+          Text('请先创建一个鱼缸')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 4 })
+        }
+        .width('100%')
+        .height(100)
+        .justifyContent(FlexAlign.Center)
+        .margin({ bottom: 16 })
+      }
+
+      // 选择数量
+      Row() {
+        Text('添加数量')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+
+        Blank()
+
+        // 减少按钮
+        Column() {
+          Text('−')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.fishCount > 1 ? $r('app.color.text_primary') : $r('app.color.text_secondary'))
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(12)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          if (this.fishCount > 1) {
+            this.fishCount--
+          }
+        })
+
+        // 数量显示
+        Text(`${this.fishCount}`)
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+          .width(50)
+          .textAlign(TextAlign.Center)
+
+        // 增加按钮
+        Column() {
+          Text('+')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(12)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.fishCount++
+        })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      // 快捷数量选择
+      Row() {
+        ForEach([1, 3, 5, 10, 20], (count: number) => {
+          Text(`${count}`)
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.fishCount === count ? Color.White : $r('app.color.text_secondary'))
+            .backgroundColor(this.fishCount === count ? $r('app.color.primary') : $r('app.color.surface'))
+            .width(44)
+            .height(32)
+            .textAlign(TextAlign.Center)
+            .borderRadius(10)
+            .onClick(() => {
+              this.fishCount = count
+            })
+        })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceEvenly)
+      .margin({ top: 12, bottom: 20 })
+
+      // 确认按钮
+      Button() {
+        Text(`添加 ${this.fishCount} 条到鱼缸`)
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(Color.White)
+      }
+      .width('100%')
+      .height(52)
+      .backgroundColor(this.selectedAquariumId >= 0 ? $r('app.color.primary') : '#1a3d2a')
+      .borderRadius(16)
+      .enabled(this.selectedAquariumId >= 0)
+      .onClick(() => {
+        this.addFishToAquarium()
+      })
+    }
+    .width('100%')
+    .padding(16)
+  }
+
+  @Builder
+  AquariumSelectCard(aquarium: AquariumData, compatibility: CompatibilityResult) {
+    Row() {
+      // 选中指示器
+      Column() {
+        if (this.selectedAquariumId === aquarium.id) {
+          Circle()
+            .width(12)
+            .height(12)
+            .fill($r('app.color.primary'))
+        }
+      }
+      .width(24)
+      .height(24)
+      .borderRadius(12)
+      .borderWidth(2)
+      .borderColor(this.selectedAquariumId === aquarium.id ? $r('app.color.primary') : $r('app.color.text_secondary'))
+      .justifyContent(FlexAlign.Center)
+
+      // 鱼缸信息
+      Column() {
+        Row() {
+          Text(aquarium.name)
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
+
+          // 兼容性标签
+          if (compatibility.tag !== '') {
+            Text(compatibility.tag)
+              .fontSize(10)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+              .backgroundColor(compatibility.color)
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+              .borderRadius(4)
+              .margin({ left: 8 })
+          }
+        }
+        .alignItems(VerticalAlign.Center)
+
+        Row() {
+          Text(aquarium.volume)
+            .fontSize(13)
+            .fontColor($r('app.color.text_secondary'))
+          Text(' · ')
+            .fontSize(13)
+            .fontColor($r('app.color.text_secondary'))
+          Text(`${aquarium.fishCount}只鱼`)
+            .fontSize(13)
+            .fontColor($r('app.color.text_secondary'))
+        }
+        .margin({ top: 2 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 })
+
+      Blank()
+
+      // 鱼缸类型标签
+      Text(aquarium.type)
+        .fontSize(11)
+        .fontColor($r('app.color.primary'))
+        .backgroundColor('#36e27b20')
+        .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+        .borderRadius(6)
+    }
+    .width(280)
+    .padding(14)
+    .backgroundColor(this.selectedAquariumId === aquarium.id ? '#36e27b15' : $r('app.color.surface'))
+    .borderRadius(14)
+    .borderWidth(this.selectedAquariumId === aquarium.id ? 1 : 0)
+    .borderColor($r('app.color.primary'))
+    .onClick(() => {
+      this.selectedAquariumId = aquarium.id
+    })
+  }
+
+  // 检查当前鱼种与鱼缸中已有鱼种的兼容性
+  private checkCompatibility(aquarium: AquariumData): CompatibilityResult {
+    if (!this.fish || aquarium.fishes.length === 0) {
+      return { tag: '', color: '', isCompatible: true }
+    }
+
+    let hasIncompatible = false
+    let hasCaution = false
+
+    for (let i = 0; i < aquarium.fishes.length; i++) {
+      const existingFish = aquarium.fishes[i]
+      const existingFishName = existingFish.name
+
+      // 检查不兼容
+      if (this.fish.incompatibleWith.indexOf(existingFishName) !== -1) {
+        hasIncompatible = true
+        break
+      }
+
+      // 检查谨慎混养
+      if (this.fish.cautionWith.indexOf(existingFishName) !== -1) {
+        hasCaution = true
+      }
+
+      // 反向检查：已有鱼种是否与当前鱼种不兼容
+      const existingFishData = fishStore.getFishById(existingFish.fishId)
+      if (existingFishData) {
+        if (existingFishData.incompatibleWith.indexOf(this.fish.name) !== -1) {
+          hasIncompatible = true
+          break
+        }
+        if (existingFishData.cautionWith.indexOf(this.fish.name) !== -1) {
+          hasCaution = true
+        }
+      }
+    }
+
+    if (hasIncompatible) {
+      return { tag: '不建议', color: '#ef4444', isCompatible: false }
+    }
+
+    // 检查是否有推荐混养
+    let hasCompatible = false
+    for (let i = 0; i < aquarium.fishes.length; i++) {
+      const existingFishName = aquarium.fishes[i].name
+      if (this.fish.compatibleWith.indexOf(existingFishName) !== -1) {
+        hasCompatible = true
+        break
+      }
+    }
+
+    if (hasCompatible && !hasCaution) {
+      return { tag: '建议', color: '#36e27b', isCompatible: true }
+    }
+
+    if (hasCaution) {
+      return { tag: '谨慎', color: '#eab308', isCompatible: true }
+    }
+
+    return { tag: '', color: '', isCompatible: true }
+  }
+
+  // 添加鱼到选中的鱼缸
+  private addFishToAquarium(): void {
+    if (!this.fish || this.selectedAquariumId < 0) return
+
+    const aquarium = aquariumStore.getAquariumById(this.selectedAquariumId)
+    if (!aquarium) return
+
+    // 检查是否已存在该鱼种
+    const existingFish = aquarium.fishes.find((f: AquariumFish) => f.fishId === this.fish!.id)
+    if (existingFish) {
+      // 增加数量
+      existingFish.count += this.fishCount
+    } else {
+      // 添加新鱼种
+      const newFish: AquariumFish = new AquariumFish()
+      newFish.fishId = this.fish.id
+      newFish.name = this.fish.name
+      newFish.scientificName = this.fish.scientificName
+      newFish.count = this.fishCount
+      newFish.category = this.fish.waterType
+      newFish.icon = this.fish.icon
+      newFish.iconBgColor = '#36e27b'
+      aquarium.fishes.push(newFish)
+    }
+
+    // 更新鱼只总数
+    aquarium.fishCount = aquarium.getTotalFishCount()
+
+    // 保存更新
+    aquariumStore.updateAquarium(aquarium.id, aquarium)
+
+    // 关闭弹窗并提示
+    this.showAddSheet = false
+    promptAction.showToast({
+      message: `已添加 ${this.fishCount} 条${this.fish.name}到${aquarium.name}`,
+      duration: 2000
+    })
   }
 }

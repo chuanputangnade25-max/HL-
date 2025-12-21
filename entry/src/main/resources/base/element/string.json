@@ -23,6 +23,10 @@
     {
       "name": "media_permission_reason",
       "value": "用于选择和保存鱼缸照片"
+    },
+    {
+      "name": "bluetooth_permission_reason",
+      "value": "用于连接水质检测设备，实时获取水温、pH、TDS等数据"
     }
   ]
 }

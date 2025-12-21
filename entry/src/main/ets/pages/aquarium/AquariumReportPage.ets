@@ -1,13 +1,24 @@
 // 水族箱报告页面
-import { router } from '@kit.ArkUI'
+import { router, promptAction } from '@kit.ArkUI'
 import { AquariumData, aquariumStore } from '../../model/AquariumModel'
+import { BleDeviceScanDialog } from '../../components/BleDeviceScanDialog'
+import { ScanResult } from '../../services/BleManager'
 
 @Entry
 @Component
 struct AquariumReportPage {
   @State selectedTab: number = 0
   @State aquarium: AquariumData | null = null
+  // 手动输入数据
+  @State manualTemperature: string = '26'
+  @State manualPH: string = '7.0'
+  @State showTempInputDialog: boolean = false
+  @State showPHInputDialog: boolean = false
+  @State tempInputValue: string = ''
+  @State phInputValue: string = ''
   private tabOptions: string[] = ['本周', '本月', '全年']
+  // 蓝牙扫描弹窗控制器
+  private scanDialogController: CustomDialogController | null = null
 
   aboutToAppear() {
     const params = router.getParams() as Record<string, number>
@@ -31,6 +42,8 @@ struct AquariumReportPage {
       this.DateFilterSection()
       Scroll() {
         Column() {
+          // 蓝牙设备区域
+          this.BluetoothSection()
           this.StabilityScoreSection()
           this.StatsGridSection()
           this.InsightBannerSection()
@@ -191,6 +204,177 @@ struct AquariumReportPage {
   }
 
   @Builder
+  BluetoothSection() {
+    Column() {
+      Row() {
+        Text('蓝牙设备')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+      }
+      .width('100%')
+      .margin({ bottom: 12 })
+
+      if (this.aquarium?.hasBoundDevice()) {
+        // 已绑定设备
+        Row() {
+          Row() {
+            Column() {
+              Text('📶').fontSize(20)
+            }
+            .width(40)
+            .height(40)
+            .backgroundColor('#36e27b20')
+            .borderRadius(20)
+            .justifyContent(FlexAlign.Center)
+
+            Column() {
+              Text(this.aquarium.boundDeviceName || '蓝牙设备')
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('app.color.text_primary'))
+              Text('已绑定')
+                .fontSize(12)
+                .fontColor($r('app.color.primary'))
+                .margin({ top: 2 })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .margin({ left: 12 })
+          }
+
+          Blank()
+
+          Row({ space: 8 }) {
+            Button('更换')
+              .fontSize(12)
+              .fontColor($r('app.color.primary'))
+              .backgroundColor('#36e27b20')
+              .borderRadius(12)
+              .height(28)
+              .onClick(() => {
+                this.openScanDialog()
+              })
+
+            Button('解绑')
+              .fontSize(12)
+              .fontColor('#ef4444')
+              .backgroundColor('#1a3d2a')
+              .borderRadius(12)
+              .height(28)
+              .onClick(() => {
+                this.unbindDevice()
+              })
+          }
+        }
+        .width('100%')
+        .padding(16)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(12)
+      } else {
+        // 未绑定设备
+        Row() {
+          Row() {
+            Column() {
+              Text('📡').fontSize(20)
+            }
+            .width(40)
+            .height(40)
+            .backgroundColor('#36e27b20')
+            .borderRadius(20)
+            .justifyContent(FlexAlign.Center)
+
+            Column() {
+              Text('连接蓝牙设备')
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('app.color.text_primary'))
+              Text('自动获取水温、pH等数据')
+                .fontSize(12)
+                .fontColor($r('app.color.text_secondary'))
+                .margin({ top: 2 })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .margin({ left: 12 })
+          }
+
+          Blank()
+
+          Button('扫描')
+            .fontSize(12)
+            .fontColor(Color.White)
+            .backgroundColor($r('app.color.primary'))
+            .borderRadius(12)
+            .height(28)
+            .onClick(() => {
+              this.openScanDialog()
+            })
+        }
+        .width('100%')
+        .padding(16)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(12)
+      }
+    }
+    .width('100%')
+    .margin({ top: 16 })
+  }
+
+  // 打开蓝牙扫描弹窗
+  private openScanDialog(): void {
+    this.scanDialogController = new CustomDialogController({
+      builder: BleDeviceScanDialog({
+        boundDeviceMac: this.aquarium?.boundDeviceMac,
+        onDeviceSelected: (device: ScanResult) => {
+          this.bindDevice(device)
+        }
+      }),
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      customStyle: true
+    })
+    this.scanDialogController.open()
+  }
+
+  // 绑定设备
+  private bindDevice(device: ScanResult): void {
+    if (!this.aquarium) return
+
+    this.aquarium.boundDeviceMac = device.macAddress
+    this.aquarium.boundDeviceName = device.deviceName
+    this.aquarium.boundDeviceId = ''
+
+    aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+    promptAction.showToast({ message: '设备绑定成功', duration: 2000 })
+  }
+
+  // 解绑设备
+  private unbindDevice(): void {
+    AlertDialog.show({
+      title: '解绑设备',
+      message: '确定要解绑当前蓝牙设备吗？',
+      primaryButton: {
+        value: '取消',
+        action: () => {}
+      },
+      secondaryButton: {
+        value: '解绑',
+        fontColor: '#ef4444',
+        action: () => {
+          if (!this.aquarium) return
+
+          this.aquarium.boundDeviceMac = ''
+          this.aquarium.boundDeviceName = ''
+          this.aquarium.boundDeviceId = ''
+          this.aquarium.lastBleStatus = null
+
+          aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+          promptAction.showToast({ message: '设备已解绑', duration: 2000 })
+        }
+      }
+    })
+  }
+
+  @Builder
   StabilityScoreSection() {
     Column() {
       Text('鱼缸稳定性评分')
@@ -248,14 +432,247 @@ struct AquariumReportPage {
 
   @Builder
   StatsGridSection() {
-    Row() {
-      this.StatCard('🌡️', '平均温度', '26°C', '#3b82f6')
-      this.StatCard('💧', '当前pH', '7.0', '#a855f7')
-      this.StatCard('🐟', '鱼只数量', '12', '#f97316')
+    Column() {
+      Row() {
+        // 温度卡片 - 可点击
+        Column() {
+          Column() {
+            Text('🌡️').fontSize(20)
+          }
+          .width(40)
+          .height(40)
+          .backgroundColor('#36e27b20')
+          .borderRadius(20)
+          .justifyContent(FlexAlign.Center)
+          .margin({ bottom: 8 })
+
+          Text('平均温度')
+            .fontSize(10)
+            .fontColor($r('app.color.text_secondary'))
+            .fontWeight(FontWeight.Medium)
+          Text(`${this.manualTemperature}°C`)
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ top: 4 })
+        }
+        .width('31%')
+        .padding(16)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .alignItems(HorizontalAlign.Center)
+        .onClick(() => {
+          this.tempInputValue = this.manualTemperature
+          this.showTempInputDialog = true
+        })
+
+        // pH卡片 - 可点击
+        Column() {
+          Column() {
+            Text('💧').fontSize(20)
+          }
+          .width(40)
+          .height(40)
+          .backgroundColor('#36e27b20')
+          .borderRadius(20)
+          .justifyContent(FlexAlign.Center)
+          .margin({ bottom: 8 })
+
+          Text('当前pH')
+            .fontSize(10)
+            .fontColor($r('app.color.text_secondary'))
+            .fontWeight(FontWeight.Medium)
+          Text(this.manualPH)
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ top: 4 })
+        }
+        .width('31%')
+        .padding(16)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .alignItems(HorizontalAlign.Center)
+        .onClick(() => {
+          this.phInputValue = this.manualPH
+          this.showPHInputDialog = true
+        })
+
+        // 鱼只数量卡片
+        Column() {
+          Column() {
+            Text('🐟').fontSize(20)
+          }
+          .width(40)
+          .height(40)
+          .backgroundColor('#36e27b20')
+          .borderRadius(20)
+          .justifyContent(FlexAlign.Center)
+          .margin({ bottom: 8 })
+
+          Text('鱼只数量')
+            .fontSize(10)
+            .fontColor($r('app.color.text_secondary'))
+            .fontWeight(FontWeight.Medium)
+          Text(`${this.aquarium?.getTotalFishCount() || 0}`)
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ top: 4 })
+        }
+        .width('31%')
+        .padding(16)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .alignItems(HorizontalAlign.Center)
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
     }
     .width('100%')
-    .justifyContent(FlexAlign.SpaceBetween)
     .margin({ top: 16 })
+    .bindSheet($$this.showTempInputDialog, this.TempInputSheet(), {
+      height: 280,
+      backgroundColor: $r('app.color.background'),
+      showClose: false
+    })
+    .bindSheet($$this.showPHInputDialog, this.PHInputSheet(), {
+      height: 280,
+      backgroundColor: $r('app.color.background'),
+      showClose: false
+    })
+  }
+
+  @Builder
+  TempInputSheet() {
+    Column() {
+      Row() {
+        Text('设置平均温度')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .padding({ top: 20, bottom: 16 })
+
+      Row() {
+        TextInput({ placeholder: '请输入温度', text: this.tempInputValue })
+          .layoutWeight(1)
+          .height(56)
+          .fontSize(18)
+          .padding({ left: 16, right: 16 })
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(12)
+          .placeholderColor($r('app.color.text_secondary'))
+          .fontColor($r('app.color.text_primary'))
+          .type(InputType.NUMBER_DECIMAL)
+          .onChange((value: string) => {
+            this.tempInputValue = value
+          })
+        Text('°C')
+          .fontSize(18)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ left: 12 })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16 })
+
+      Row() {
+        Button('取消')
+          .fontSize(16)
+          .fontColor($r('app.color.text_secondary'))
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(24)
+          .height(48)
+          .layoutWeight(1)
+          .onClick(() => {
+            this.showTempInputDialog = false
+          })
+
+        Button('确定')
+          .fontSize(16)
+          .fontColor($r('app.color.background'))
+          .backgroundColor($r('app.color.primary'))
+          .borderRadius(24)
+          .height(48)
+          .layoutWeight(1)
+          .margin({ left: 12 })
+          .onClick(() => {
+            if (this.tempInputValue.trim()) {
+              this.manualTemperature = this.tempInputValue.trim()
+            }
+            this.showTempInputDialog = false
+          })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 24 })
+    }
+    .width('100%')
+  }
+
+  @Builder
+  PHInputSheet() {
+    Column() {
+      Row() {
+        Text('设置pH值')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .padding({ top: 20, bottom: 16 })
+
+      Row() {
+        TextInput({ placeholder: '请输入pH值', text: this.phInputValue })
+          .layoutWeight(1)
+          .height(56)
+          .fontSize(18)
+          .padding({ left: 16, right: 16 })
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(12)
+          .placeholderColor($r('app.color.text_secondary'))
+          .fontColor($r('app.color.text_primary'))
+          .type(InputType.NUMBER_DECIMAL)
+          .onChange((value: string) => {
+            this.phInputValue = value
+          })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16 })
+
+      Row() {
+        Button('取消')
+          .fontSize(16)
+          .fontColor($r('app.color.text_secondary'))
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(24)
+          .height(48)
+          .layoutWeight(1)
+          .onClick(() => {
+            this.showPHInputDialog = false
+          })
+
+        Button('确定')
+          .fontSize(16)
+          .fontColor($r('app.color.background'))
+          .backgroundColor($r('app.color.primary'))
+          .borderRadius(24)
+          .height(48)
+          .layoutWeight(1)
+          .margin({ left: 12 })
+          .onClick(() => {
+            if (this.phInputValue.trim()) {
+              this.manualPH = this.phInputValue.trim()
+            }
+            this.showPHInputDialog = false
+          })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 24 })
+    }
+    .width('100%')
   }
 
   @Builder

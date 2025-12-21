@@ -1,0 +1,144 @@
+# Implementation Plan
+
+## 鱼缸蓝牙连接功能实现任务
+
+- [x] 1. 创建 BLE 协议解析器
+  - [x] 1.1 创建 BleProtocolParser 工具类
+    - 定义协议常量（Service UUID、Characteristic UUID、命令类型）
+    - 实现 parseStatus() 解析状态数据
+    - 实现 parseDeviceInfo() 解析设备信息
+    - 实现 extractStatusBits() 提取状态位
+    - _Requirements: 3.2, 3.4_
+  - [ ]* 1.2 编写属性测试：状态数据解析往返
+    - **Property 4: Status data parsing round-trip**
+    - **Validates: Requirements 3.2**
+  - [ ]* 1.3 编写属性测试：报警位提取正确性
+    - **Property 5: Alarm bits extraction correctness**
+    - **Validates: Requirements 3.4**
+  - [x] 1.4 实现命令构建方法
+    - 实现 buildLightCommand() 灯光控制
+    - 实现 buildTempCommand() 温控设置
+    - 实现 buildFeedCommand() 喂食命令
+    - 实现 buildFilterCommand() 过滤器控制
+    - 实现 crc8() 校验计算
+    - _Requirements: 6.1, 6.2, 6.3_
+  - [ ]* 1.5 编写属性测试：命令编码正确性
+    - **Property 8: Command encoding correctness**
+    - **Validates: Requirements 6.1, 6.2, 6.3**
+
+- [x] 2. Checkpoint - 确保协议解析器测试通过
+  - 代码无语法错误，属性测试为可选项
+
+- [x] 3. 创建 BLE 管理器
+  - [x] 3.1 创建 BleManager 单例类基础结构
+    - 定义状态类型和接口（BleStatus, BleDeviceInfo, ConnectionState）
+    - 实现单例模式
+    - 实现状态监听器管理（addListener/removeListener）
+    - _Requirements: 7.1, 7.2, 7.3_
+  - [x] 3.2 实现 BLE 扫描功能
+    - 实现 startScan() 开始扫描
+    - 实现 stopScan() 停止扫描
+    - 实现设备名过滤（Aqua 前缀）
+    - _Requirements: 1.2_
+  - [ ]* 3.3 编写属性测试：设备名过滤逻辑
+    - **Property 1: Device name filter correctness**
+    - **Validates: Requirements 1.2**
+  - [x] 3.4 实现 BLE 连接管理
+    - 实现 connect() 连接设备
+    - 实现 disconnect() 断开连接
+    - 实现单连接策略（连接新设备前断开旧设备）
+    - _Requirements: 4.1, 4.2, 4.3_
+  - [ ]* 3.5 编写属性测试：单连接不变量
+    - **Property 6: Single connection invariant**
+    - **Validates: Requirements 4.1**
+  - [x] 3.6 实现数据接收和解析
+    - 订阅 Status Notify (0xFFF2)
+    - 调用 BleProtocolParser 解析数据
+    - 通知监听器更新
+    - 缓存最后状态数据
+    - _Requirements: 3.1, 3.2, 3.3_
+  - [ ]* 3.7 编写属性测试：离线数据保留
+    - **Property 7: Last known values preservation**
+    - **Validates: Requirements 5.5**
+  - [x] 3.8 实现命令发送
+    - 实现 sendCommand() 发送控制命令
+    - 写入 Control Command (0xFFF3)
+    - _Requirements: 6.1, 6.2, 6.3_
+
+- [x] 4. Checkpoint - 确保 BLE 管理器测试通过
+  - 代码无语法错误，属性测试为可选项
+
+- [x] 5. 扩展数据模型
+  - [x] 5.1 扩展 AquariumModel
+    - 添加 boundDeviceId 字段
+    - 添加 boundDeviceMac 字段
+    - 添加 boundDeviceName 字段
+    - 添加 lastBleStatus 字段
+    - 更新持久化逻辑
+    - _Requirements: 1.4, 5.5_
+  - [ ]* 5.2 编写属性测试：设备绑定往返一致性
+    - **Property 2: Device binding round-trip**
+    - **Validates: Requirements 1.4**
+  - [x] 5.3 创建 BleDeviceModel
+    - BleDevice 接口已在 BleManager 中定义
+    - DeviceType 常量已在 BleProtocolParser 中定义
+    - _Requirements: 7.1_
+
+- [x] 6. 实现 UI 组件
+  - [x] 6.1 创建 BluetoothIcon 组件
+    - 根据连接状态显示不同颜色图标
+    - 根据是否绑定设备决定是否显示
+    - _Requirements: 2.1, 2.2, 2.3_
+  - [ ]* 6.2 编写属性测试：蓝牙图标显示逻辑
+    - **Property 3: Bluetooth icon visibility logic**
+    - **Validates: Requirements 2.1, 2.2, 2.3**
+  - [x] 6.3 创建 BleDeviceScanDialog 弹窗
+    - 实现扫描状态显示
+    - 实现设备列表展示
+    - 实现设备选择回调
+    - _Requirements: 1.2, 1.3_
+
+- [x] 7. 集成到现有页面
+  - [x] 7.1 更新 HomePage 鱼缸卡片
+    - 添加 BluetoothIcon 组件
+    - 监听连接状态变化
+    - 点击卡片时尝试连接绑定设备
+    - _Requirements: 2.1, 2.2, 2.3, 2.4, 4.4_
+  - [x] 7.2 更新 AquariumEditPage
+    - 添加"绑定蓝牙设备"选项
+    - 集成 BleDeviceScanDialog
+    - 实现设备绑定/解绑逻辑
+    - _Requirements: 1.1, 1.3, 1.4, 1.5_
+  - [x] 7.3 更新 AquariumReportPage
+    - 显示实时 BLE 数据（温度、pH、TDS）
+    - 显示设备状态（灯光、加热、过滤）
+    - 显示报警状态
+    - 离线时显示最后数据和离线标识
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
+
+- [x] 8. 实现设备控制功能
+  - [x] 8.1 添加灯光控制 UI
+    - 开关按钮
+    - 亮度滑块
+    - 色温选择
+    - _Requirements: 6.1_
+  - [x] 8.2 添加喂食控制 UI
+    - 手动喂食按钮
+    - 投喂量选择
+    - _Requirements: 6.2_
+  - [x] 8.3 添加温控设置 UI
+    - 开关按钮
+    - 目标温度设置
+    - _Requirements: 6.3_
+  - [x] 8.4 实现未连接时的错误提示
+    - 显示"请先连接设备"提示
+    - _Requirements: 6.4_
+
+- [x] 9. 配置蓝牙权限
+  - [x] 9.1 更新 module.json5
+    - 添加 ohos.permission.ACCESS_BLUETOOTH 权限
+    - 添加权限说明字符串
+    - _Requirements: 7.1_
+
+- [x] 10. Final Checkpoint - 确保所有测试通过
+  - Ensure all tests pass, ask the user if questions arise.

@@ -2,6 +2,8 @@
 import { router, promptAction } from '@kit.ArkUI'
 import { AquariumData, aquariumStore } from '../../model/AquariumModel'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
+import { bleManager, ScanResult, ConnectionState } from '../../services/BleManager'
+import { BleDeviceScanDialog } from '../../components/BleDeviceScanDialog'
 
 @Entry
 @Component
@@ -30,6 +32,13 @@ struct AquariumEditPage {
   // 编辑模式
   @State isEditMode: boolean = false
   @State editingAquariumId: number = 0
+  // 蓝牙设备绑定
+  @State boundDeviceMac: string = ''
+  @State boundDeviceName: string = ''
+  @State boundDeviceId: string = ''
+
+  // 蓝牙扫描弹窗控制器
+  private scanDialogController: CustomDialogController | null = null
 
   private waterTypes: string[] = ['淡水', '海水']
   private waterTypeDescs: string[] = ['社区缸、草缸、原生缸、南美缸', '珊瑚缸、纯鱼缸、海水缸']
@@ -143,6 +152,59 @@ struct AquariumEditPage {
     this.locationNotes = aquarium.locationNotes
     // 设置封面图片
     this.coverImageUri = aquarium.coverImage
+    // 加载蓝牙绑定信息
+    this.boundDeviceMac = aquarium.boundDeviceMac
+    this.boundDeviceName = aquarium.boundDeviceName
+    this.boundDeviceId = aquarium.boundDeviceId
+  }
+
+  // 打开蓝牙扫描弹窗
+  openBleScanDialog(): void {
+    this.scanDialogController = new CustomDialogController({
+      builder: BleDeviceScanDialog({
+        boundDeviceMac: this.boundDeviceMac,
+        onDeviceSelected: (device: ScanResult) => {
+          this.boundDeviceMac = device.macAddress
+          this.boundDeviceName = device.deviceName
+          // 设备ID会在连接后从设备读取
+          const deviceInfo = bleManager.connectedDeviceId
+          if (deviceInfo) {
+            this.boundDeviceId = deviceInfo
+          }
+          promptAction.showToast({ message: '设备绑定成功', duration: 2000 })
+        }
+      }),
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      customStyle: true
+    })
+    this.scanDialogController.open()
+  }
+
+  // 解绑蓝牙设备
+  unbindBleDevice(): void {
+    AlertDialog.show({
+      title: '解绑设备',
+      message: `确定要解绑 ${this.boundDeviceName} 吗？`,
+      primaryButton: {
+        value: '取消',
+        action: () => {}
+      },
+      secondaryButton: {
+        value: '解绑',
+        fontColor: '#ef4444',
+        action: () => {
+          // 如果当前连接的是这个设备，先断开
+          if (bleManager.connectedDeviceMac === this.boundDeviceMac) {
+            bleManager.disconnect()
+          }
+          this.boundDeviceMac = ''
+          this.boundDeviceName = ''
+          this.boundDeviceId = ''
+          promptAction.showToast({ message: '设备已解绑', duration: 2000 })
+        }
+      }
+    })
   }
 
   build() {
@@ -156,6 +218,7 @@ struct AquariumEditPage {
             this.TankSizeSection()
             this.EnvironmentSection()
             this.EquipmentSection()
+            this.BluetoothDeviceSection()
             this.AdvancedSettingsSection()
           }
           .width('100%')
@@ -891,6 +954,123 @@ struct AquariumEditPage {
   }
 
   @Builder
+  BluetoothDeviceSection() {
+    Column() {
+      Row() {
+        Text('📶')
+          .fontSize(16)
+        Text('蓝牙设备')
+          .fontSize(12)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ left: 8 })
+        Text('(可选)')
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ left: 4 })
+      }
+      .width('100%')
+      .margin({ bottom: 16 })
+
+      if (this.boundDeviceMac) {
+        // 已绑定设备
+        Column() {
+          Row() {
+            // 蓝牙图标
+            Stack() {
+              Circle()
+                .width(44)
+                .height(44)
+                .fill('#36e27b20')
+              Image($r('app.media.ic_bluetooth'))
+                .width(22)
+                .height(22)
+                .fillColor('#36e27b')
+            }
+
+            Column() {
+              Text(this.boundDeviceName || '未知设备')
+                .fontSize(16)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('app.color.text_primary'))
+              Text(this.boundDeviceMac)
+                .fontSize(12)
+                .fontColor($r('app.color.text_secondary'))
+                .margin({ top: 4 })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .margin({ left: 12 })
+            .layoutWeight(1)
+
+            // 解绑按钮
+            Button('解绑')
+              .fontSize(14)
+              .fontColor('#ef4444')
+              .backgroundColor('#ef444420')
+              .borderRadius(16)
+              .height(32)
+              .padding({ left: 16, right: 16 })
+              .onClick(() => {
+                this.unbindBleDevice()
+              })
+          }
+          .width('100%')
+          .padding(16)
+
+          Divider().color($r('app.color.divider'))
+
+          // 更换设备
+          Row() {
+            Text('更换设备')
+              .fontSize(14)
+              .fontColor($r('app.color.primary'))
+            Image($r('app.media.ic_bluetooth'))
+              .width(16)
+              .height(16)
+              .fillColor($r('app.color.primary'))
+              .margin({ left: 8 })
+          }
+          .width('100%')
+          .padding(16)
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.openBleScanDialog()
+          })
+        }
+        .width('100%')
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(12)
+      } else {
+        // 未绑定设备
+        Column() {
+          Image($r('app.media.ic_bluetooth'))
+            .width(40)
+            .height(40)
+            .fillColor('#6b7280')
+          Text('绑定蓝牙设备')
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ top: 12 })
+          Text('连接水质检测仪，实时监测水温、pH、TDS')
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 4 })
+        }
+        .width('100%')
+        .padding({ top: 32, bottom: 32 })
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(12)
+        .onClick(() => {
+          this.openBleScanDialog()
+        })
+      }
+    }
+    .width('100%')
+    .margin({ top: 24 })
+  }
+
+  @Builder
   AdvancedSettingsSection() {
     Column() {
       Text('备注信息')
@@ -970,6 +1150,10 @@ struct AquariumEditPage {
             existingAquarium.filterType = this.selectedFilterType >= 0 ? this.filterTypes[this.selectedFilterType] : ''
             existingAquarium.locationNotes = this.locationNotes
             existingAquarium.coverImage = this.coverImageUri
+            // 保存蓝牙绑定信息
+            existingAquarium.boundDeviceMac = this.boundDeviceMac
+            existingAquarium.boundDeviceName = this.boundDeviceName
+            existingAquarium.boundDeviceId = this.boundDeviceId
             aquariumStore.updateAquarium(this.editingAquariumId, existingAquarium)
           }
         } else {
@@ -987,7 +1171,42 @@ struct AquariumEditPage {
           newAquarium.filterType = this.selectedFilterType >= 0 ? this.filterTypes[this.selectedFilterType] : ''
           newAquarium.locationNotes = this.locationNotes
           newAquarium.coverImage = this.coverImageUri
+          // 保存蓝牙绑定信息
+          newAquarium.boundDeviceMac = this.boundDeviceMac
+          newAquarium.boundDeviceName = this.boundDeviceName
+          newAquarium.boundDeviceId = this.boundDeviceId
           aquariumStore.addAquarium(newAquarium)
+
+          // 获取新创建的鱼缸ID（最后一个）
+          const aquariums = aquariumStore.getAquariums()
+          const createdAquarium = aquariums[aquariums.length - 1]
+
+          // 弹出提示框询问是否设置提醒
+          AlertDialog.show({
+            title: '设置提醒',
+            message: `鱼缸"${this.aquariumName}"创建成功！\n是否现在去设置养护提醒？`,
+            primaryButton: {
+              value: '稍后设置',
+              action: () => {
+                router.back()
+              }
+            },
+            secondaryButton: {
+              value: '去设置',
+              fontColor: '#36e27b',
+              action: () => {
+                // 跳转到提醒设置页面，传递鱼缸ID
+                router.replaceUrl({
+                  url: 'pages/reminder/ReminderPage',
+                  params: {
+                    tab: 2, // 设置标签页
+                    aquariumId: createdAquarium.id
+                  }
+                })
+              }
+            }
+          })
+          return
         }
         router.back()
       })
