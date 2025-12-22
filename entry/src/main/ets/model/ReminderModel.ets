@@ -378,16 +378,10 @@ class ReminderStore {
       new ReminderType('co2_check', '🔬', 'CO2检查', '健康监测', '每天', '检查CO2供应是否正常', '#0ea5e9')
     ]
 
-    // 初始化用户已启用的提醒 - 只为默认鱼缸(书房草缸 id=1)设置
-    // 新创建的鱼缸不会自动添加提醒，需要用户手动设置
-    this.userReminders = [
-      // 书房草缸(id=1)的提醒
-      new UserReminder(1, 'feeding', '🍽️', '喂食提醒', true, [1], '每天', ['08:00', '18:00'], '#36e27b'),
-      new UserReminder(2, 'light', '💡', '灯光开关', true, [1], '每天', ['07:00', '21:00'], '#eab308'),
-      new UserReminder(3, 'trim_plants', '🌿', '修剪水草', true, [1], '每14天', ['10:00'], '#22c55e'),
-      new UserReminder(4, 'water_change', '💧', '换水提醒', true, [1], '每7天', ['09:00'], '#3b82f6')
-    ]
-    this.nextReminderId = 5
+    // 初始化用户已启用的提醒 - 默认为空
+    // 所有提醒都需要用户手动设置，不再预设任何提醒
+    this.userReminders = []
+    this.nextReminderId = 1
 
     // 示例任务已清空，任务会根据提醒配置动态生成
     this.tasks = []
@@ -479,6 +473,98 @@ class ReminderStore {
     this.notifyListeners()
   }
 
+  // 清理无效鱼缸关联的提醒
+  // 当鱼缸被删除时调用此方法
+  public async cleanupInvalidAquariumReminders(deletedAquariumId: number): Promise<void> {
+    let hasChanges = false
+
+    // 遍历所有提醒，移除已删除鱼缸的关联
+    for (let i = this.userReminders.length - 1; i >= 0; i--) {
+      const reminder = this.userReminders[i]
+      const idx = reminder.aquariumIds.indexOf(deletedAquariumId)
+
+      if (idx !== -1) {
+        // 从关联列表中移除该鱼缸
+        reminder.aquariumIds.splice(idx, 1)
+        hasChanges = true
+
+        // 如果提醒没有关联任何鱼缸了，删除整个提醒
+        if (reminder.aquariumIds.length === 0) {
+          console.info(`[ReminderStore] Deleting reminder "${reminder.name}" (id=${reminder.id}) - no aquariums left`)
+          this.userReminders.splice(i, 1)
+        } else {
+          console.info(`[ReminderStore] Removed aquarium ${deletedAquariumId} from reminder "${reminder.name}"`)
+        }
+      }
+    }
+
+    // 清理临时任务中关联该鱼缸的任务
+    const tempTasksBefore = this.tempTasks.length
+    this.tempTasks = this.tempTasks.filter((t: TempTask) => t.aquariumId !== deletedAquariumId)
+    if (this.tempTasks.length < tempTasksBefore) {
+      hasChanges = true
+      console.info(`[ReminderStore] Removed ${tempTasksBefore - this.tempTasks.length} temp tasks for aquarium ${deletedAquariumId}`)
+    }
+
+    // 清理已完成任务记录中关联该鱼缸的记录
+    const keysToDelete: string[] = []
+    this.completedTasks.forEach((record: TaskCompletionRecord, key: string) => {
+      if (record.aquariumId === deletedAquariumId) {
+        keysToDelete.push(key)
+      }
+    })
+    for (let i = 0; i < keysToDelete.length; i++) {
+      this.completedTasks.delete(keysToDelete[i])
+      hasChanges = true
+    }
+    if (keysToDelete.length > 0) {
+      console.info(`[ReminderStore] Removed ${keysToDelete.length} completed task records for aquarium ${deletedAquariumId}`)
+    }
+
+    if (hasChanges) {
+      await this.saveToStorage()
+      this.notifyListeners()
+    }
+  }
+
+  // 验证并清理所有无效的鱼缸关联
+  public async validateAndCleanupAquariums(): Promise<void> {
+    let hasChanges = false
+
+    for (let i = this.userReminders.length - 1; i >= 0; i--) {
+      const reminder = this.userReminders[i]
+      const validAquariumIds: number[] = []
+
+      // 检查每个关联的鱼缸是否存在
+      for (let j = 0; j < reminder.aquariumIds.length; j++) {
+        const aquariumId = reminder.aquariumIds[j]
+        const aquarium = aquariumStore.getAquariumById(aquariumId)
+        if (aquarium) {
+          validAquariumIds.push(aquariumId)
+        } else {
+          console.info(`[ReminderStore] Invalid aquarium ${aquariumId} in reminder "${reminder.name}"`)
+          hasChanges = true
+        }
+      }
+
+      // 更新有效的鱼缸ID列表
+      if (validAquariumIds.length !== reminder.aquariumIds.length) {
+        reminder.aquariumIds = validAquariumIds
+
+        // 如果没有有效鱼缸了，删除提醒
+        if (validAquariumIds.length === 0) {
+          console.info(`[ReminderStore] Deleting reminder "${reminder.name}" - all aquariums invalid`)
+          this.userReminders.splice(i, 1)
+        }
+      }
+    }
+
+    if (hasChanges) {
+      await this.saveToStorage()
+      this.notifyListeners()
+    }
+  }
+
   public enableReminderType(typeId: string, aquariumId?: number): void {
     const type = this.getReminderTypeById(typeId)
     if (type && !this.hasTypeConfigured(typeId)) {
@@ -520,17 +606,21 @@ class ReminderStore {
   // ==================== 临时任务管理 ====================
 
   // 添加临时任务
-  public addTempTask(icon: string, title: string, time: string, aquariumId: number, iconColor: string): TempTask {
+  public addTempTask(icon: string, title: string, time: string, aquariumId: number, iconColor: string): TempTask | null {
+    // 验证鱼缸是否有效
+    if (aquariumId <= 0) {
+      console.info('[ReminderStore] addTempTask: invalid aquariumId <= 0')
+      return null
+    }
+
+    const aquarium = aquariumStore.getAquariumById(aquariumId)
+    if (!aquarium) {
+      console.info(`[ReminderStore] addTempTask: aquarium ${aquariumId} not found`)
+      return null
+    }
+
     const now = new Date()
     const dateStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
-
-    let aquariumName = '所有鱼缸'
-    if (aquariumId > 0) {
-      const aquarium = aquariumStore.getAquariumById(aquariumId)
-      if (aquarium) {
-        aquariumName = aquarium.name
-      }
-    }
 
     const task = new TempTask(
       this.nextTempTaskId++,
@@ -539,7 +629,7 @@ class ReminderStore {
       dateStr,
       time,
       aquariumId,
-      aquariumName,
+      aquarium.name,
       iconColor
     )
     this.tempTasks.push(task)
@@ -763,50 +853,60 @@ class ReminderStore {
 
     for (let i = 0; i < enabledReminders.length; i++) {
       const reminder = enabledReminders[i]
+
+      // 跳过没有关联鱼缸的提醒
+      if (reminder.aquariumIds.length === 0) {
+        console.info(`[ReminderStore] Skipping reminder "${reminder.name}" - no aquariums`)
+        continue
+      }
+
       const isOnDate = this.isReminderOnDate(reminder, year, month, day)
       console.info(`[ReminderStore] Checking reminder: ${reminder.name}, times=${reminder.times.length}, isOnDate=${isOnDate}`)
       if (isOnDate) {
-        // 获取鱼缸名称
-        let aquariumName = '所有鱼缸'
-        let aquariumId = 0
-        if (reminder.aquariumIds.length > 0) {
-          aquariumId = reminder.aquariumIds[0]
+        // 为每个关联的鱼缸生成任务
+        for (let k = 0; k < reminder.aquariumIds.length; k++) {
+          const aquariumId = reminder.aquariumIds[k]
           const aquarium = aquariumStore.getAquariumById(aquariumId)
-          if (aquarium) {
-            aquariumName = aquarium.name
+
+          // 跳过无效的鱼缸ID
+          if (!aquarium) {
+            console.info(`[ReminderStore] Skipping invalid aquarium ${aquariumId} in reminder "${reminder.name}"`)
+            continue
           }
-        }
 
-        // 获取提醒类型的分类
-        const type = this.getReminderTypeById(reminder.typeId)
-        const category = type ? type.category : ''
+          const aquariumName = aquarium.name
 
-        // 为每个时间点创建任务
-        for (let j = 0; j < reminder.times.length; j++) {
-          const time = reminder.times[j]
-          const description = `${time} · ${aquariumName}`
+          // 获取提醒类型的分类
+          const type = this.getReminderTypeById(reminder.typeId)
+          const category = type ? type.category : ''
 
-          // 生成任务唯一标识
-          const taskKey = this.generateTaskKey(dateStr, reminder.id, time, aquariumId)
-          const isCompleted = this.completedTasks.has(taskKey)
+          // 为每个时间点创建任务
+          for (let j = 0; j < reminder.times.length; j++) {
+            const time = reminder.times[j]
+            const description = `${time} · ${aquariumName}`
 
-          const task = new ReminderTask(
-            taskId++,
-            reminder.icon,
-            reminder.name,
-            description,
-            reminder.iconColor,
-            isCompleted,
-            false,
-            dateStr,
-            time,
-            aquariumId,
-            aquariumName,
-            category
-          )
-          // 存储 taskKey 用于完成操作
-          task.id = taskId - 1
-          tasks.push(task)
+            // 生成任务唯一标识
+            const taskKey = this.generateTaskKey(dateStr, reminder.id, time, aquariumId)
+            const isCompleted = this.completedTasks.has(taskKey)
+
+            const task = new ReminderTask(
+              taskId++,
+              reminder.icon,
+              reminder.name,
+              description,
+              reminder.iconColor,
+              isCompleted,
+              false,
+              dateStr,
+              time,
+              aquariumId,
+              aquariumName,
+              category
+            )
+            // 存储 taskKey 用于完成操作
+            task.id = taskId - 1
+            tasks.push(task)
+          }
         }
       }
     }
@@ -961,35 +1061,42 @@ class ReminderStore {
 
     for (let i = 0; i < enabledReminders.length; i++) {
       const reminder = enabledReminders[i]
+
+      // 跳过没有关联鱼缸的提醒
+      if (reminder.aquariumIds.length === 0) {
+        continue
+      }
+
       if (this.isReminderOnDate(reminder, year, month, day)) {
-        // 获取鱼缸名称和ID
-        let aquariumName = '所有鱼缸'
-        let aquariumId = 0
-        if (reminder.aquariumIds.length > 0) {
-          aquariumId = reminder.aquariumIds[0]
-          // 从 aquariumStore 获取真实鱼缸名称
+        // 为每个关联的鱼缸生成任务
+        for (let k = 0; k < reminder.aquariumIds.length; k++) {
+          const aquariumId = reminder.aquariumIds[k]
           const aquarium = aquariumStore.getAquariumById(aquariumId)
-          if (aquarium) {
-            aquariumName = aquarium.name
+
+          // 跳过无效的鱼缸ID
+          if (!aquarium) {
+            continue
           }
-        }
 
-        // 为每个时间点创建任务
-        for (let j = 0; j < reminder.times.length; j++) {
-          const time = reminder.times[j]
-          // 检查任务是否已完成
-          const taskKey = this.generateTaskKey(dateStr, reminder.id, time, aquariumId)
-          const isCompleted = this.completedTasks.has(taskKey)
+          const aquariumName = aquarium.name
 
-          const task = new ScheduledTask(
-            reminder.icon,
-            reminder.name,
-            time,
-            reminder.iconColor,
-            isCompleted,
-            aquariumName
-          )
-          tasks.push(task)
+          // 为每个时间点创建任务
+          for (let j = 0; j < reminder.times.length; j++) {
+            const time = reminder.times[j]
+            // 检查任务是否已完成
+            const taskKey = this.generateTaskKey(dateStr, reminder.id, time, aquariumId)
+            const isCompleted = this.completedTasks.has(taskKey)
+
+            const task = new ScheduledTask(
+              reminder.icon,
+              reminder.name,
+              time,
+              reminder.iconColor,
+              isCompleted,
+              aquariumName
+            )
+            tasks.push(task)
+          }
         }
       }
     }
@@ -1058,50 +1165,59 @@ class ReminderStore {
       return
     }
 
-    // 获取鱼缸名称
-    let aquariumName = '所有鱼缸'
-    if (reminder.aquariumIds.length > 0) {
-      const aquarium = aquariumStore.getAquariumById(reminder.aquariumIds[0])
-      if (aquarium) {
-        aquariumName = aquarium.name
-      }
+    // 跳过没有关联鱼缸的提醒
+    if (reminder.aquariumIds.length === 0) {
+      return
     }
 
-    // 为每个时间点创建系统提醒
-    for (let i = 0; i < reminder.times.length; i++) {
-      const time = reminder.times[i]
-      const timeParts = time.split(':')
-      const hour = parseInt(timeParts[0])
-      const minute = parseInt(timeParts[1])
+    // 为每个关联的鱼缸同步提醒
+    for (let k = 0; k < reminder.aquariumIds.length; k++) {
+      const aquariumId = reminder.aquariumIds[k]
+      const aquarium = aquariumStore.getAquariumById(aquariumId)
 
-      const reminderId = `${reminder.id}_${time}_${reminder.aquariumIds.join('-')}`
-      const content = `${aquariumName} - ${time}`
+      // 跳过无效的鱼缸
+      if (!aquarium) {
+        continue
+      }
 
-      // 每天重复的提醒使用闹钟类型
-      if (systemReminderService.isDailyReminder(reminder.frequency)) {
-        await systemReminderService.publishAlarmReminder({
-          id: reminderId,
-          title: reminder.name,
-          content: content,
-          hour: hour,
-          minute: minute,
-          daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
-          enabled: true
-        })
-      } else {
-        // 非每天的提醒，计算下一次触发日期
-        const nextDate = this.getNextReminderDate(reminder)
-        if (nextDate) {
-          await systemReminderService.publishCalendarReminder(
-            reminderId,
-            reminder.name,
-            content,
-            nextDate.getFullYear(),
-            nextDate.getMonth() + 1,
-            nextDate.getDate(),
-            hour,
-            minute
-          )
+      const aquariumName = aquarium.name
+
+      // 为每个时间点创建系统提醒
+      for (let i = 0; i < reminder.times.length; i++) {
+        const time = reminder.times[i]
+        const timeParts = time.split(':')
+        const hour = parseInt(timeParts[0])
+        const minute = parseInt(timeParts[1])
+
+        const reminderId = `${reminder.id}_${time}_${aquariumId}`
+        const content = `${aquariumName} - ${time}`
+
+        // 每天重复的提醒使用闹钟类型
+        if (systemReminderService.isDailyReminder(reminder.frequency)) {
+          await systemReminderService.publishAlarmReminder({
+            id: reminderId,
+            title: reminder.name,
+            content: content,
+            hour: hour,
+            minute: minute,
+            daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
+            enabled: true
+          })
+        } else {
+          // 非每天的提醒，计算下一次触发日期
+          const nextDate = this.getNextReminderDate(reminder)
+          if (nextDate) {
+            await systemReminderService.publishCalendarReminder(
+              reminderId,
+              reminder.name,
+              content,
+              nextDate.getFullYear(),
+              nextDate.getMonth() + 1,
+              nextDate.getDate(),
+              hour,
+              minute
+            )
+          }
         }
       }
     }

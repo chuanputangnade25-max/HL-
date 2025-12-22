@@ -11,6 +11,7 @@ import { ActivityLog, activityLogStore } from '../../model/ActivityLogModel'
 export struct HomePage {
   @State aquariums: AquariumData[] = []
   @Prop @Watch('onRefresh') refreshKey: number = 0
+  @Prop @Watch('onTabChange') currentTabIndex: number = 0
   @State actionScales: number[] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
   @State addCardScale: number = 1.0
   // 铃铛通知弹窗状态
@@ -66,6 +67,14 @@ export struct HomePage {
 
   onRefresh() {
     this.loadData()
+  }
+
+  // 当Tab切换时，自动隐藏通知面板
+  onTabChange() {
+    if (this.currentTabIndex !== 0 && this.showNotificationPanel) {
+      this.showNotificationPanel = false
+      this.notificationPanelProgress = 0
+    }
   }
 
   loadData() {

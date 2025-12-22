@@ -290,6 +290,18 @@ class AquariumStore {
     this.aquariums = this.aquariums.filter((a: AquariumData) => a.id !== id)
     this.saveToStorage()
     this.notifyListeners()
+    // 通知提醒系统清理关联的提醒
+    this.notifyReminderCleanup(id)
+  }
+
+  // 通知提醒系统清理关联的提醒（延迟导入避免循环依赖）
+  private notifyReminderCleanup(aquariumId: number): void {
+    // 使用动态导入避免循环依赖
+    import('../model/ReminderModel').then((module) => {
+      module.reminderStore.cleanupInvalidAquariumReminders(aquariumId)
+    }).catch((err: Error) => {
+      console.error('AquariumStore: Failed to cleanup reminders', err)
+    })
   }
 
   public getAquariumById(id: number): AquariumData | undefined {

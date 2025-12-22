@@ -278,6 +278,11 @@ export struct ReminderPage {
       .textAlign(TextAlign.Center)
       .borderRadius(20)
       .onClick(() => {
+        // 如果从设置页切换到其他页面，且有未保存的更改，重置临时状态
+        if (this.currentTab === 2 && index !== 2 && this.hasUnsavedChanges) {
+          this.initPendingReminders()
+          console.info('[ReminderPage] Discarded unsaved changes when leaving settings tab')
+        }
         this.currentTab = index
       })
   }
@@ -2100,10 +2105,11 @@ export struct ReminderPage {
       if (type === undefined || type.category !== category) {
         return false
       }
-      // 如果提醒没有关联任何水族箱，则显示在所有水族箱下
+      // 只显示关联了当前选中水族箱的提醒
+      // 不再显示没有关联任何水族箱的提醒（这些应该被清理掉）
       if (r.aquariumIds.length === 0) {
-        console.info(`[ReminderPage] getRemindersByCategory: ${r.name} has no aquariumIds, showing for all`)
-        return true
+        console.info(`[ReminderPage] getRemindersByCategory: ${r.name} has no aquariumIds, skipping`)
+        return false
       }
       // 如果提醒关联了特定水族箱，只在选中该水族箱时显示
       const match = r.aquariumIds.indexOf(this.selectedAquariumId) !== -1

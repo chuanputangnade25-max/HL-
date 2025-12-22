@@ -70,7 +70,7 @@ struct Index {
     Column() {
       Tabs({ barPosition: BarPosition.End, index: this.currentIndex }) {
         TabContent() {
-          HomePage({ refreshKey: this.refreshKey })
+          HomePage({ refreshKey: this.refreshKey, currentTabIndex: this.currentIndex })
         }
         .tabBar(this.TabBarItem('首页', $r('app.media.ic_home'), 0))
 
