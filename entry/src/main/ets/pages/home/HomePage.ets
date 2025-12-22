@@ -6,6 +6,8 @@ import { ReminderTask, TempTask, reminderStore } from '../../model/ReminderModel
 import { bleManager, ConnectionState } from '../../services/BleManager'
 import { BluetoothIcon } from '../../components/BluetoothIcon'
 import { ActivityLog, activityLogStore } from '../../model/ActivityLogModel'
+import { stabilityScoreService, StabilityScore } from '../../services/StabilityScoreService'
+import { waterQualityStore } from '../../model/WaterQualityModel'
 
 @Component
 export struct HomePage {
@@ -24,6 +26,13 @@ export struct HomePage {
   @State connectedDeviceMac: string | null = null
   // 最近活动日志
   @State recentActivityLogs: ActivityLog[] = []
+  // 今日概览数据
+  @State overallScore: number = 0
+  @State overallScoreLevel: string = '良好'
+  @State overallScoreColor: string = '#36e27b'
+  @State aquariumStatusText: string = '暂无鱼缸'
+  @State todayTaskCount: number = 0
+  @State overdueTaskCount: number = 0
   private listener: () => void = () => {}
   private reminderListener: () => void = () => {}
   private bleStateListener: (state: ConnectionState) => void = () => {}
@@ -82,6 +91,96 @@ export struct HomePage {
     this.upcomingTasks = reminderStore.getUpcomingTasks()
     this.upcomingTempTasks = reminderStore.getUpcomingTempTasks()
     this.recentActivityLogs = activityLogStore.getRecentLogs(3)
+    // 计算今日概览数据
+    this.calculateOverviewData()
+  }
+
+  // 计算今日概览数据
+  calculateOverviewData() {
+    // 计算任务数据
+    const overdueTasks = reminderStore.getOverdueTasks()
+    const todayTasks = reminderStore.getTodayTasks()
+    const overdueTempTasks = reminderStore.getOverdueTempTasks()
+    const todayTempTasks = reminderStore.getTodayLaterTempTasks()
+
+    this.overdueTaskCount = overdueTasks.length + overdueTempTasks.length
+    this.todayTaskCount = todayTasks.length + todayTempTasks.filter((t: TempTask) => !t.isCompleted).length +
+      this.upcomingTasks.length + this.upcomingTempTasks.length + this.overdueTaskCount
+
+    // 计算综合评分
+    if (this.aquariums.length === 0) {
+      this.overallScore = 0
+      this.overallScoreLevel = '暂无'
+      this.overallScoreColor = '#6b7280'
+      this.aquariumStatusText = '暂无鱼缸'
+      return
+    }
+
+    let totalScore = 0
+    let validCount = 0
+    let hasWarning = false
+    let hasDanger = false
+
+    for (let i = 0; i < this.aquariums.length; i++) {
+      const aquarium = this.aquariums[i]
+      // 获取水质记录
+      const records = waterQualityStore.getRecordsByAquarium(aquarium.id)
+      // 获取当前温度和pH
+      let currentTemp = 26
+      let currentPh = 7.0
+      if (records.length > 0) {
+        const latest = records[records.length - 1]
+        currentTemp = latest.temperature
+        currentPh = latest.ph
+      } else {
+        // 从鱼缸数据获取
+        const tempMatch = aquarium.temperature.match(/([\d.]+)/)
+        if (tempMatch) {
+          currentTemp = parseFloat(tempMatch[1])
+        }
+      }
+
+      const score = stabilityScoreService.calculateScore(aquarium, currentTemp, currentPh, records)
+      totalScore += score.totalScore
+      validCount++
+
+      if (score.level === 'danger') {
+        hasDanger = true
+      } else if (score.level === 'poor' || score.level === 'fair') {
+        hasWarning = true
+      }
+    }
+
+    if (validCount > 0) {
+      this.overallScore = Math.round(totalScore / validCount)
+
+      // 确定等级
+      if (this.overallScore >= 90) {
+        this.overallScoreLevel = '优秀'
+        this.overallScoreColor = '#36e27b'
+      } else if (this.overallScore >= 75) {
+        this.overallScoreLevel = '良好'
+        this.overallScoreColor = '#22c55e'
+      } else if (this.overallScore >= 60) {
+        this.overallScoreLevel = '一般'
+        this.overallScoreColor = '#eab308'
+      } else if (this.overallScore >= 40) {
+        this.overallScoreLevel = '较差'
+        this.overallScoreColor = '#f97316'
+      } else {
+        this.overallScoreLevel = '危险'
+        this.overallScoreColor = '#ef4444'
+      }
+
+      // 生成状态文本
+      if (hasDanger) {
+        this.aquariumStatusText = '有鱼缸需要关注'
+      } else if (hasWarning) {
+        this.aquariumStatusText = `${validCount}缸状态一般`
+      } else {
+        this.aquariumStatusText = `${validCount}缸全部${this.overallScoreLevel}`
+      }
+    }
   }
 
   // 获取即将待办临时任务的描述
@@ -392,34 +491,49 @@ export struct HomePage {
         .margin({ bottom: 16 })
 
       Row() {
+        // 左卡片：综合评分
         Column() {
           Row() {
-            Text('💧')
+            Text('🐠')
               .fontSize(20)
               .width(36)
               .height(36)
               .textAlign(TextAlign.Center)
-              .backgroundColor('#3b82f615')
+              .backgroundColor('#36e27b15')
               .borderRadius(18)
-            Text('正常')
+            Text(this.overallScoreLevel)
               .fontSize(10)
               .fontWeight(FontWeight.Bold)
-              .fontColor($r('app.color.primary'))
-              .backgroundColor('#36e27b25')
+              .fontColor(this.overallScoreColor)
+              .backgroundColor(this.overallScoreColor + '25')
               .padding({ left: 8, right: 8, top: 4, bottom: 4 })
               .borderRadius(12)
           }
           .width('100%')
           .justifyContent(FlexAlign.SpaceBetween)
 
-          Text('平均pH值')
+          Text('综合评分')
             .fontSize(14)
             .fontColor($r('app.color.text_secondary'))
             .margin({ top: 12 })
-          Text('7.2')
-            .fontSize(28)
-            .fontWeight(FontWeight.Bold)
-            .fontColor($r('app.color.text_primary'))
+
+          if (this.aquariums.length > 0) {
+            Text(this.overallScore.toString())
+              .fontSize(28)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ top: 4 })
+          } else {
+            Text('--')
+              .fontSize(28)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: 4 })
+          }
+
+          Text(this.aquariumStatusText)
+            .fontSize(11)
+            .fontColor($r('app.color.text_secondary'))
             .margin({ top: 4 })
         }
         .width('48%')
@@ -427,35 +541,51 @@ export struct HomePage {
         .backgroundColor($r('app.color.surface'))
         .borderRadius(16)
         .alignItems(HorizontalAlign.Start)
+        .onClick(() => {
+          // 点击跳转到第一个鱼缸详情
+          if (this.aquariums.length > 0) {
+            router.pushUrl({
+              url: 'pages/aquarium/AquariumReportPage',
+              params: { aquariumId: this.aquariums[0].id }
+            })
+          }
+        })
 
+        // 右卡片：今日任务
         Column() {
           Row() {
-            Text('✓')
+            Text(this.overdueTaskCount > 0 ? '⚠️' : '✓')
               .fontSize(20)
               .width(36)
               .height(36)
               .textAlign(TextAlign.Center)
-              .backgroundColor('#f9731615')
+              .backgroundColor(this.overdueTaskCount > 0 ? '#ef444415' : '#36e27b15')
               .borderRadius(18)
-            Text('待处理')
+            Text(this.overdueTaskCount > 0 ? '有逾期' : (this.todayTaskCount > 0 ? '待处理' : '已完成'))
               .fontSize(10)
               .fontWeight(FontWeight.Bold)
-              .fontColor($r('app.color.warning'))
-              .backgroundColor('#f9731625')
+              .fontColor(this.overdueTaskCount > 0 ? '#ef4444' : (this.todayTaskCount > 0 ? '#eab308' : '#36e27b'))
+              .backgroundColor(this.overdueTaskCount > 0 ? '#ef444425' : (this.todayTaskCount > 0 ? '#eab30825' : '#36e27b25'))
               .padding({ left: 8, right: 8, top: 4, bottom: 4 })
               .borderRadius(12)
           }
           .width('100%')
           .justifyContent(FlexAlign.SpaceBetween)
 
-          Text('待办任务')
+          Text('今日任务')
             .fontSize(14)
             .fontColor($r('app.color.text_secondary'))
             .margin({ top: 12 })
-          Text('2')
+
+          Text(this.todayTaskCount.toString())
             .fontSize(28)
             .fontWeight(FontWeight.Bold)
-            .fontColor($r('app.color.text_primary'))
+            .fontColor(this.overdueTaskCount > 0 ? '#ef4444' : $r('app.color.text_primary'))
+            .margin({ top: 4 })
+
+          Text(this.overdueTaskCount > 0 ? `${this.overdueTaskCount}项已逾期` : (this.todayTaskCount > 0 ? '项待完成' : '全部完成'))
+            .fontSize(11)
+            .fontColor(this.overdueTaskCount > 0 ? '#ef4444' : $r('app.color.text_secondary'))
             .margin({ top: 4 })
         }
         .width('48%')
@@ -463,6 +593,13 @@ export struct HomePage {
         .backgroundColor($r('app.color.surface'))
         .borderRadius(16)
         .alignItems(HorizontalAlign.Start)
+        .onClick(() => {
+          // 点击跳转到提醒页
+          router.pushUrl({
+            url: 'pages/Index',
+            params: { tabIndex: 2 }
+          })
+        })
       }
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
