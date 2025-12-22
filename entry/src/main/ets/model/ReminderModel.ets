@@ -209,49 +209,64 @@ export class TempTask {
   }
 }
 
-// 用于存储的数据接口 - V2 版本
-interface UserReminderStorageDataV2 {
-  id: number
-  typeId: string
-  icon: string
-  name: string
-  enabled: boolean
-  aquariumId: number  // V2: 单个鱼缸ID
-  frequency: string
-  frequencyRule?: {
-    type: string
-    interval: number
-    weekDays: number[]
-    monthDay: number
-    startDate: string
+// 频率规则存储数据类
+class FrequencyRuleStorageData {
+  type: string = 'daily'
+  interval: number = 1
+  weekDays: number[] = []
+  monthDay: number = 1
+  startDate: string = ''
+
+  constructor(type: string = 'daily', interval: number = 1, weekDays: number[] = [], monthDay: number = 1, startDate: string = '') {
+    this.type = type
+    this.interval = interval
+    this.weekDays = weekDays
+    this.monthDay = monthDay
+    this.startDate = startDate
   }
-  times: string[]
-  weekDays: number[]
-  advanceMinutes: number
-  repeatCount: number
-  repeatInterval: number
-  notes: string
-  iconColor: string
-  createdAt?: string
-  updatedAt?: string
+}
+
+// 用于存储的数据类 - V2 版本
+class UserReminderStorageDataV2 {
+  id: number = 0
+  typeId: string = ''
+  icon: string = ''
+  name: string = ''
+  enabled: boolean = true
+  aquariumId: number = 0  // V2: 单个鱼缸ID
+  frequency: string = ''
+  frequencyRule: FrequencyRuleStorageData | null = null
+  times: string[] = []
+  weekDays: number[] = []
+  advanceMinutes: number = 5
+  repeatCount: number = 1
+  repeatInterval: number = 10
+  notes: string = ''
+  iconColor: string = ''
+  createdAt: string = ''
+  updatedAt: string = ''
+
+  constructor() {}
 }
 
 // 旧版存储格式（用于迁移）
-interface UserReminderStorageDataV1 {
-  id: number
-  typeId: string
-  icon: string
-  name: string
-  enabled: boolean
-  aquariumIds: number[]  // V1: 鱼缸ID数组
-  frequency: string
-  times: string[]
-  weekDays: number[]
-  advanceMinutes: number
-  repeatCount: number
-  repeatInterval: number
-  notes: string
-  iconColor: string
+class UserReminderStorageDataV1 {
+  id: number = 0
+  typeId: string = ''
+  icon: string = ''
+  name: string = ''
+  enabled: boolean = true
+  aquariumIds: number[] = []  // V1: 鱼缸ID数组
+  frequency: string = ''
+  times: string[] = []
+  weekDays: number[] = []
+  advanceMinutes: number = 5
+  repeatCount: number = 1
+  repeatInterval: number = 10
+  notes: string = ''
+  iconColor: string = ''
+
+  constructor() {}
 }
 
 // 存储根结构
@@ -473,31 +488,31 @@ class ReminderStore {
     try {
       // 保存用户提醒 - V2 格式
       const remindersData: UserReminderStorageDataV2[] = this.userReminders.map((r: UserReminder): UserReminderStorageDataV2 => {
-        return {
-          id: r.id,
-          typeId: r.typeId,
-          icon: r.icon,
-          name: r.name,
-          enabled: r.enabled,
-          aquariumId: r.aquariumId,  // V2: 单个鱼缸ID
-          frequency: r.frequency,
-          frequencyRule: {
-            type: r.frequencyRule.type,
-            interval: r.frequencyRule.interval,
-            weekDays: r.frequencyRule.weekDays,
-            monthDay: r.frequencyRule.monthDay,
-            startDate: r.frequencyRule.startDate
-          },
-          times: r.times,
-          weekDays: r.weekDays,
-          advanceMinutes: r.advanceMinutes,
-          repeatCount: r.repeatCount,
-          repeatInterval: r.repeatInterval,
-          notes: r.notes,
-          iconColor: r.iconColor,
-          createdAt: r.createdAt,
-          updatedAt: r.updatedAt
-        }
+        const data = new UserReminderStorageDataV2()
+        data.id = r.id
+        data.typeId = r.typeId
+        data.icon = r.icon
+        data.name = r.name
+        data.enabled = r.enabled
+        data.aquariumId = r.aquariumId
+        data.frequency = r.frequency
+        data.frequencyRule = new FrequencyRuleStorageData(
+          r.frequencyRule.type,
+          r.frequencyRule.interval,
+          r.frequencyRule.weekDays,
+          r.frequencyRule.monthDay,
+          r.frequencyRule.startDate
+        )
+        data.times = r.times
+        data.weekDays = r.weekDays
+        data.advanceMinutes = r.advanceMinutes
+        data.repeatCount = r.repeatCount
+        data.repeatInterval = r.repeatInterval
+        data.notes = r.notes
+        data.iconColor = r.iconColor
+        data.createdAt = r.createdAt
+        data.updatedAt = r.updatedAt
+        return data
       })
       await this.dataStore.put(ReminderStore.KEY_USER_REMINDERS, JSON.stringify(remindersData))
 
