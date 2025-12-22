@@ -9,14 +9,16 @@ export class SelectedFish {
   count: number = 1
   icon: string = ''
   iconBgColor: string = ''
+  imageUrl: string = ''
 
-  constructor(id: number = 0, name: string = '', scientificName: string = '', count: number = 1, icon: string = '', iconBgColor: string = '') {
+  constructor(id: number = 0, name: string = '', scientificName: string = '', count: number = 1, icon: string = '', iconBgColor: string = '', imageUrl: string = '') {
     this.id = id
     this.name = name
     this.scientificName = scientificName
     this.count = count
     this.icon = icon
     this.iconBgColor = iconBgColor
+    this.imageUrl = imageUrl
   }
 
   static fromFishSpecies(fish: FishSpecies, count: number = 1): SelectedFish {
@@ -27,6 +29,7 @@ export class SelectedFish {
     selected.count = count
     selected.icon = fish.icon
     selected.iconBgColor = fish.iconBgColor
+    selected.imageUrl = fish.imageUrl
     return selected
   }
 }

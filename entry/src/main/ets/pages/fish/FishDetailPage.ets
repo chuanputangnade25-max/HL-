@@ -4,6 +4,7 @@ import { curves } from '@kit.ArkUI'
 import { promptAction } from '@kit.ArkUI'
 import { FishSpecies, fishStore } from '../../model/FishModel'
 import { AquariumData, AquariumFish, aquariumStore } from '../../model/AquariumModel'
+import { getTagChipBgColor, getTagChipBorderColor, getTagColor } from '../../utils/TagColors'
 
 // 兼容性检查结果
 interface CompatibilityResult {
@@ -184,12 +185,14 @@ struct FishDetailPage {
         Row() {
           ForEach(this.fish!.tags, (tag: string) => {
             Text(tag)
-              .fontSize(10)
+              .fontSize(12)
               .fontWeight(FontWeight.Bold)
-              .fontColor(Color.White)
-              .backgroundColor('#36e27b30')
-              .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-              .borderRadius(12)
+              .fontColor(getTagColor(tag))
+              .backgroundColor(getTagChipBgColor(tag))
+              .borderWidth(1)
+              .borderColor(getTagChipBorderColor(tag))
+              .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+              .borderRadius(999)
               .margin({ right: 8 })
           })
         }
@@ -751,7 +754,7 @@ struct FishDetailPage {
     }
     .width(280)
     .padding(14)
-    .backgroundColor(this.selectedAquariumId === aquarium.id ? '#36e27b15' : $r('app.color.surface'))
+    .backgroundColor(this.selectedAquariumId === aquarium.id ? '#36e27b20' : $r('app.color.surface'))
     .borderRadius(14)
     .borderWidth(this.selectedAquariumId === aquarium.id ? 1 : 0)
     .borderColor($r('app.color.primary'))
@@ -844,6 +847,7 @@ struct FishDetailPage {
       newFish.category = this.fish.waterType
       newFish.icon = this.fish.icon
       newFish.iconBgColor = '#36e27b'
+      newFish.imageUrl = this.fish.imageUrl
       aquarium.fishes.push(newFish)
     }
 

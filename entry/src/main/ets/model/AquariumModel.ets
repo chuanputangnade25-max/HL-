@@ -11,6 +11,7 @@ export class AquariumFish {
   category: string = ''
   icon: string = ''
   iconBgColor: string = ''
+  imageUrl: string = ''  // 鱼种图片资源名称
 }
 
 // BLE 最后状态缓存
@@ -206,11 +207,14 @@ class AquariumStore {
     try {
       this.dataStore = await preferences.getPreferences(context, AquariumStore.STORE_NAME)
 
-      // 临时：强制重置为默认数据（清除旧测试数据）
-      // TODO: 发布前删除这段代码
-      await this.dataStore.clear()
-      await this.dataStore.flush()
-      this.initDefaultData()
+      // 从存储加载数据
+      await this.loadFromStorage()
+
+      // 如果没有数据，使用默认数据（首次安装）
+      if (this.aquariums.length === 0) {
+        this.initDefaultData()
+        await this.saveToStorage()
+      }
 
       this.isInitialized = true
     } catch (err) {

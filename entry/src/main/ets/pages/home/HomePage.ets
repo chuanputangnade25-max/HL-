@@ -385,27 +385,14 @@ export struct HomePage {
           .justifyContent(FlexAlign.Center)
           .opacity(this.notificationPanelProgress)
         }
-
-        // 查看全部按钮
-        Button('查看全部提醒')
-          .width('100%')
-          .height(44)
-          .backgroundColor($r('app.color.primary'))
-          .fontColor($r('app.color.background'))
-          .fontWeight(FontWeight.Medium)
-          .fontSize(14)
-          .borderRadius(12)
-          .margin({ top: 16 })
-          .opacity(this.notificationPanelProgress)
-          .onClick(() => {
-            this.toggleNotificationPanel()
-          })
       }
       .width(40 + (this.notificationPanelProgress * 280))
-      .height(40 + (this.notificationPanelProgress * 320))
+      .height(40 + (this.notificationPanelProgress * 280))
       .padding(this.notificationPanelProgress > 0.3 ? 16 : 8)
       .backgroundColor($r('app.color.background'))
       .borderRadius(20 - (this.notificationPanelProgress * 8))
+      .borderWidth(1)
+      .borderColor($r('app.color.divider'))
       .position({ right: 20, top: 48 })
       .clip(true)
       .shadow({
@@ -491,7 +478,7 @@ export struct HomePage {
         .margin({ bottom: 16 })
 
       Row() {
-        // 左卡片：综合评分
+        // 左卡片：综合评分 - 纯色背景 + 细边框
         Column() {
           Row() {
             Text('🐠')
@@ -499,7 +486,7 @@ export struct HomePage {
               .width(36)
               .height(36)
               .textAlign(TextAlign.Center)
-              .backgroundColor('#36e27b15')
+              .backgroundColor('#36e27b20')
               .borderRadius(18)
             Text(this.overallScoreLevel)
               .fontSize(10)
@@ -539,7 +526,10 @@ export struct HomePage {
         .width('48%')
         .padding(20)
         .backgroundColor($r('app.color.surface'))
-        .borderRadius(16)
+        .borderRadius('25%')
+        .borderWidth(1)
+        .borderColor($r('app.color.divider'))
+        .shadow({ radius: 4, color: '#00000010', offsetY: 2 })
         .alignItems(HorizontalAlign.Start)
         .onClick(() => {
           // 点击跳转到第一个鱼缸详情
@@ -551,7 +541,7 @@ export struct HomePage {
           }
         })
 
-        // 右卡片：今日任务
+        // 右卡片：今日任务 - 纯色背景 + 细边框
         Column() {
           Row() {
             Text(this.overdueTaskCount > 0 ? '⚠️' : '✓')
@@ -559,7 +549,7 @@ export struct HomePage {
               .width(36)
               .height(36)
               .textAlign(TextAlign.Center)
-              .backgroundColor(this.overdueTaskCount > 0 ? '#ef444415' : '#36e27b15')
+              .backgroundColor(this.overdueTaskCount > 0 ? '#ef444420' : '#36e27b20')
               .borderRadius(18)
             Text(this.overdueTaskCount > 0 ? '有逾期' : (this.todayTaskCount > 0 ? '待处理' : '已完成'))
               .fontSize(10)
@@ -591,7 +581,10 @@ export struct HomePage {
         .width('48%')
         .padding(20)
         .backgroundColor($r('app.color.surface'))
-        .borderRadius(16)
+        .borderRadius('25%')
+        .borderWidth(1)
+        .borderColor($r('app.color.divider'))
+        .shadow({ radius: 4, color: '#00000010', offsetY: 2 })
         .alignItems(HorizontalAlign.Start)
         .onClick(() => {
           // 点击跳转到提醒页
@@ -646,15 +639,19 @@ export struct HomePage {
   @Builder
   ToolButton(icon: string, label: string, bgColor: string, index: number) {
     Column() {
-      Text(icon)
-        .fontSize(26)
-        .width(56)
-        .height(56)
-        .textAlign(TextAlign.Center)
-        .backgroundColor(bgColor + '20')
-        .borderRadius(16)
-        .scale({ x: this.actionScales[index], y: this.actionScales[index] })
-        .animation({ curve: curves.springMotion(0.35, 0.7) })
+      // 工具图标 - 圆形
+      Column() {
+        Text(icon)
+          .fontSize(26)
+      }
+      .width(56)
+      .height(56)
+      .backgroundColor(bgColor + '20')
+      .borderRadius(28)
+      .justifyContent(FlexAlign.Center)
+      .shadow({ radius: 4, color: '#00000010', offsetY: 2 })
+      .scale({ x: this.actionScales[index], y: this.actionScales[index] })
+      .animation({ curve: curves.springMotion(0.35, 0.7) })
 
       Text(label)
         .fontSize(10)
@@ -778,19 +775,19 @@ export struct HomePage {
               iconSize: 16
             })
           }
-
-          Blank()
-
-          Text(status)
-            .fontSize(10)
-            .fontWeight(FontWeight.Bold)
-            .fontColor($r('app.color.background'))
-            .backgroundColor(statusColor)
-            .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-            .borderRadius(8)
         }
         .width('100%')
         .padding({ left: 12, right: 12, top: 12 })
+
+        // 状态标签 - 右上角对齐
+        Text(status)
+          .fontSize(10)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.background'))
+          .backgroundColor(statusColor)
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .borderRadius(8)
+          .position({ right: 12, top: 12 })
       }
 
       Column() {
@@ -822,7 +819,10 @@ export struct HomePage {
     }
     .width(260)
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(20)
+    .borderRadius(24)
+    .borderWidth(1)
+    .borderColor($r('app.color.divider'))
+    .shadow({ radius: 4, color: '#00000010', offsetY: 2 })
     .margin({ right: 16 })
     .onClick(() => {
       router.pushUrl({ url: 'pages/aquarium/AquariumReportPage', params: { aquariumId: aquariumId } })
@@ -956,9 +956,11 @@ export struct HomePage {
         .fontColor($r('app.color.text_secondary'))
     }
     .width('100%')
-    .padding(16)
+    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(16)
+    .borderRadius(28)
+    .borderWidth(1)
+    .borderColor($r('app.color.divider'))
     .margin({ bottom: 12 })
   }
 

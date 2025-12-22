@@ -16,7 +16,7 @@ export struct BluetoothIcon {
         Circle()
           .width(this.iconSize + 8)
           .height(this.iconSize + 8)
-          .fill(this.isConnected ? '#36e27b20' : '#36e27b10')
+          .fill(this.isConnected ? '#36e27b20' : '#36e27b20')
 
         // 蓝牙图标
         Image($r('app.media.ic_bluetooth'))

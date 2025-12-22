@@ -1,24 +1,164 @@
 // 我的页 - 个人中心
 import { router } from '@kit.ArkUI'
 import { aquariumStore } from '../../model/AquariumModel'
+import { activityLogStore } from '../../model/ActivityLogModel'
+import { photoAccessHelper } from '@kit.MediaLibraryKit'
+import { common } from '@kit.AbilityKit'
+import { preferences } from '@kit.ArkData'
 
 @Component
 export struct ProfilePage {
   @State aquariumCount: number = 0
   @State fishCount: number = 0
+  @State fishingDays: number = 0
+  @State feedingCount: number = 0
+  @State waterChangeCount: number = 0
+  @State survivalRate: number = 100
+  @State avatarUri: string = ''
   @Prop @Watch('onRefresh') refreshKey: number = 0
 
   aboutToAppear() {
     this.loadData()
+    this.loadAvatar()
   }
 
   onRefresh() {
     this.loadData()
   }
 
+  // 加载保存的头像
+  async loadAvatar() {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const store = await preferences.getPreferences(context, 'user_settings')
+      const savedUri = await store.get('avatar_uri', '') as string
+      if (savedUri) {
+        this.avatarUri = savedUri
+      }
+    } catch (e) {
+      console.error('加载头像失败:', e)
+    }
+  }
+
+  // 保存头像URI
+  async saveAvatar(uri: string) {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const store = await preferences.getPreferences(context, 'user_settings')
+      await store.put('avatar_uri', uri)
+      await store.flush()
+    } catch (e) {
+      console.error('保存头像失败:', e)
+    }
+  }
+
+  // 选择头像
+  async selectAvatar() {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const photoPicker = new photoAccessHelper.PhotoViewPicker()
+      const result = await photoPicker.select({
+        MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE,
+        maxSelectNumber: 1
+      })
+
+      if (result && result.photoUris && result.photoUris.length > 0) {
+        this.avatarUri = result.photoUris[0]
+        await this.saveAvatar(this.avatarUri)
+      }
+    } catch (e) {
+      console.error('选择头像失败:', e)
+    }
+  }
+
   loadData() {
+    // 鱼缸数和鱼只数
     this.aquariumCount = aquariumStore.getAquariums().length
     this.fishCount = aquariumStore.getTotalFishCount()
+
+    // 计算养鱼天数（从最早创建的鱼缸开始）
+    this.fishingDays = this.calculateFishingDays()
+
+    // 喂食次数和换水次数
+    this.feedingCount = activityLogStore.getTotalFeedingCount()
+    this.waterChangeCount = activityLogStore.getTotalWaterChangeCount()
+
+    // 计算存活率
+    this.survivalRate = this.calculateSurvivalRate()
+  }
+
+  // 计算养鱼天数
+  private calculateFishingDays(): number {
+    const aquariums = aquariumStore.getAquariums()
+    if (aquariums.length === 0) {
+      return 0
+    }
+
+    let earliestDate: Date | null = null
+    for (let i = 0; i < aquariums.length; i++) {
+      const aquarium = aquariums[i]
+      if (aquarium.createdAt) {
+        const parts = aquarium.createdAt.split('-')
+        const date = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+        if (!earliestDate || date < earliestDate) {
+          earliestDate = date
+        }
+      }
+    }
+
+    if (!earliestDate) {
+      return 0
+    }
+
+    const now = new Date()
+    const diffTime = now.getTime() - earliestDate.getTime()
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+    return Math.max(1, diffDays) // 至少1天
+  }
+
+  // 计算存活率
+  private calculateSurvivalRate(): number {
+    const currentFishCount = this.fishCount
+    const removedFishCount = activityLogStore.getTotalRemovedFishCount()
+    const totalFish = currentFishCount + removedFishCount
+
+    if (totalFish === 0) {
+      return 100 // 没有鱼时默认100%
+    }
+
+    return Math.round((currentFishCount / totalFish) * 100)
+  }
+
+  // 获取存活率状态文本
+  private getSurvivalRateStatus(): string {
+    if (this.survivalRate >= 95) {
+      return '状态优秀'
+    } else if (this.survivalRate >= 80) {
+      return '状态良好'
+    } else if (this.survivalRate >= 60) {
+      return '状态一般'
+    } else {
+      return '需要关注'
+    }
+  }
+
+  // 获取存活率状态颜色
+  private getSurvivalRateColor(): Resource {
+    if (this.survivalRate >= 80) {
+      return $r('app.color.primary')
+    } else if (this.survivalRate >= 60) {
+      return $r('app.color.text_secondary')
+    } else {
+      return $r('app.color.error')
+    }
+  }
+
+  // 格式化数字显示
+  private formatNumber(num: number): string {
+    if (num >= 1000) {
+      return (num / 1000).toFixed(1) + 'k'
+    }
+    return num.toString()
   }
 
   build() {
@@ -51,16 +191,6 @@ export struct ProfilePage {
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
-        .layoutWeight(1)
-      Button() {
-        Image($r('app.media.ic_bell'))
-          .width(24)
-          .height(24)
-          .fillColor($r('app.color.text_primary'))
-      }
-      .width(40)
-      .height(40)
-      .backgroundColor(Color.Transparent)
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 48, bottom: 8 })
@@ -70,13 +200,22 @@ export struct ProfilePage {
   ProfileSection() {
     Column() {
       Stack() {
-        Image($r('app.media.avatar_yyb'))
-          .width(100)
-          .height(100)
-          .borderRadius(50)
-          .border({ width: 4, color: $r('app.color.background') })
+        if (this.avatarUri) {
+          Image(this.avatarUri)
+            .width(100)
+            .height(100)
+            .borderRadius(50)
+            .border({ width: 4, color: $r('app.color.background') })
+            .objectFit(ImageFit.Cover)
+        } else {
+          Image($r('app.media.avatar_yyb'))
+            .width(100)
+            .height(100)
+            .borderRadius(50)
+            .border({ width: 4, color: $r('app.color.background') })
+        }
         Column() {
-          Text('✏️').fontSize(12)
+          Text('📷').fontSize(12)
         }
         .width(28)
         .height(28)
@@ -87,6 +226,9 @@ export struct ProfilePage {
       }
       .width(100)
       .height(100)
+      .onClick(() => {
+        this.selectAvatar()
+      })
       Text('养鱼达人')
         .fontSize(24)
         .fontWeight(FontWeight.Bold)
@@ -104,7 +246,7 @@ export struct ProfilePage {
   @Builder
   MilestonesSection() {
     Row() {
-      this.MilestoneItem('365', '养鱼天数')
+      this.MilestoneItem(this.fishingDays.toString(), '养鱼天数')
       this.MilestoneItem(this.aquariumCount.toString(), '鱼缸数')
       this.MilestoneItem(this.fishCount.toString(), '鱼只数')
     }
@@ -142,8 +284,8 @@ export struct ProfilePage {
         .width('100%')
         .margin({ bottom: 16 })
       Row() {
-        this.StatCard('🍽️', '喂食次数', '1,204', '#36e27b')
-        this.StatCard('💧', '换水次数', '52', '#3b82f6')
+        this.StatCard('🍽️', '喂食次数', this.formatNumber(this.feedingCount), '#36e27b')
+        this.StatCard('💧', '换水次数', this.formatNumber(this.waterChangeCount), '#3b82f6')
       }
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
@@ -153,16 +295,16 @@ export struct ProfilePage {
           Text('鱼只存活率')
             .fontSize(14)
             .fontColor($r('app.color.text_secondary'))
-          Text('98%')
+          Text(`${this.survivalRate}%`)
             .fontSize(36)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.text_primary'))
             .margin({ top: 4 })
           Row() {
-            Text('📈').fontSize(12)
-            Text('状态优秀')
+            Text(this.survivalRate >= 80 ? '📈' : (this.survivalRate >= 60 ? '📊' : '📉')).fontSize(12)
+            Text(this.getSurvivalRateStatus())
               .fontSize(12)
-              .fontColor($r('app.color.primary'))
+              .fontColor(this.getSurvivalRateColor())
               .margin({ left: 4 })
           }
           .margin({ top: 8 })
@@ -170,13 +312,13 @@ export struct ProfilePage {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         Stack() {
-          Progress({ value: 98, total: 100, type: ProgressType.Ring })
+          Progress({ value: this.survivalRate, total: 100, type: ProgressType.Ring })
             .width(72)
             .height(72)
-            .color($r('app.color.primary'))
+            .color(this.getSurvivalRateColor())
             .backgroundColor($r('app.color.icon_bg'))
             .style({ strokeWidth: 8 })
-          Text('💚').fontSize(24)
+          Text(this.survivalRate >= 80 ? '💚' : (this.survivalRate >= 60 ? '💛' : '❤️')).fontSize(24)
         }
       }
       .width('100%')
@@ -230,11 +372,9 @@ export struct ProfilePage {
         .width('100%')
         .margin({ bottom: 16 })
       Column() {
-        this.MenuItem('📊', '养鱼报告', true, 'pages/aquarium/AquariumReportPage')
         this.MenuItem('📝', '历史日志', true, 'pages/profile/HistoryLogPage')
         this.MenuItem('⚙️', '设置', true, 'pages/profile/SettingsPage')
-        this.MenuItem('💬', '反馈建议', true)
-        this.MenuItem('ℹ️', '关于', false)
+        this.MenuItem('ℹ️', '关于', false, 'pages/profile/AboutPage')
       }
       .backgroundColor($r('app.color.surface'))
       .borderRadius(16)

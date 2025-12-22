@@ -83,17 +83,29 @@ export class TaskGenerator {
   shouldTriggerOnDate(freq: FrequencyRule, date: string): boolean {
     const targetDate = this.parseDate(date)
 
+    // 首先检查开始日期（所有频率类型都需要检查）
+    let startDate: Date
+    if (freq.startDate) {
+      startDate = this.parseDate(freq.startDate)
+    } else {
+      // 如果没有 startDate，使用今天作为默认值
+      startDate = new Date()
+      startDate.setHours(0, 0, 0, 0)
+    }
+
+    const diffDays = this.daysBetween(startDate, targetDate)
+
+    // 如果目标日期在开始日期之前，不触发
+    if (diffDays < 0) {
+      return false
+    }
+
     switch (freq.type) {
       case 'daily':
-        return true
+        return true  // 已经检查过 diffDays >= 0
 
       case 'interval':
-        if (!freq.startDate) {
-          return true
-        }
-        const startDate = this.parseDate(freq.startDate)
-        const diffDays = this.daysBetween(startDate, targetDate)
-        return diffDays >= 0 && diffDays % freq.interval === 0
+        return diffDays % freq.interval === 0
 
       case 'weekly':
         const dayOfWeek = targetDate.getDay()

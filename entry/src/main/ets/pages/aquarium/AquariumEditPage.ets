@@ -702,7 +702,7 @@ struct AquariumEditPage {
         }
         .width('100%')
         .padding(12)
-        .backgroundColor('#36e27b15')
+        .backgroundColor('#36e27b20')
         .borderRadius(8)
         .margin({ top: 8 })
       }

@@ -623,8 +623,21 @@ class ReminderStore {
 
   public async addUserReminder(reminder: UserReminder): Promise<void> {
     reminder.id = this.nextReminderId++
+    // 设置创建时间
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
+    if (!reminder.createdAt) {
+      reminder.createdAt = now.toISOString()
+    }
+    if (!reminder.updatedAt) {
+      reminder.updatedAt = now.toISOString()
+    }
+    // 确保 frequencyRule.startDate 使用提醒创建日期（而非鱼缸创建日期）
+    if (reminder.frequencyRule && reminder.frequencyRule.type === 'interval' && !reminder.frequencyRule.startDate) {
+      reminder.frequencyRule.startDate = todayStr
+    }
     this.userReminders.push(reminder)
-    console.info(`[ReminderStore] addUserReminder: id=${reminder.id}, name=${reminder.name}, times=${JSON.stringify(reminder.times)}, aquariumIds=${JSON.stringify(reminder.aquariumIds)}, total=${this.userReminders.length}`)
+    console.info(`[ReminderStore] addUserReminder: id=${reminder.id}, name=${reminder.name}, times=${JSON.stringify(reminder.times)}, aquariumIds=${JSON.stringify(reminder.aquariumIds)}, startDate=${reminder.frequencyRule?.startDate}, total=${this.userReminders.length}`)
     await this.saveToStorage()
     this.notifyListeners()
   }
@@ -1226,31 +1239,40 @@ class ReminderStore {
 
   // V2: 使用 FrequencyRule 判断是否触发
   private shouldTriggerOnDateV2(freq: FrequencyRule, targetDate: Date, aquariumId: number): boolean {
+    // 首先获取开始日期（所有频率类型都需要检查）
+    let startDate: Date
+    if (freq.startDate) {
+      const parts = freq.startDate.split('-')
+      startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+    } else if (aquariumId > 0) {
+      const aquarium = aquariumStore.getAquariumById(aquariumId)
+      if (aquarium && aquarium.createdAt) {
+        const parts = aquarium.createdAt.split('-')
+        startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+      } else {
+        startDate = new Date()
+        startDate.setHours(0, 0, 0, 0)
+      }
+    } else {
+      startDate = new Date()
+      startDate.setHours(0, 0, 0, 0)
+    }
+
+    // 计算目标日期与开始日期的天数差
+    const diffTime = targetDate.getTime() - startDate.getTime()
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+
+    // 如果目标日期在开始日期之前，不触发
+    if (diffDays < 0) {
+      return false
+    }
+
     switch (freq.type) {
       case 'daily':
-        return true
+        return true  // 已经检查过 diffDays >= 0
 
       case 'interval':
-        let startDate: Date
-        if (freq.startDate) {
-          const parts = freq.startDate.split('-')
-          startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
-        } else if (aquariumId > 0) {
-          const aquarium = aquariumStore.getAquariumById(aquariumId)
-          if (aquarium && aquarium.createdAt) {
-            const parts = aquarium.createdAt.split('-')
-            startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
-          } else {
-            startDate = new Date()
-            startDate.setHours(0, 0, 0, 0)
-          }
-        } else {
-          startDate = new Date()
-          startDate.setHours(0, 0, 0, 0)
-        }
-        const diffTime = targetDate.getTime() - startDate.getTime()
-        const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
-        return diffDays >= 0 && diffDays % freq.interval === 0
+        return diffDays % freq.interval === 0
 
       case 'weekly':
         const dayOfWeek = targetDate.getDay()

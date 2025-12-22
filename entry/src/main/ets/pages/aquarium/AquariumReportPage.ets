@@ -23,6 +23,9 @@ struct AquariumReportPage {
   @State tempInputValue: string = ''
   @State phInputValue: string = ''
   private tabOptions: string[] = ['本周', '本月', '全年']
+  // 功能切换器
+  @State selectedFeatureTab: number = 0
+  private featureTabOptions: string[] = ['鱼缸', '鱼类', '日志']
   // 蓝牙扫描弹窗控制器
   private scanDialogController: CustomDialogController | null = null
   // 水质图表数据
@@ -244,18 +247,25 @@ struct AquariumReportPage {
     Column() {
       // 封面照片区域
       this.CoverSection()
-      // 日期选择器 - 固定在封面下方
-      this.DateFilterSection()
+      // 功能切换器 - 固定在封面下方
+      this.FeatureTabSection()
       Scroll() {
         Column() {
-          // 蓝牙设备区域
-          this.BluetoothSection()
-          this.StabilityScoreSection()
-          this.StatsGridSection()
-          this.InsightBannerSection()
-          this.WaterChartSection()
-          this.ActivityLogSection()
-          this.InhabitantsSection()
+          // 根据选中的功能Tab显示不同内容
+          if (this.selectedFeatureTab === 0) {
+            // 鱼缸Tab：蓝牙设备、稳定性评分、鱼缸信息、水质参数
+            this.BluetoothSection()
+            this.StabilityScoreSection()
+            this.StatsGridSection()
+            this.InsightBannerSection()
+            this.WaterChartSection()
+          } else if (this.selectedFeatureTab === 1) {
+            // 鱼类Tab：只有鱼缸成员
+            this.InhabitantsFullSection()
+          } else {
+            // 日志Tab：只有活动日志
+            this.ActivityLogFullSection()
+          }
         }
         .width('100%')
         .padding({ left: 16, right: 16, bottom: 20 })
@@ -268,6 +278,32 @@ struct AquariumReportPage {
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.background'))
+  }
+
+  @Builder
+  FeatureTabSection() {
+    Row() {
+      ForEach(this.featureTabOptions, (item: string, index: number) => {
+        Text(item)
+          .fontSize(14)
+          .fontWeight(this.selectedFeatureTab === index ? FontWeight.Bold : FontWeight.Medium)
+          .fontColor(this.selectedFeatureTab === index ? $r('app.color.primary') : $r('app.color.text_secondary'))
+          .backgroundColor(this.selectedFeatureTab === index ? '#36e27b20' : Color.Transparent)
+          .layoutWeight(1)
+          .height(36)
+          .textAlign(TextAlign.Center)
+          .borderRadius(8)
+          .onClick(() => {
+            this.selectedFeatureTab = index
+          })
+      })
+    }
+    .width('100%')
+    .height(44)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(12)
+    .padding(4)
+    .margin({ left: 16, right: 16, top: 16 })
   }
 
   @Builder
@@ -383,30 +419,6 @@ struct AquariumReportPage {
     }
     .width('100%')
     .height(220)
-  }
-
-  @Builder
-  DateFilterSection() {
-    Row() {
-      ForEach(this.tabOptions, (item: string, index: number) => {
-        Text(item)
-          .fontSize(14)
-          .fontWeight(this.selectedTab === index ? FontWeight.Bold : FontWeight.Medium)
-          .fontColor(this.selectedTab === index ? $r('app.color.primary') : $r('app.color.text_secondary'))
-          .backgroundColor(this.selectedTab === index ? $r('app.color.surface') : Color.Transparent)
-          .layoutWeight(1)
-          .height(36)
-          .textAlign(TextAlign.Center)
-          .borderRadius(8)
-          .onClick(() => { this.onTimeRangeChange(index) })
-      })
-    }
-    .width('100%')
-    .height(44)
-    .backgroundColor($r('app.color.surface'))
-    .borderRadius(12)
-    .padding(4)
-    .margin({ left: 16, right: 16, top: 16 })
   }
 
   @Builder
@@ -915,14 +927,23 @@ struct AquariumReportPage {
           Column() {
             ForEach(this.aquarium.fishes, (fish: AquariumFish) => {
               Row() {
-                Column() {
-                  Text(fish.icon || '🐟').fontSize(20)
+                // 鱼种图片或图标
+                if (fish.imageUrl && fish.imageUrl.length > 0) {
+                  Image($r(`app.media.${fish.imageUrl}`))
+                    .width(44)
+                    .height(44)
+                    .objectFit(ImageFit.Cover)
+                    .borderRadius(22)
+                } else {
+                  Column() {
+                    Text(fish.icon || '🐟').fontSize(20)
+                  }
+                  .width(44)
+                  .height(44)
+                  .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
+                  .borderRadius(22)
+                  .justifyContent(FlexAlign.Center)
                 }
-                .width(44)
-                .height(44)
-                .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
-                .borderRadius(22)
-                .justifyContent(FlexAlign.Center)
 
                 Column() {
                   Text(fish.name)
@@ -1092,21 +1113,34 @@ struct AquariumReportPage {
       .margin({ bottom: 12 })
 
       Column() {
-        // 图例
+        // 时间范围选择器
         Row() {
+          ForEach(this.tabOptions, (item: string, index: number) => {
+            Text(item)
+              .fontSize(12)
+              .fontWeight(this.selectedTab === index ? FontWeight.Bold : FontWeight.Medium)
+              .fontColor(this.selectedTab === index ? $r('app.color.primary') : $r('app.color.text_secondary'))
+              .backgroundColor(this.selectedTab === index ? '#36e27b20' : Color.Transparent)
+              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .borderRadius(12)
+              .onClick(() => { this.onTimeRangeChange(index) })
+          })
+
+          Blank()
+
+          // 图例
           Row() {
             Circle().width(8).height(8).fill($r('app.color.primary'))
-            Text('温度').fontSize(12).fontColor($r('app.color.text_secondary')).margin({ left: 6 })
+            Text('温度').fontSize(11).fontColor($r('app.color.text_secondary')).margin({ left: 4 })
           }
           Row() {
             Circle().width(8).height(8).fill('#3b82f6')
-            Text('pH').fontSize(12).fontColor($r('app.color.text_secondary')).margin({ left: 6 })
+            Text('pH').fontSize(11).fontColor($r('app.color.text_secondary')).margin({ left: 4 })
           }
-          .margin({ left: 16 })
+          .margin({ left: 12 })
         }
         .width('100%')
-        .justifyContent(FlexAlign.End)
-        .margin({ bottom: 8 })
+        .margin({ bottom: 12 })
 
         // MPChart 折线图
         WaterQualityChart({
@@ -1266,6 +1300,196 @@ struct AquariumReportPage {
   }
 
   @Builder
+  InhabitantsFullSection() {
+    Column() {
+      Row() {
+        Text('鱼缸成员')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+
+        Blank()
+
+        Button('编辑')
+          .fontSize(12)
+          .fontColor($r('app.color.primary'))
+          .backgroundColor('#36e27b20')
+          .borderRadius(12)
+          .height(28)
+          .onClick(() => {
+            if (this.aquarium) {
+              router.pushUrl({
+                url: 'pages/aquarium/AquariumEditPage',
+                params: { aquariumId: this.aquarium.id }
+              })
+            }
+          })
+      }
+      .width('100%')
+      .margin({ bottom: 16 })
+
+      if (this.aquarium && this.aquarium.fishes.length > 0) {
+        // 显示所有鱼种数据
+        Column() {
+          ForEach(this.aquarium.fishes, (fish: AquariumFish) => {
+            Row() {
+              // 鱼种图片或图标
+              if (fish.imageUrl && fish.imageUrl.length > 0) {
+                Image($r(`app.media.${fish.imageUrl}`))
+                  .width(52)
+                  .height(52)
+                  .objectFit(ImageFit.Cover)
+                  .borderRadius(16)
+              } else {
+                Column() {
+                  Text(fish.icon || '🐟').fontSize(24)
+                }
+                .width(52)
+                .height(52)
+                .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
+                .borderRadius(16)
+                .justifyContent(FlexAlign.Center)
+              }
+
+              Column() {
+                Text(fish.name)
+                  .fontSize(16)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.text_primary'))
+                if (fish.scientificName) {
+                  Text(fish.scientificName)
+                    .fontSize(12)
+                    .fontColor($r('app.color.text_secondary'))
+                    .fontStyle(FontStyle.Italic)
+                    .margin({ top: 2 })
+                }
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+              .margin({ left: 12 })
+
+              Text(`× ${fish.count}`)
+                .fontSize(18)
+                .fontWeight(FontWeight.Bold)
+                .fontColor($r('app.color.primary'))
+            }
+            .width('100%')
+            .padding(16)
+            .backgroundColor($r('app.color.surface'))
+            .borderRadius(16)
+            .margin({ bottom: 12 })
+            .onClick(() => {
+              if (fish.fishId > 0) {
+                router.pushUrl({
+                  url: 'pages/fish/FishDetailPage',
+                  params: { fishId: fish.fishId }
+                })
+              }
+            })
+          })
+        }
+        .width('100%')
+
+        // 底部统计
+        Row() {
+          Text(`共 ${this.aquarium.fishes.length} 种，${this.aquarium.getTotalFishCount()} 只`)
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.Center)
+        .margin({ top: 8 })
+      } else {
+        // 无鱼种时显示提示
+        Column() {
+          Text('🐠')
+            .fontSize(48)
+            .margin({ bottom: 12 })
+          Text('暂无鱼只')
+            .fontSize(16)
+            .fontColor($r('app.color.text_secondary'))
+          Text('去鱼种百科添加您喜欢的鱼种吧')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 4 })
+          Button('添加鱼种')
+            .fontSize(14)
+            .fontColor(Color.White)
+            .backgroundColor($r('app.color.primary'))
+            .borderRadius(20)
+            .height(40)
+            .margin({ top: 16 })
+            .onClick(() => {
+              router.pushUrl({ url: 'pages/fish/FishListPage' })
+            })
+        }
+        .width('100%')
+        .padding(40)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .justifyContent(FlexAlign.Center)
+      }
+    }
+    .width('100%')
+    .margin({ top: 16 })
+  }
+
+  @Builder
+  ActivityLogFullSection() {
+    Column() {
+      Text('活动日志')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 16 })
+
+      if (this.activityLogs.length > 0) {
+        Column() {
+          ForEach(this.activityLogs, (log: ActivityLog, index: number) => {
+            this.ActivityItemFromLog(log, index < this.activityLogs.length - 1)
+          })
+        }
+        .width('100%')
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .alignItems(HorizontalAlign.Start)
+
+        // 底部统计
+        Row() {
+          Text(`共 ${this.activityLogs.length} 条记录`)
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.Center)
+        .margin({ top: 12 })
+      } else {
+        Column() {
+          Text('📋')
+            .fontSize(48)
+            .margin({ bottom: 12 })
+          Text('暂无活动记录')
+            .fontSize(16)
+            .fontColor($r('app.color.text_secondary'))
+          Text('在提醒页完成任务后将自动记录')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 4 })
+        }
+        .width('100%')
+        .padding(40)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .justifyContent(FlexAlign.Center)
+      }
+    }
+    .width('100%')
+    .margin({ top: 16 })
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
   InhabitantsSection() {
     Column() {
       Row() {
@@ -1293,14 +1517,23 @@ struct AquariumReportPage {
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
           ForEach(this.aquarium.fishes.slice(0, 4), (fish: AquariumFish) => {
             Row() {
-              Column() {
-                Text(fish.icon || '🐟').fontSize(20)
+              // 鱼种图片或图标
+              if (fish.imageUrl && fish.imageUrl.length > 0) {
+                Image($r(`app.media.${fish.imageUrl}`))
+                  .width(44)
+                  .height(44)
+                  .objectFit(ImageFit.Cover)
+                  .borderRadius(12)
+              } else {
+                Column() {
+                  Text(fish.icon || '🐟').fontSize(20)
+                }
+                .width(44)
+                .height(44)
+                .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
+                .borderRadius(12)
+                .justifyContent(FlexAlign.Center)
               }
-              .width(44)
-              .height(44)
-              .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
-              .borderRadius(12)
-              .justifyContent(FlexAlign.Center)
 
               Column() {
                 Text(fish.name)

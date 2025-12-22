@@ -5,18 +5,15 @@ import { router } from '@kit.ArkUI'
 @Component
 struct SettingsPage {
   @State darkModeEnabled: boolean = true
-  @State notificationsEnabled: boolean = true
 
   build() {
     Column() {
       this.HeaderSection()
       Scroll() {
         Column() {
-          this.AccountSection()
           this.PreferencesSection()
-          this.NotificationsSection()
           this.HelpSection()
-          this.LogoutSection()
+          this.VersionSection()
         }
         .width('100%')
         .padding({ left: 16, right: 16, bottom: 20 })
@@ -60,31 +57,6 @@ struct SettingsPage {
   }
 
   @Builder
-  AccountSection() {
-    Column() {
-      Text('账户')
-        .fontSize(12)
-        .fontWeight(FontWeight.Bold)
-        .fontColor($r('app.color.text_secondary'))
-        .width('100%')
-        .margin({ bottom: 12, left: 4 })
-
-      Column() {
-        this.SettingItem('👤', '个人资料', '管理个人信息', '#3b82f6', true, false)
-        Divider().color($r('app.color.divider'))
-        this.SettingItem('🔒', '修改密码', '更新安全设置', '#6366f1', false, false)
-      }
-      .width('100%')
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(16)
-      .alignItems(HorizontalAlign.Start)
-    }
-    .width('100%')
-    .margin({ top: 16 })
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
   PreferencesSection() {
     Column() {
       Text('应用偏好')
@@ -112,9 +84,9 @@ struct SettingsPage {
   }
 
   @Builder
-  NotificationsSection() {
+  HelpSection() {
     Column() {
-      Text('通知')
+      Text('帮助与支持')
         .fontSize(12)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_secondary'))
@@ -122,10 +94,12 @@ struct SettingsPage {
         .margin({ bottom: 12, left: 4 })
 
       Column() {
-        this.SettingItem('⏰', '提醒设置', '喂食、维护提醒', '#f97316', true, false)
+        this.SettingItemClickable('❓', '常见问题', '#14b8a6', () => {
+          router.pushUrl({ url: 'pages/profile/FAQPage' })
+        })
         Divider().color($r('app.color.divider'))
-        this.SettingItemWithToggle('🔔', '应用通知', '#f97316', this.notificationsEnabled, (isOn: boolean) => {
-          this.notificationsEnabled = isOn
+        this.SettingItemClickable('ℹ️', '关于我们', '#14b8a6', () => {
+          router.pushUrl({ url: 'pages/profile/AboutPage' })
         })
       }
       .width('100%')
@@ -139,55 +113,11 @@ struct SettingsPage {
   }
 
   @Builder
-  HelpSection() {
+  VersionSection() {
     Column() {
-      Text('帮助与支持')
-        .fontSize(12)
-        .fontWeight(FontWeight.Bold)
-        .fontColor($r('app.color.text_secondary'))
-        .width('100%')
-        .margin({ bottom: 12, left: 4 })
-
-      Column() {
-        this.SettingItemSimple('❓', '常见问题', '#14b8a6', true)
-        Divider().color($r('app.color.divider'))
-        this.SettingItemSimple('✉️', '联系我们', '#14b8a6', true)
-        Divider().color($r('app.color.divider'))
-        this.SettingItemSimple('🔐', '隐私政策', '#14b8a6', false)
-        Divider().color($r('app.color.divider'))
-        this.SettingItemSimple('📄', '服务条款', '#14b8a6', false)
-      }
-      .width('100%')
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(16)
-      .alignItems(HorizontalAlign.Start)
-    }
-    .width('100%')
-    .margin({ top: 24 })
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
-  LogoutSection() {
-    Column() {
-      Row() {
-        Text('🚪').fontSize(18)
-        Text('退出登录')
-          .fontSize(14)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#ef4444')
-          .margin({ left: 8 })
-      }
-      .width('100%')
-      .height(56)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(16)
-
-      Text('水族管家 v1.2.4 (Build 302)')
+      Text('养鱼宝 v1.0.0')
         .fontSize(12)
         .fontColor($r('app.color.text_secondary'))
-        .margin({ top: 16 })
     }
     .width('100%')
     .margin({ top: 24 })
@@ -321,5 +251,33 @@ struct SettingsPage {
     }
     .width('100%')
     .padding(16)
+  }
+
+  @Builder
+  SettingItemClickable(icon: string, title: string, iconBgColor: string, onClick: () => void) {
+    Row() {
+      Column() {
+        Text(icon).fontSize(18)
+      }
+      .width(40)
+      .height(40)
+      .backgroundColor(iconBgColor + '20')
+      .borderRadius(20)
+      .justifyContent(FlexAlign.Center)
+
+      Text(title)
+        .fontSize(14)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .layoutWeight(1)
+        .margin({ left: 16 })
+
+      Text('›')
+        .fontSize(18)
+        .fontColor($r('app.color.text_secondary'))
+    }
+    .width('100%')
+    .padding(16)
+    .onClick(onClick)
   }
 }

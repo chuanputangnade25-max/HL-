@@ -45,17 +45,23 @@ export default class EntryAbility extends UIAbility {
       }
       // 设置全屏布局，内容延伸到状态栏和导航栏区域
       mainWindow.setWindowLayoutFullScreen(true);
+
+      // 根据系统颜色模式设置状态栏内容颜色
+      const colorMode = this.context.config.colorMode;
+      const isDarkMode = colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      const contentColor = isDarkMode ? '#FFFFFF' : '#000000';
+
       // 设置状态栏和导航栏的背景透明
       const systemBarProperties: window.SystemBarProperties = {
         statusBarColor: '#00000000',
         navigationBarColor: '#00000000',
-        statusBarContentColor: '#FFFFFF',
-        navigationBarContentColor: '#FFFFFF'
+        statusBarContentColor: contentColor,
+        navigationBarContentColor: contentColor
       };
       mainWindow.setWindowSystemBarProperties(systemBarProperties);
     });
 
-    windowStage.loadContent('pages/Index', (err) => {
+    windowStage.loadContent('pages/SplashPage', (err) => {
       if (err.code) {
         hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
         return;

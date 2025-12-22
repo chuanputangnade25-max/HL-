@@ -374,15 +374,23 @@ struct CompatibilityCheckPage {
   @Builder
   FishGridItem(fish: SelectedFish, index: number) {
     Row() {
-      // 左侧：图标
-      Column() {
-        Text(fish.icon).fontSize(32)
+      // 左侧：图片或图标
+      if (fish.imageUrl && fish.imageUrl.length > 0) {
+        Image($r(`app.media.${fish.imageUrl}`))
+          .width(64)
+          .height(64)
+          .objectFit(ImageFit.Cover)
+          .borderRadius(16)
+      } else {
+        Column() {
+          Text(fish.icon).fontSize(32)
+        }
+        .width(64)
+        .height(64)
+        .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
+        .borderRadius(16)
+        .justifyContent(FlexAlign.Center)
       }
-      .width(64)
-      .height(64)
-      .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
-      .borderRadius(16)
-      .justifyContent(FlexAlign.Center)
 
       // 中间：名称和学名
       Column() {
@@ -567,7 +575,7 @@ struct CompatibilityCheckPage {
               .margin({ left: 4 })
           }
           .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-          .backgroundColor(this.compatibilityResult.temperatureRange.isValid ? '#36e27b15' : '#ef444415')
+          .backgroundColor(this.compatibilityResult.temperatureRange.isValid ? '#36e27b20' : '#ef444420')
           .borderRadius(8)
 
           Row() {
@@ -580,7 +588,7 @@ struct CompatibilityCheckPage {
               .margin({ left: 4 })
           }
           .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-          .backgroundColor(this.compatibilityResult.phRange.isValid ? '#36e27b15' : '#ef444415')
+          .backgroundColor(this.compatibilityResult.phRange.isValid ? '#36e27b20' : '#ef444420')
           .borderRadius(8)
           .margin({ left: 8 })
         }
@@ -713,7 +721,7 @@ struct CompatibilityCheckPage {
             }
             .width('100%')
             .padding(12)
-            .backgroundColor(this.selectedTank === index ? '#36e27b10' : $r('app.color.surface'))
+            .backgroundColor(this.selectedTank === index ? '#36e27b20' : $r('app.color.surface'))
             .borderRadius(12)
             .borderWidth(this.selectedTank === index ? 1 : 0)
             .borderColor($r('app.color.primary'))
@@ -898,14 +906,23 @@ struct CompatibilityCheckPage {
   @Builder
   FishSelectorItem(fish: FishSpecies) {
     Row() {
-      Column() {
-        Text(fish.icon).fontSize(24)
+      // 鱼种图片或图标
+      if (fish.imageUrl && fish.imageUrl.length > 0) {
+        Image($r(`app.media.${fish.imageUrl}`))
+          .width(48)
+          .height(48)
+          .objectFit(ImageFit.Cover)
+          .borderRadius(12)
+      } else {
+        Column() {
+          Text(fish.icon).fontSize(24)
+        }
+        .width(48)
+        .height(48)
+        .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
+        .borderRadius(12)
+        .justifyContent(FlexAlign.Center)
       }
-      .width(48)
-      .height(48)
-      .backgroundColor(fish.iconBgColor ? fish.iconBgColor + '20' : '#36e27b20')
-      .borderRadius(12)
-      .justifyContent(FlexAlign.Center)
 
       Column() {
         Text(fish.name)

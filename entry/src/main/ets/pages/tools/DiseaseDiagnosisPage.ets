@@ -601,9 +601,9 @@ struct DiseaseDiagnosisPage {
         // 左侧颜色条
         Column()
           .width(4)
-          .height('100%')
           .backgroundColor(this.getSeverityColor(result.severity))
           .borderRadius(2)
+          .alignSelf(ItemAlign.Stretch)
 
         if (this.expandedResultIndex === index) {
           // 展开状态：显示完整内容
@@ -694,7 +694,7 @@ struct DiseaseDiagnosisPage {
             }
             .width('100%')
             .padding(16)
-            .backgroundColor('#36e27b10')
+            .backgroundColor('#36e27b20')
             .borderRadius(12)
             .margin({ top: 16 })
             .alignItems(HorizontalAlign.Start)
@@ -728,7 +728,7 @@ struct DiseaseDiagnosisPage {
             }
             .width('100%')
             .padding(16)
-            .backgroundColor('#3b82f610')
+            .backgroundColor('#3b82f620')
             .borderRadius(12)
             .margin({ top: 12 })
             .alignItems(HorizontalAlign.Start)
@@ -841,7 +841,6 @@ struct DiseaseDiagnosisPage {
             .alignItems(VerticalAlign.Center)
           }
           .width('100%')
-          .layoutWeight(1)
           .padding({ left: 16, top: 14, right: 16, bottom: 14 })
           .onClick(() => {
             this.expandedResultIndex = index

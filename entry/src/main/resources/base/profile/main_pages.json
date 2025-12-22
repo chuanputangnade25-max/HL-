@@ -1,5 +1,6 @@
 {
   "src": [
+    "pages/SplashPage",
     "pages/Index",
     "pages/aquarium/AquariumReportPage",
     "pages/aquarium/AquariumListPage",
@@ -13,6 +14,8 @@
     "pages/reminder/ReminderSettingsPage",
     "pages/reminder/MoreRemindersPage",
     "pages/profile/HistoryLogPage",
-    "pages/profile/SettingsPage"
+    "pages/profile/SettingsPage",
+    "pages/profile/AboutPage",
+    "pages/profile/FAQPage"
   ]
 }

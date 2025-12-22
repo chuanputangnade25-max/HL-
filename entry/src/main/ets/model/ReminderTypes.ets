@@ -36,7 +36,7 @@ export class FrequencyRule {
 
     switch (freq) {
       case '每天':
-        return new FrequencyRule('daily', 1, [], 1, '')
+        return new FrequencyRule('daily', 1, [], 1, effectiveStartDate)  // daily 也需要 startDate
       case '每2天':
         return new FrequencyRule('interval', 2, [], 1, effectiveStartDate)
       case '每3天':
@@ -48,7 +48,7 @@ export class FrequencyRule {
       case '每30天':
         return new FrequencyRule('interval', 30, [], 1, effectiveStartDate)
       default:
-        return new FrequencyRule('daily', 1, [], 1, '')
+        return new FrequencyRule('daily', 1, [], 1, effectiveStartDate)  // 默认也需要 startDate
     }
   }
 

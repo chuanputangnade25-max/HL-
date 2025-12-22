@@ -356,6 +356,34 @@ class ActivityLogStore {
     return 0
   }
 
+  // 获取所有鱼缸的喂食总次数
+  public getTotalFeedingCount(): number {
+    return this.logs.filter((log: ActivityLog) => log.type === 'feeding').length
+  }
+
+  // 获取所有鱼缸的换水总次数
+  public getTotalWaterChangeCount(): number {
+    return this.logs.filter((log: ActivityLog) => log.type === 'water_change').length
+  }
+
+  // 获取所有移除的鱼只总数
+  public getTotalRemovedFishCount(): number {
+    let total = 0
+    this.logs.filter((log: ActivityLog) => log.type === 'remove_fish').forEach((log: ActivityLog) => {
+      total += log.fishCount || 0
+    })
+    return total
+  }
+
+  // 获取所有添加的鱼只总数
+  public getTotalAddedFishCount(): number {
+    let total = 0
+    this.logs.filter((log: ActivityLog) => log.type === 'add_fish').forEach((log: ActivityLog) => {
+      total += log.fishCount || 0
+    })
+    return total
+  }
+
   // 删除日志
   public async deleteLog(logId: number): Promise<void> {
     this.logs = this.logs.filter((log: ActivityLog) => log.id !== logId)

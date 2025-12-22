@@ -3,6 +3,7 @@ import { router, curves, display } from '@kit.ArkUI'
 import { promptAction } from '@kit.ArkUI'
 import { FishSpecies, fishStore } from '../../model/FishModel'
 import { AquariumData, AquariumFish, aquariumStore } from '../../model/AquariumModel'
+import { getTagChipBgColor, getTagChipBorderColor, getTagColor } from '../../utils/TagColors'
 
 // 存储图片位置信息
 interface ImagePosition {
@@ -64,6 +65,11 @@ struct FishListPage {
   @State selectedAquariumId: number = -1
   @State fishCount: number = 1
 
+  // 搜索状态
+  @State showSearchBar: boolean = false
+  @State searchBarProgress: number = 0
+  @State searchText: string = ''
+
   aboutToAppear() {
     this.loadData()
   }
@@ -77,6 +83,7 @@ struct FishListPage {
 
   filterByCategory(category: string) {
     this.selectedCategory = category
+    this.searchText = ''  // 清空搜索
     if (category === '全部') {
       this.filteredFishes = this.fishes
     } else if (category === '新手推荐') {
@@ -85,6 +92,47 @@ struct FishListPage {
       this.filteredFishes = this.fishes.filter((f: FishSpecies): boolean =>
         f.category === category || f.tags.indexOf(category) >= 0
       )
+    }
+  }
+
+  // 切换搜索栏显示
+  toggleSearchBar() {
+    if (this.showSearchBar) {
+      // 关闭动画
+      this.getUIContext()?.animateTo({
+        duration: 250,
+        curve: curves.cubicBezierCurve(0.2, 0, 0, 1)
+      }, () => {
+        this.searchBarProgress = 0
+      })
+      setTimeout(() => {
+        this.showSearchBar = false
+        // 关闭时清空搜索并恢复列表
+        if (this.searchText.length > 0) {
+          this.searchText = ''
+          this.filterByCategory(this.selectedCategory)
+        }
+      }, 250)
+    } else {
+      // 打开动画
+      this.showSearchBar = true
+      this.getUIContext()?.animateTo({
+        duration: 300,
+        curve: curves.springMotion(0.5, 0.8)
+      }, () => {
+        this.searchBarProgress = 1
+      })
+    }
+  }
+
+  // 搜索鱼种 - 直接过滤列表
+  searchFish(keyword: string) {
+    this.searchText = keyword
+    if (keyword.trim().length > 0) {
+      this.filteredFishes = fishStore.searchFishes(keyword)
+    } else {
+      // 恢复到当前分类
+      this.filterByCategory(this.selectedCategory)
     }
   }
 
@@ -293,12 +341,14 @@ struct FishListPage {
             Row() {
               ForEach(this.selectedFish.tags, (tag: string) => {
                 Text(tag)
-                  .fontSize(10)
+                  .fontSize(12)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(Color.White)
-                  .backgroundColor('#36e27b30')
-                  .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-                  .borderRadius(12)
+                  .fontColor(getTagColor(tag))
+                  .backgroundColor(getTagChipBgColor(tag))
+                  .borderWidth(1)
+                  .borderColor(getTagChipBorderColor(tag))
+                  .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+                  .borderRadius(999)
                   .margin({ right: 8 })
               })
             }
@@ -389,42 +439,88 @@ struct FishListPage {
 
   @Builder
   HeaderSection() {
-    Row() {
+    Column() {
       Row() {
-        Text('‹')
-          .fontSize(28)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.text_primary'))
-      }
-      .width(40)
-      .height(40)
-      .justifyContent(FlexAlign.Center)
-      .onClick(() => {
-        // 只有在列表状态时才响应返回
-        if (!this.isDetailShow) {
-          router.back()
+        Row() {
+          Text('‹')
+            .fontSize(28)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
         }
-      })
+        .width(40)
+        .height(40)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          // 只有在列表状态时才响应返回
+          if (!this.isDetailShow) {
+            router.back()
+          }
+        })
 
-      Column() {
-        Text('鱼种百科')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.text_primary'))
-        Text('查看各类观赏鱼信息')
-          .fontSize(12)
-          .fontColor($r('app.color.text_secondary'))
-          .margin({ top: 2 })
-      }
-      .layoutWeight(1)
+        Column() {
+          Text('鱼种百科')
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Text('查看各类观赏鱼信息')
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 2 })
+        }
+        .layoutWeight(1)
 
-      Row() {
-        Text('🔍')
-          .fontSize(20)
+        Stack() {
+          Column()
+            .width(40)
+            .height(40)
+            .backgroundColor(this.showSearchBar ? $r('app.color.primary') : $r('app.color.surface'))
+            .borderRadius(20)
+          Text('🔍')
+            .fontSize(18)
+        }
+        .width(40)
+        .height(40)
+        .onClick(() => {
+          this.toggleSearchBar()
+        })
       }
-      .width(40)
-      .height(40)
-      .justifyContent(FlexAlign.Center)
+      .width('100%')
+
+      // 搜索框 - 一镜到底展开动画
+      if (this.showSearchBar) {
+        Row() {
+          Text('🔍')
+            .fontSize(16)
+            .margin({ right: 8 })
+            .opacity(0.6)
+          TextInput({ placeholder: '搜索鱼种名称、学名...', text: this.searchText })
+            .layoutWeight(1)
+            .height(36)
+            .fontSize(15)
+            .backgroundColor(Color.Transparent)
+            .placeholderColor($r('app.color.text_secondary'))
+            .fontColor($r('app.color.text_primary'))
+            .onChange((value: string) => {
+              this.searchFish(value)
+            })
+          if (this.searchText.length > 0) {
+            Text('✕')
+              .fontSize(16)
+              .fontColor($r('app.color.text_secondary'))
+              .onClick(() => {
+                this.searchText = ''
+                this.filterByCategory(this.selectedCategory)
+              })
+          }
+        }
+        .width('100%')
+        .height(44 * this.searchBarProgress)
+        .padding({ left: 16, right: 16 })
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(22)
+        .margin({ top: 12 * this.searchBarProgress })
+        .opacity(this.searchBarProgress)
+      }
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 48, bottom: 8 })
@@ -1229,7 +1325,7 @@ struct FishListPage {
     }
     .width(280)
     .padding(14)
-    .backgroundColor(this.selectedAquariumId === aquarium.id ? '#36e27b15' : $r('app.color.surface'))
+    .backgroundColor(this.selectedAquariumId === aquarium.id ? '#36e27b20' : $r('app.color.surface'))
     .borderRadius(14)
     .borderWidth(this.selectedAquariumId === aquarium.id ? 1 : 0)
     .borderColor($r('app.color.primary'))
@@ -1322,6 +1418,7 @@ struct FishListPage {
       newFish.category = this.selectedFish.waterType
       newFish.icon = this.selectedFish.icon
       newFish.iconBgColor = '#36e27b'
+      newFish.imageUrl = this.selectedFish.imageUrl
       aquarium.fishes.push(newFish)
     }
 
