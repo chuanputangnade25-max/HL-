@@ -1,8 +1,15 @@
-// 提醒数据模型
+// 提醒数据模型 - 重构版本 V2
+// 主要变更：aquariumIds[] -> aquariumId (1:1 关系)
 import { aquariumStore } from './AquariumModel'
 import { systemReminderService } from '../service/SystemReminderService'
 import { preferences } from '@kit.ArkData'
 import { common } from '@kit.AbilityKit'
+import { FrequencyRule, TaskInstance, ClassifiedTasks, TaskCompletionData } from './ReminderTypes'
+import { taskGenerator } from '../services/TaskGenerator'
+import { taskClassifier } from '../services/TaskClassifier'
+
+// 数据版本号
+const DATA_VERSION = 2
 
 // 计划任务（用于日程显示）
 export class ScheduledTask {
@@ -52,15 +59,25 @@ export class ReminderType {
   }
 }
 
-// 用户配置的提醒
+// 用户配置的提醒 - 重构版本
+// 重要变更：aquariumIds 改为 aquariumId（单个值）
 export class UserReminder {
   id: number = 0
   typeId: string = ''
   icon: string = ''
   name: string = ''
   enabled: boolean = true
-  aquariumIds: number[] = []
+  // V2: 改为单个鱼缸ID（1:1 关系）
+  aquariumId: number = 0
+  // 兼容旧代码：保留 aquariumIds getter
+  get aquariumIds(): number[] {
+    return this.aquariumId > 0 ? [this.aquariumId] : []
+  }
+  set aquariumIds(ids: number[]) {
+    this.aquariumId = ids.length > 0 ? ids[0] : 0
+  }
   frequency: string = ''
+  frequencyRule: FrequencyRule = new FrequencyRule()
   times: string[] = []
   weekDays: number[] = []
   advanceMinutes: number = 5
@@ -68,6 +85,8 @@ export class UserReminder {
   repeatInterval: number = 10
   notes: string = ''
   iconColor: string = ''
+  createdAt: string = ''
+  updatedAt: string = ''
 
   constructor(
     id: number,
@@ -75,7 +94,7 @@ export class UserReminder {
     icon: string,
     name: string,
     enabled: boolean,
-    aquariumIds: number[],
+    aquariumIdOrIds: number | number[],
     frequency: string,
     times: string[],
     iconColor: string
@@ -85,8 +104,14 @@ export class UserReminder {
     this.icon = icon
     this.name = name
     this.enabled = enabled
-    this.aquariumIds = aquariumIds
+    // 兼容旧代码：支持传入数组或单个值
+    if (Array.isArray(aquariumIdOrIds)) {
+      this.aquariumId = aquariumIdOrIds.length > 0 ? aquariumIdOrIds[0] : 0
+    } else {
+      this.aquariumId = aquariumIdOrIds
+    }
     this.frequency = frequency
+    this.frequencyRule = FrequencyRule.fromLegacyString(frequency)
     this.times = times
     this.iconColor = iconColor
   }
@@ -184,14 +209,41 @@ export class TempTask {
   }
 }
 
-// 用于存储的数据接口
-interface UserReminderStorageData {
+// 用于存储的数据接口 - V2 版本
+interface UserReminderStorageDataV2 {
   id: number
   typeId: string
   icon: string
   name: string
   enabled: boolean
-  aquariumIds: number[]
+  aquariumId: number  // V2: 单个鱼缸ID
+  frequency: string
+  frequencyRule?: {
+    type: string
+    interval: number
+    weekDays: number[]
+    monthDay: number
+    startDate: string
+  }
+  times: string[]
+  weekDays: number[]
+  advanceMinutes: number
+  repeatCount: number
+  repeatInterval: number
+  notes: string
+  iconColor: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+// 旧版存储格式（用于迁移）
+interface UserReminderStorageDataV1 {
+  id: number
+  typeId: string
+  icon: string
+  name: string
+  enabled: boolean
+  aquariumIds: number[]  // V1: 鱼缸ID数组
   frequency: string
   times: string[]
   weekDays: number[]
@@ -202,13 +254,21 @@ interface UserReminderStorageData {
   iconColor: string
 }
 
+// 存储根结构
+interface ReminderStorageSchema {
+  version: number
+  userReminders: UserReminderStorageDataV2[]
+  nextReminderId: number
+  nextTempTaskId: number
+}
+
 // 全局提醒数据存储
 class ReminderStore {
   private static instance: ReminderStore
   private reminderTypes: ReminderType[] = []
   private userReminders: UserReminder[] = []
   private tasks: ReminderTask[] = []
-  private tempTasks: TempTask[] = [] // 临时任务列表
+  private tempTasks: TempTask[] = []
   private completedTasks: Map<string, TaskCompletionRecord> = new Map()
   private nextReminderId: number = 1
   private nextTaskId: number = 1
@@ -221,6 +281,7 @@ class ReminderStore {
   private static readonly KEY_USER_REMINDERS = 'user_reminders'
   private static readonly KEY_NEXT_ID = 'next_reminder_id'
   private static readonly KEY_COMPLETED_TASKS = 'completed_tasks'
+  private static readonly KEY_DATA_VERSION = 'data_version'
 
   private constructor() {
     this.initData()
@@ -250,38 +311,28 @@ class ReminderStore {
     }
   }
 
-  // 从存储加载数据
+  // 从存储加载数据 - 支持数据迁移
   private async loadFromStorage(): Promise<void> {
     if (!this.dataStore) {
       return
     }
     try {
+      // 检查数据版本
+      const version = await this.dataStore.get(ReminderStore.KEY_DATA_VERSION, 1) as number
+      console.info(`[ReminderStore] loadFromStorage: data version=${version}`)
+
       // 加载用户提醒
       const remindersJson = await this.dataStore.get(ReminderStore.KEY_USER_REMINDERS, '') as string
       console.info(`[ReminderStore] loadFromStorage: remindersJson length=${remindersJson ? remindersJson.length : 0}`)
+
       if (remindersJson && remindersJson.length > 0) {
-        const parsed = JSON.parse(remindersJson) as UserReminderStorageData[]
-        this.userReminders = parsed.map((obj: UserReminderStorageData): UserReminder => {
-          const reminder = new UserReminder(
-            obj.id, obj.typeId, obj.icon, obj.name, obj.enabled,
-            obj.aquariumIds, obj.frequency, obj.times, obj.iconColor
-          )
-          reminder.weekDays = obj.weekDays || []
-          reminder.advanceMinutes = obj.advanceMinutes || 5
-          reminder.repeatCount = obj.repeatCount || 1
-          reminder.repeatInterval = obj.repeatInterval || 10
-          reminder.notes = obj.notes || ''
-          return reminder
-        })
-        // 更新 nextReminderId 为最大ID + 1
-        let maxId = 0
-        for (let i = 0; i < this.userReminders.length; i++) {
-          if (this.userReminders[i].id > maxId) {
-            maxId = this.userReminders[i].id
-          }
-        }
-        if (maxId >= this.nextReminderId) {
-          this.nextReminderId = maxId + 1
+        if (version < DATA_VERSION) {
+          // 执行数据迁移：V1 -> V2
+          console.info('[ReminderStore] Migrating data from V1 to V2...')
+          await this.migrateV1ToV2(remindersJson)
+        } else {
+          // 直接加载 V2 格式数据
+          await this.loadV2Data(remindersJson)
         }
       }
 
@@ -308,6 +359,111 @@ class ReminderStore {
     }
   }
 
+  // 加载 V2 格式数据
+  private async loadV2Data(remindersJson: string): Promise<void> {
+    const parsed = JSON.parse(remindersJson) as UserReminderStorageDataV2[]
+    this.userReminders = parsed.map((obj: UserReminderStorageDataV2): UserReminder => {
+      const reminder = new UserReminder(
+        obj.id, obj.typeId, obj.icon, obj.name, obj.enabled,
+        obj.aquariumId, obj.frequency, obj.times, obj.iconColor
+      )
+      reminder.weekDays = obj.weekDays || []
+      reminder.advanceMinutes = obj.advanceMinutes || 5
+      reminder.repeatCount = obj.repeatCount || 1
+      reminder.repeatInterval = obj.repeatInterval || 10
+      reminder.notes = obj.notes || ''
+      reminder.createdAt = obj.createdAt || ''
+      reminder.updatedAt = obj.updatedAt || ''
+      // 加载频率规则
+      if (obj.frequencyRule) {
+        reminder.frequencyRule = new FrequencyRule(
+          obj.frequencyRule.type as 'daily' | 'interval' | 'weekly' | 'monthly',
+          obj.frequencyRule.interval,
+          obj.frequencyRule.weekDays,
+          obj.frequencyRule.monthDay,
+          obj.frequencyRule.startDate
+        )
+      }
+      return reminder
+    })
+    this.updateNextReminderId()
+  }
+
+  // 数据迁移：V1 -> V2
+  // 将 aquariumIds[] 拆分为多个独立的提醒（每个鱼缸一个）
+  private async migrateV1ToV2(remindersJson: string): Promise<void> {
+    const oldData = JSON.parse(remindersJson) as UserReminderStorageDataV1[]
+    const newReminders: UserReminder[] = []
+    let newId = 1
+
+    for (let i = 0; i < oldData.length; i++) {
+      const old = oldData[i]
+
+      // 如果没有关联鱼缸，跳过（清理幽灵数据）
+      if (!old.aquariumIds || old.aquariumIds.length === 0) {
+        console.info(`[ReminderStore] Migration: skipping reminder "${old.name}" - no aquariums`)
+        continue
+      }
+
+      // 为每个鱼缸创建独立的提醒
+      for (let j = 0; j < old.aquariumIds.length; j++) {
+        const aquariumId = old.aquariumIds[j]
+
+        // 验证鱼缸是否存在
+        const aquarium = aquariumStore.getAquariumById(aquariumId)
+        if (!aquarium) {
+          console.info(`[ReminderStore] Migration: skipping invalid aquarium ${aquariumId}`)
+          continue
+        }
+
+        const now = new Date().toISOString()
+        const reminder = new UserReminder(
+          newId++,
+          old.typeId,
+          old.icon,
+          old.name,
+          old.enabled,
+          aquariumId,  // 单个鱼缸ID
+          old.frequency,
+          old.times,
+          old.iconColor
+        )
+        reminder.weekDays = old.weekDays || []
+        reminder.advanceMinutes = old.advanceMinutes || 5
+        reminder.repeatCount = old.repeatCount || 1
+        reminder.repeatInterval = old.repeatInterval || 10
+        reminder.notes = old.notes || ''
+        reminder.createdAt = now
+        reminder.updatedAt = now
+        // 转换频率规则
+        reminder.frequencyRule = FrequencyRule.fromLegacyString(old.frequency, aquarium.createdAt || '')
+
+        newReminders.push(reminder)
+        console.info(`[ReminderStore] Migration: created reminder "${old.name}" for aquarium ${aquariumId}`)
+      }
+    }
+
+    this.userReminders = newReminders
+    this.nextReminderId = newId
+
+    // 保存迁移后的数据
+    await this.saveToStorage()
+    console.info(`[ReminderStore] Migration complete: ${newReminders.length} reminders`)
+  }
+
+  // 更新 nextReminderId
+  private updateNextReminderId(): void {
+    let maxId = 0
+    for (let i = 0; i < this.userReminders.length; i++) {
+      if (this.userReminders[i].id > maxId) {
+        maxId = this.userReminders[i].id
+      }
+    }
+    if (maxId >= this.nextReminderId) {
+      this.nextReminderId = maxId + 1
+    }
+  }
+
   // 保存数据到存储
   private async saveToStorage(): Promise<void> {
     if (!this.dataStore) {
@@ -315,26 +471,38 @@ class ReminderStore {
       return
     }
     try {
-      // 保存用户提醒
-      const remindersData: UserReminderStorageData[] = this.userReminders.map((r: UserReminder): UserReminderStorageData => {
+      // 保存用户提醒 - V2 格式
+      const remindersData: UserReminderStorageDataV2[] = this.userReminders.map((r: UserReminder): UserReminderStorageDataV2 => {
         return {
           id: r.id,
           typeId: r.typeId,
           icon: r.icon,
           name: r.name,
           enabled: r.enabled,
-          aquariumIds: r.aquariumIds,
+          aquariumId: r.aquariumId,  // V2: 单个鱼缸ID
           frequency: r.frequency,
+          frequencyRule: {
+            type: r.frequencyRule.type,
+            interval: r.frequencyRule.interval,
+            weekDays: r.frequencyRule.weekDays,
+            monthDay: r.frequencyRule.monthDay,
+            startDate: r.frequencyRule.startDate
+          },
           times: r.times,
           weekDays: r.weekDays,
           advanceMinutes: r.advanceMinutes,
           repeatCount: r.repeatCount,
           repeatInterval: r.repeatInterval,
           notes: r.notes,
-          iconColor: r.iconColor
+          iconColor: r.iconColor,
+          createdAt: r.createdAt,
+          updatedAt: r.updatedAt
         }
       })
       await this.dataStore.put(ReminderStore.KEY_USER_REMINDERS, JSON.stringify(remindersData))
+
+      // 保存数据版本
+      await this.dataStore.put(ReminderStore.KEY_DATA_VERSION, DATA_VERSION)
 
       // 保存下一个ID
       await this.dataStore.put(ReminderStore.KEY_NEXT_ID, this.nextReminderId)
@@ -479,22 +647,13 @@ class ReminderStore {
     let hasChanges = false
 
     // 遍历所有提醒，移除已删除鱼缸的关联
+    // V2: 直接删除关联该鱼缸的提醒（1:1 关系）
     for (let i = this.userReminders.length - 1; i >= 0; i--) {
       const reminder = this.userReminders[i]
-      const idx = reminder.aquariumIds.indexOf(deletedAquariumId)
-
-      if (idx !== -1) {
-        // 从关联列表中移除该鱼缸
-        reminder.aquariumIds.splice(idx, 1)
+      if (reminder.aquariumId === deletedAquariumId) {
+        console.info(`[ReminderStore] Deleting reminder "${reminder.name}" (id=${reminder.id}) - aquarium deleted`)
+        this.userReminders.splice(i, 1)
         hasChanges = true
-
-        // 如果提醒没有关联任何鱼缸了，删除整个提醒
-        if (reminder.aquariumIds.length === 0) {
-          console.info(`[ReminderStore] Deleting reminder "${reminder.name}" (id=${reminder.id}) - no aquariums left`)
-          this.userReminders.splice(i, 1)
-        } else {
-          console.info(`[ReminderStore] Removed aquarium ${deletedAquariumId} from reminder "${reminder.name}"`)
-        }
       }
     }
 
@@ -521,6 +680,9 @@ class ReminderStore {
       console.info(`[ReminderStore] Removed ${keysToDelete.length} completed task records for aquarium ${deletedAquariumId}`)
     }
 
+    // 清除任务缓存
+    taskGenerator.invalidateCache()
+
     if (hasChanges) {
       await this.saveToStorage()
       this.notifyListeners()
@@ -531,46 +693,44 @@ class ReminderStore {
   public async validateAndCleanupAquariums(): Promise<void> {
     let hasChanges = false
 
+    // V2: 直接检查每个提醒的 aquariumId 是否有效
     for (let i = this.userReminders.length - 1; i >= 0; i--) {
       const reminder = this.userReminders[i]
-      const validAquariumIds: number[] = []
 
-      // 检查每个关联的鱼缸是否存在
-      for (let j = 0; j < reminder.aquariumIds.length; j++) {
-        const aquariumId = reminder.aquariumIds[j]
-        const aquarium = aquariumStore.getAquariumById(aquariumId)
-        if (aquarium) {
-          validAquariumIds.push(aquariumId)
-        } else {
-          console.info(`[ReminderStore] Invalid aquarium ${aquariumId} in reminder "${reminder.name}"`)
-          hasChanges = true
-        }
+      // 检查鱼缸是否存在
+      if (reminder.aquariumId <= 0) {
+        console.info(`[ReminderStore] Deleting reminder "${reminder.name}" - no aquarium`)
+        this.userReminders.splice(i, 1)
+        hasChanges = true
+        continue
       }
 
-      // 更新有效的鱼缸ID列表
-      if (validAquariumIds.length !== reminder.aquariumIds.length) {
-        reminder.aquariumIds = validAquariumIds
-
-        // 如果没有有效鱼缸了，删除提醒
-        if (validAquariumIds.length === 0) {
-          console.info(`[ReminderStore] Deleting reminder "${reminder.name}" - all aquariums invalid`)
-          this.userReminders.splice(i, 1)
-        }
+      const aquarium = aquariumStore.getAquariumById(reminder.aquariumId)
+      if (!aquarium) {
+        console.info(`[ReminderStore] Deleting reminder "${reminder.name}" - aquarium ${reminder.aquariumId} invalid`)
+        this.userReminders.splice(i, 1)
+        hasChanges = true
       }
     }
 
     if (hasChanges) {
+      taskGenerator.invalidateCache()
       await this.saveToStorage()
       this.notifyListeners()
     }
   }
 
+  // 获取指定鱼缸的提醒列表（V2 新增）
+  public getRemindersForAquarium(aquariumId: number): UserReminder[] {
+    return this.userReminders.filter((r: UserReminder): boolean => r.aquariumId === aquariumId)
+  }
+
   public enableReminderType(typeId: string, aquariumId?: number): void {
     const type = this.getReminderTypeById(typeId)
     if (type && !this.hasTypeConfigured(typeId)) {
-      const aquariumIds: number[] = aquariumId !== undefined && aquariumId > 0 ? [aquariumId] : []
+      const effectiveAquariumId = aquariumId !== undefined && aquariumId > 0 ? aquariumId : 0
       const newReminder = new UserReminder(
-        0, typeId, type.icon, type.name, true, aquariumIds,
+        0, typeId, type.icon, type.name, true, effectiveAquariumId,
         type.defaultFrequency, [], type.iconColor
       )
       this.addUserReminder(newReminder)
@@ -578,8 +738,8 @@ class ReminderStore {
       const reminder = this.userReminders.find((r: UserReminder) => r.typeId === typeId)
       if (reminder) {
         reminder.enabled = true
-        // 如果指定了水族箱且不在列表中，添加到关联列表
-        if (aquariumId !== undefined && aquariumId > 0 && reminder.aquariumIds.indexOf(aquariumId) === -1) {
+        // V2: 如果指定了水族箱且当前没有关联，更新关联
+        if (aquariumId !== undefined && aquariumId > 0 && reminder.aquariumId !== aquariumId) {
           reminder.aquariumIds.push(aquariumId)
         }
         this.notifyListeners()
@@ -842,7 +1002,7 @@ class ReminderStore {
     return this.generateTasksForDate(tomorrow.getFullYear(), tomorrow.getMonth() + 1, tomorrow.getDate())
   }
 
-  // 根据日期生成 ReminderTask 列表
+  // 根据日期生成 ReminderTask 列表 - V2 版本
   private generateTasksForDate(year: number, month: number, day: number): ReminderTask[] {
     const tasks: ReminderTask[] = []
     const enabledReminders = this.getEnabledReminders()
@@ -854,59 +1014,51 @@ class ReminderStore {
     for (let i = 0; i < enabledReminders.length; i++) {
       const reminder = enabledReminders[i]
 
-      // 跳过没有关联鱼缸的提醒
-      if (reminder.aquariumIds.length === 0) {
-        console.info(`[ReminderStore] Skipping reminder "${reminder.name}" - no aquariums`)
+      // V2: 检查单个鱼缸ID
+      if (reminder.aquariumId <= 0) {
+        console.info(`[ReminderStore] Skipping reminder "${reminder.name}" - no aquarium`)
+        continue
+      }
+
+      const aquarium = aquariumStore.getAquariumById(reminder.aquariumId)
+      if (!aquarium) {
+        console.info(`[ReminderStore] Skipping reminder "${reminder.name}" - invalid aquarium ${reminder.aquariumId}`)
         continue
       }
 
       const isOnDate = this.isReminderOnDate(reminder, year, month, day)
       console.info(`[ReminderStore] Checking reminder: ${reminder.name}, times=${reminder.times.length}, isOnDate=${isOnDate}`)
+
       if (isOnDate) {
-        // 为每个关联的鱼缸生成任务
-        for (let k = 0; k < reminder.aquariumIds.length; k++) {
-          const aquariumId = reminder.aquariumIds[k]
-          const aquarium = aquariumStore.getAquariumById(aquariumId)
+        const aquariumName = aquarium.name
+        const type = this.getReminderTypeById(reminder.typeId)
+        const category = type ? type.category : ''
 
-          // 跳过无效的鱼缸ID
-          if (!aquarium) {
-            console.info(`[ReminderStore] Skipping invalid aquarium ${aquariumId} in reminder "${reminder.name}"`)
-            continue
-          }
+        // 为每个时间点创建任务
+        for (let j = 0; j < reminder.times.length; j++) {
+          const time = reminder.times[j]
+          const description = `${time} · ${aquariumName}`
 
-          const aquariumName = aquarium.name
+          // 生成任务唯一标识
+          const taskKey = this.generateTaskKey(dateStr, reminder.id, time, reminder.aquariumId)
+          const isCompleted = this.completedTasks.has(taskKey)
 
-          // 获取提醒类型的分类
-          const type = this.getReminderTypeById(reminder.typeId)
-          const category = type ? type.category : ''
-
-          // 为每个时间点创建任务
-          for (let j = 0; j < reminder.times.length; j++) {
-            const time = reminder.times[j]
-            const description = `${time} · ${aquariumName}`
-
-            // 生成任务唯一标识
-            const taskKey = this.generateTaskKey(dateStr, reminder.id, time, aquariumId)
-            const isCompleted = this.completedTasks.has(taskKey)
-
-            const task = new ReminderTask(
-              taskId++,
-              reminder.icon,
-              reminder.name,
-              description,
-              reminder.iconColor,
-              isCompleted,
-              false,
-              dateStr,
-              time,
-              aquariumId,
-              aquariumName,
-              category
-            )
-            // 存储 taskKey 用于完成操作
-            task.id = taskId - 1
-            tasks.push(task)
-          }
+          const task = new ReminderTask(
+            taskId++,
+            reminder.icon,
+            reminder.name,
+            description,
+            reminder.iconColor,
+            isCompleted,
+            false,
+            dateStr,
+            time,
+            reminder.aquariumId,
+            aquariumName,
+            category
+          )
+          task.id = taskId - 1
+          tasks.push(task)
         }
       }
     }
@@ -999,7 +1151,7 @@ class ReminderStore {
     return 1 // 默认每天
   }
 
-  // 检查指定日期是否有某个提醒的任务
+  // 检查指定日期是否有某个提醒的任务 - V2 版本
   public isReminderOnDate(reminder: UserReminder, year: number, month: number, day: number): boolean {
     if (!reminder.enabled) {
       console.info(`[ReminderStore] isReminderOnDate: ${reminder.name} is disabled`)
@@ -1013,28 +1165,32 @@ class ReminderStore {
     }
 
     const targetDate = new Date(year, month - 1, day)
+
+    // V2: 优先使用 frequencyRule
+    if (reminder.frequencyRule && reminder.frequencyRule.type) {
+      return this.shouldTriggerOnDateV2(reminder.frequencyRule, targetDate, reminder.aquariumId)
+    }
+
+    // 兼容旧格式
     const frequencyDays = this.getFrequencyDays(reminder.frequency)
 
-    // 获取提醒关联的鱼缸的创建日期作为起始日期
+    // V2: 使用单个 aquariumId
     let startDate: Date
-    if (reminder.aquariumIds.length > 0) {
-      const aquarium = aquariumStore.getAquariumById(reminder.aquariumIds[0])
+    if (reminder.aquariumId > 0) {
+      const aquarium = aquariumStore.getAquariumById(reminder.aquariumId)
       if (aquarium && aquarium.createdAt) {
-        // 使用鱼缸创建日期
         const parts = aquarium.createdAt.split('-')
         startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
-        console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, aquariumId=${reminder.aquariumIds[0]}, createdAt=${aquarium.createdAt}`)
+        console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, aquariumId=${reminder.aquariumId}, createdAt=${aquarium.createdAt}`)
       } else {
-        // 如果没有创建日期，使用今天
         startDate = new Date()
         startDate.setHours(0, 0, 0, 0)
         console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, aquarium has no createdAt, using today`)
       }
     } else {
-      // 没有关联鱼缸，使用今天
       startDate = new Date()
       startDate.setHours(0, 0, 0, 0)
-      console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, no aquariumIds, using today`)
+      console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, no aquariumId, using today`)
     }
 
     // 计算从开始日期到目标日期的天数差
@@ -1053,7 +1209,47 @@ class ReminderStore {
     return result
   }
 
-  // 获取指定日期的所有任务
+  // V2: 使用 FrequencyRule 判断是否触发
+  private shouldTriggerOnDateV2(freq: FrequencyRule, targetDate: Date, aquariumId: number): boolean {
+    switch (freq.type) {
+      case 'daily':
+        return true
+
+      case 'interval':
+        let startDate: Date
+        if (freq.startDate) {
+          const parts = freq.startDate.split('-')
+          startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+        } else if (aquariumId > 0) {
+          const aquarium = aquariumStore.getAquariumById(aquariumId)
+          if (aquarium && aquarium.createdAt) {
+            const parts = aquarium.createdAt.split('-')
+            startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+          } else {
+            startDate = new Date()
+            startDate.setHours(0, 0, 0, 0)
+          }
+        } else {
+          startDate = new Date()
+          startDate.setHours(0, 0, 0, 0)
+        }
+        const diffTime = targetDate.getTime() - startDate.getTime()
+        const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+        return diffDays >= 0 && diffDays % freq.interval === 0
+
+      case 'weekly':
+        const dayOfWeek = targetDate.getDay()
+        return freq.weekDays.indexOf(dayOfWeek) !== -1
+
+      case 'monthly':
+        return targetDate.getDate() === freq.monthDay
+
+      default:
+        return false
+    }
+  }
+
+  // 获取指定日期的所有任务 - V2 版本
   public getTasksForDate(year: number, month: number, day: number): ScheduledTask[] {
     const tasks: ScheduledTask[] = []
     const enabledReminders = this.getEnabledReminders()
@@ -1062,41 +1258,34 @@ class ReminderStore {
     for (let i = 0; i < enabledReminders.length; i++) {
       const reminder = enabledReminders[i]
 
-      // 跳过没有关联鱼缸的提醒
-      if (reminder.aquariumIds.length === 0) {
+      // V2: 检查单个鱼缸ID
+      if (reminder.aquariumId <= 0) {
+        continue
+      }
+
+      const aquarium = aquariumStore.getAquariumById(reminder.aquariumId)
+      if (!aquarium) {
         continue
       }
 
       if (this.isReminderOnDate(reminder, year, month, day)) {
-        // 为每个关联的鱼缸生成任务
-        for (let k = 0; k < reminder.aquariumIds.length; k++) {
-          const aquariumId = reminder.aquariumIds[k]
-          const aquarium = aquariumStore.getAquariumById(aquariumId)
+        const aquariumName = aquarium.name
 
-          // 跳过无效的鱼缸ID
-          if (!aquarium) {
-            continue
-          }
+        // 为每个时间点创建任务
+        for (let j = 0; j < reminder.times.length; j++) {
+          const time = reminder.times[j]
+          const taskKey = this.generateTaskKey(dateStr, reminder.id, time, reminder.aquariumId)
+          const isCompleted = this.completedTasks.has(taskKey)
 
-          const aquariumName = aquarium.name
-
-          // 为每个时间点创建任务
-          for (let j = 0; j < reminder.times.length; j++) {
-            const time = reminder.times[j]
-            // 检查任务是否已完成
-            const taskKey = this.generateTaskKey(dateStr, reminder.id, time, aquariumId)
-            const isCompleted = this.completedTasks.has(taskKey)
-
-            const task = new ScheduledTask(
-              reminder.icon,
-              reminder.name,
-              time,
-              reminder.iconColor,
-              isCompleted,
-              aquariumName
-            )
-            tasks.push(task)
-          }
+          const task = new ScheduledTask(
+            reminder.icon,
+            reminder.name,
+            time,
+            reminder.iconColor,
+            isCompleted,
+            aquariumName
+          )
+          tasks.push(task)
         }
       }
     }
@@ -1159,75 +1348,69 @@ class ReminderStore {
     console.info(`[ReminderStore] 已同步 ${enabledReminders.length} 个提醒到系统`)
   }
 
-  // 同步单个提醒到系统
+  // 同步单个提醒到系统 - V2 版本
   public async syncReminderToSystem(reminder: UserReminder): Promise<void> {
     if (!reminder.enabled || reminder.times.length === 0) {
       return
     }
 
-    // 跳过没有关联鱼缸的提醒
-    if (reminder.aquariumIds.length === 0) {
+    // V2: 检查单个鱼缸ID
+    if (reminder.aquariumId <= 0) {
       return
     }
 
-    // 为每个关联的鱼缸同步提醒
-    for (let k = 0; k < reminder.aquariumIds.length; k++) {
-      const aquariumId = reminder.aquariumIds[k]
-      const aquarium = aquariumStore.getAquariumById(aquariumId)
+    const aquarium = aquariumStore.getAquariumById(reminder.aquariumId)
+    if (!aquarium) {
+      return
+    }
 
-      // 跳过无效的鱼缸
-      if (!aquarium) {
-        continue
-      }
+    const aquariumName = aquarium.name
 
-      const aquariumName = aquarium.name
+    // 为每个时间点创建系统提醒
+    for (let i = 0; i < reminder.times.length; i++) {
+      const time = reminder.times[i]
+      const timeParts = time.split(':')
+      const hour = parseInt(timeParts[0])
+      const minute = parseInt(timeParts[1])
 
-      // 为每个时间点创建系统提醒
-      for (let i = 0; i < reminder.times.length; i++) {
-        const time = reminder.times[i]
-        const timeParts = time.split(':')
-        const hour = parseInt(timeParts[0])
-        const minute = parseInt(timeParts[1])
+      const reminderId = `${reminder.id}_${time}_${reminder.aquariumId}`
+      const content = `${aquariumName} - ${time}`
 
-        const reminderId = `${reminder.id}_${time}_${aquariumId}`
-        const content = `${aquariumName} - ${time}`
-
-        // 每天重复的提醒使用闹钟类型
-        if (systemReminderService.isDailyReminder(reminder.frequency)) {
-          await systemReminderService.publishAlarmReminder({
-            id: reminderId,
-            title: reminder.name,
-            content: content,
-            hour: hour,
-            minute: minute,
-            daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
-            enabled: true
-          })
-        } else {
-          // 非每天的提醒，计算下一次触发日期
-          const nextDate = this.getNextReminderDate(reminder)
-          if (nextDate) {
-            await systemReminderService.publishCalendarReminder(
-              reminderId,
-              reminder.name,
-              content,
-              nextDate.getFullYear(),
-              nextDate.getMonth() + 1,
-              nextDate.getDate(),
-              hour,
-              minute
-            )
-          }
+      // 每天重复的提醒使用闹钟类型
+      if (systemReminderService.isDailyReminder(reminder.frequency)) {
+        await systemReminderService.publishAlarmReminder({
+          id: reminderId,
+          title: reminder.name,
+          content: content,
+          hour: hour,
+          minute: minute,
+          daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
+          enabled: true
+        })
+      } else {
+        // 非每天的提醒，计算下一次触发日期
+        const nextDate = this.getNextReminderDate(reminder)
+        if (nextDate) {
+          await systemReminderService.publishCalendarReminder(
+            reminderId,
+            reminder.name,
+            content,
+            nextDate.getFullYear(),
+            nextDate.getMonth() + 1,
+            nextDate.getDate(),
+            hour,
+            minute
+          )
         }
       }
     }
   }
 
-  // 取消提醒的系统通知
+  // 取消提醒的系统通知 - V2 版本
   public async cancelReminderFromSystem(reminder: UserReminder): Promise<void> {
     for (let i = 0; i < reminder.times.length; i++) {
       const time = reminder.times[i]
-      const reminderId = `${reminder.id}_${time}_${reminder.aquariumIds.join('-')}`
+      const reminderId = `${reminder.id}_${time}_${reminder.aquariumId}`
       await systemReminderService.cancelReminder(reminderId)
     }
   }

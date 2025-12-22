@@ -1736,7 +1736,7 @@ export struct ReminderPage {
     }
   }
 
-  // 添加新提醒到临时状态
+  // 添加新提醒到临时状态 - V2 版本
   addPendingReminder(typeId: string): void {
     const type = reminderStore.getReminderTypeById(typeId)
     if (!type) {
@@ -1746,9 +1746,9 @@ export struct ReminderPage {
 
     console.info(`[ReminderPage] addPendingReminder: typeId=${typeId}, selectedAquariumId=${this.selectedAquariumId}`)
 
-    // 检查是否已存在该类型的提醒（针对当前水族箱）
+    // V2: 检查是否已存在该类型的提醒（针对当前水族箱）
     const existing = this.pendingReminders.find((r: UserReminder): boolean =>
-      r.typeId === typeId && r.aquariumIds.indexOf(this.selectedAquariumId) !== -1
+      r.typeId === typeId && r.aquariumId === this.selectedAquariumId
     )
     if (existing) {
       existing.enabled = true
@@ -1760,7 +1760,8 @@ export struct ReminderPage {
 
     // 创建新的临时提醒，设置默认时间
     const newId = this.getNextPendingReminderId()
-    const aquariumIds: number[] = this.selectedAquariumId > 0 ? [this.selectedAquariumId] : []
+    // V2: 使用单个 aquariumId
+    const aquariumId = this.selectedAquariumId > 0 ? this.selectedAquariumId : 0
     // 根据提醒类型设置默认时间
     let defaultTimes: string[] = ['08:00']
     if (typeId === 'feeding') {
@@ -1771,12 +1772,12 @@ export struct ReminderPage {
       defaultTimes = ['10:00'] // 维护类默认上午
     }
     const newReminder = new UserReminder(
-      newId, typeId, type.icon, type.name, true, aquariumIds,
+      newId, typeId, type.icon, type.name, true, aquariumId,
       type.defaultFrequency, defaultTimes, type.iconColor
     )
     this.pendingReminders = [...this.pendingReminders, newReminder]
     this.hasUnsavedChanges = true
-    console.info(`[ReminderPage] addPendingReminder: created new reminder id=${newId}, name=${type.name}, aquariumIds=${JSON.stringify(aquariumIds)}, times=${JSON.stringify(defaultTimes)}`)
+    console.info(`[ReminderPage] addPendingReminder: created new reminder id=${newId}, name=${type.name}, aquariumId=${aquariumId}, times=${JSON.stringify(defaultTimes)}`)
   }
 
   // 获取下一个临时提醒ID
@@ -1869,11 +1870,12 @@ export struct ReminderPage {
     }
   }
 
+  // V2: 使用 aquariumId 替代 aquariumIds
   getUnenabledReminderTypes(): ReminderType[] {
     return this.reminderTypes.filter((type: ReminderType) => {
       // 检查当前选中的鱼缸是否已经配置了该类型的提醒
       const existingForAquarium = this.pendingReminders.find((r: UserReminder): boolean =>
-        r.typeId === type.id && r.aquariumIds.indexOf(this.selectedAquariumId) !== -1 && r.enabled
+        r.typeId === type.id && r.aquariumId === this.selectedAquariumId && r.enabled
       )
       return existingForAquarium === undefined
     })
@@ -2098,6 +2100,7 @@ export struct ReminderPage {
     .padding({ left: 16, right: 16, top: 24 })
   }
 
+  // V2: 使用 aquariumId 替代 aquariumIds
   getRemindersByCategory(category: string): UserReminder[] {
     console.info(`[ReminderPage] getRemindersByCategory: category=${category}, selectedAquariumId=${this.selectedAquariumId}, pendingReminders.length=${this.pendingReminders.length}`)
     const result = this.pendingReminders.filter((r: UserReminder) => {
@@ -2105,15 +2108,14 @@ export struct ReminderPage {
       if (type === undefined || type.category !== category) {
         return false
       }
-      // 只显示关联了当前选中水族箱的提醒
-      // 不再显示没有关联任何水族箱的提醒（这些应该被清理掉）
-      if (r.aquariumIds.length === 0) {
-        console.info(`[ReminderPage] getRemindersByCategory: ${r.name} has no aquariumIds, skipping`)
+      // V2: 检查单个 aquariumId
+      if (r.aquariumId <= 0) {
+        console.info(`[ReminderPage] getRemindersByCategory: ${r.name} has no aquariumId, skipping`)
         return false
       }
-      // 如果提醒关联了特定水族箱，只在选中该水族箱时显示
-      const match = r.aquariumIds.indexOf(this.selectedAquariumId) !== -1
-      console.info(`[ReminderPage] getRemindersByCategory: ${r.name}, aquariumIds=${JSON.stringify(r.aquariumIds)}, match=${match}`)
+      // 只在选中该水族箱时显示
+      const match = r.aquariumId === this.selectedAquariumId
+      console.info(`[ReminderPage] getRemindersByCategory: ${r.name}, aquariumId=${r.aquariumId}, match=${match}`)
       return match
     })
     console.info(`[ReminderPage] getRemindersByCategory: result.length=${result.length}`)
