@@ -2,6 +2,7 @@ import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.Ab
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { aquariumStore } from '../model/AquariumModel';
+import { reminderStore } from '../model/ReminderModel';
 
 const DOMAIN = 0x0000;
 
@@ -14,8 +15,18 @@ export default class EntryAbility extends UIAbility {
     }
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
 
-    // 初始化数据持久化存储
-    aquariumStore.initStorage(this.context);
+    // 初始化数据持久化存储（异步，但不阻塞启动）
+    this.initStorages();
+  }
+
+  private async initStorages(): Promise<void> {
+    try {
+      await aquariumStore.initStorage(this.context);
+      await reminderStore.initStorage(this.context);
+      hilog.info(DOMAIN, 'testTag', 'All storages initialized');
+    } catch (err) {
+      hilog.error(DOMAIN, 'testTag', 'Failed to init storages: %{public}s', JSON.stringify(err));
+    }
   }
 
   onDestroy(): void {

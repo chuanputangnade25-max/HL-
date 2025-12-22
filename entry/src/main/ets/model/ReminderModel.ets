@@ -1,6 +1,8 @@
 // 提醒数据模型
 import { aquariumStore } from './AquariumModel'
 import { systemReminderService } from '../service/SystemReminderService'
+import { preferences } from '@kit.ArkData'
+import { common } from '@kit.AbilityKit'
 
 // 计划任务（用于日程显示）
 export class ScheduledTask {
@@ -182,6 +184,24 @@ export class TempTask {
   }
 }
 
+// 用于存储的数据接口
+interface UserReminderStorageData {
+  id: number
+  typeId: string
+  icon: string
+  name: string
+  enabled: boolean
+  aquariumIds: number[]
+  frequency: string
+  times: string[]
+  weekDays: number[]
+  advanceMinutes: number
+  repeatCount: number
+  repeatInterval: number
+  notes: string
+  iconColor: string
+}
+
 // 全局提醒数据存储
 class ReminderStore {
   private static instance: ReminderStore
@@ -194,6 +214,13 @@ class ReminderStore {
   private nextTaskId: number = 1
   private nextTempTaskId: number = 1
   private listeners: (() => void)[] = []
+  // 持久化存储
+  private dataStore: preferences.Preferences | null = null
+  private isInitialized: boolean = false
+  private static readonly STORE_NAME = 'reminder_store'
+  private static readonly KEY_USER_REMINDERS = 'user_reminders'
+  private static readonly KEY_NEXT_ID = 'next_reminder_id'
+  private static readonly KEY_COMPLETED_TASKS = 'completed_tasks'
 
   private constructor() {
     this.initData()
@@ -204,6 +231,126 @@ class ReminderStore {
       ReminderStore.instance = new ReminderStore()
     }
     return ReminderStore.instance
+  }
+
+  // 初始化持久化存储
+  public async initStorage(context: common.UIAbilityContext): Promise<void> {
+    if (this.isInitialized) {
+      return
+    }
+    try {
+      this.dataStore = await preferences.getPreferences(context, ReminderStore.STORE_NAME)
+      await this.loadFromStorage()
+      this.isInitialized = true
+      console.info('[ReminderStore] Storage initialized')
+      // 通知监听器数据已加载
+      this.notifyListeners()
+    } catch (err) {
+      console.error('[ReminderStore] Failed to init storage', err)
+    }
+  }
+
+  // 从存储加载数据
+  private async loadFromStorage(): Promise<void> {
+    if (!this.dataStore) {
+      return
+    }
+    try {
+      // 加载用户提醒
+      const remindersJson = await this.dataStore.get(ReminderStore.KEY_USER_REMINDERS, '') as string
+      console.info(`[ReminderStore] loadFromStorage: remindersJson length=${remindersJson ? remindersJson.length : 0}`)
+      if (remindersJson && remindersJson.length > 0) {
+        const parsed = JSON.parse(remindersJson) as UserReminderStorageData[]
+        this.userReminders = parsed.map((obj: UserReminderStorageData): UserReminder => {
+          const reminder = new UserReminder(
+            obj.id, obj.typeId, obj.icon, obj.name, obj.enabled,
+            obj.aquariumIds, obj.frequency, obj.times, obj.iconColor
+          )
+          reminder.weekDays = obj.weekDays || []
+          reminder.advanceMinutes = obj.advanceMinutes || 5
+          reminder.repeatCount = obj.repeatCount || 1
+          reminder.repeatInterval = obj.repeatInterval || 10
+          reminder.notes = obj.notes || ''
+          return reminder
+        })
+        // 更新 nextReminderId 为最大ID + 1
+        let maxId = 0
+        for (let i = 0; i < this.userReminders.length; i++) {
+          if (this.userReminders[i].id > maxId) {
+            maxId = this.userReminders[i].id
+          }
+        }
+        if (maxId >= this.nextReminderId) {
+          this.nextReminderId = maxId + 1
+        }
+      }
+
+      // 加载下一个ID
+      const nextId = await this.dataStore.get(ReminderStore.KEY_NEXT_ID, 0) as number
+      if (nextId > this.nextReminderId) {
+        this.nextReminderId = nextId
+      }
+
+      // 加载已完成任务记录
+      const completedJson = await this.dataStore.get(ReminderStore.KEY_COMPLETED_TASKS, '') as string
+      if (completedJson && completedJson.length > 0) {
+        const parsed = JSON.parse(completedJson) as TaskCompletionRecord[]
+        this.completedTasks.clear()
+        for (let i = 0; i < parsed.length; i++) {
+          const record = parsed[i]
+          this.completedTasks.set(record.taskKey, record)
+        }
+      }
+
+      console.info(`[ReminderStore] Loaded ${this.userReminders.length} reminders from storage, nextReminderId=${this.nextReminderId}`)
+    } catch (err) {
+      console.error('[ReminderStore] Failed to load from storage', err)
+    }
+  }
+
+  // 保存数据到存储
+  private async saveToStorage(): Promise<void> {
+    if (!this.dataStore) {
+      console.info('[ReminderStore] saveToStorage: dataStore not initialized, skipping')
+      return
+    }
+    try {
+      // 保存用户提醒
+      const remindersData: UserReminderStorageData[] = this.userReminders.map((r: UserReminder): UserReminderStorageData => {
+        return {
+          id: r.id,
+          typeId: r.typeId,
+          icon: r.icon,
+          name: r.name,
+          enabled: r.enabled,
+          aquariumIds: r.aquariumIds,
+          frequency: r.frequency,
+          times: r.times,
+          weekDays: r.weekDays,
+          advanceMinutes: r.advanceMinutes,
+          repeatCount: r.repeatCount,
+          repeatInterval: r.repeatInterval,
+          notes: r.notes,
+          iconColor: r.iconColor
+        }
+      })
+      await this.dataStore.put(ReminderStore.KEY_USER_REMINDERS, JSON.stringify(remindersData))
+
+      // 保存下一个ID
+      await this.dataStore.put(ReminderStore.KEY_NEXT_ID, this.nextReminderId)
+
+      // 保存已完成任务记录
+      const completedRecords: TaskCompletionRecord[] = []
+      this.completedTasks.forEach((value: TaskCompletionRecord) => {
+        completedRecords.push(value)
+      })
+      await this.dataStore.put(ReminderStore.KEY_COMPLETED_TASKS, JSON.stringify(completedRecords))
+
+      await this.dataStore.flush()
+      console.info(`[ReminderStore] Data saved to storage: ${this.userReminders.length} reminders`)
+    } catch (err) {
+      console.error('[ReminderStore] Failed to save to storage', err)
+    }
   }
 
   private initData(): void {
@@ -297,30 +444,38 @@ class ReminderStore {
     return this.userReminders.some((r: UserReminder) => r.typeId === typeId)
   }
 
-  public addUserReminder(reminder: UserReminder): void {
+  public async addUserReminder(reminder: UserReminder): Promise<void> {
     reminder.id = this.nextReminderId++
     this.userReminders.push(reminder)
+    console.info(`[ReminderStore] addUserReminder: id=${reminder.id}, name=${reminder.name}, times=${JSON.stringify(reminder.times)}, aquariumIds=${JSON.stringify(reminder.aquariumIds)}, total=${this.userReminders.length}`)
+    await this.saveToStorage()
     this.notifyListeners()
   }
 
-  public updateUserReminder(id: number, reminder: UserReminder): void {
+  public async updateUserReminder(id: number, reminder: UserReminder): Promise<void> {
     const index = this.userReminders.findIndex((r: UserReminder) => r.id === id)
     if (index !== -1) {
       this.userReminders[index] = reminder
+      console.info(`[ReminderStore] updateUserReminder: id=${id}, name=${reminder.name}, times=${JSON.stringify(reminder.times)}, aquariumIds=${JSON.stringify(reminder.aquariumIds)}`)
+      await this.saveToStorage()
       this.notifyListeners()
+    } else {
+      console.info(`[ReminderStore] updateUserReminder: reminder id=${id} not found`)
     }
   }
 
-  public toggleReminderEnabled(id: number): void {
+  public async toggleReminderEnabled(id: number): Promise<void> {
     const reminder = this.userReminders.find((r: UserReminder) => r.id === id)
     if (reminder) {
       reminder.enabled = !reminder.enabled
+      await this.saveToStorage()
       this.notifyListeners()
     }
   }
 
-  public deleteUserReminder(id: number): void {
+  public async deleteUserReminder(id: number): Promise<void> {
     this.userReminders = this.userReminders.filter((r: UserReminder) => r.id !== id)
+    await this.saveToStorage()
     this.notifyListeners()
   }
 
@@ -604,9 +759,13 @@ class ReminderStore {
     let taskId = 1000
     const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`
 
+    console.info(`[ReminderStore] generateTasksForDate: ${dateStr}, enabledReminders=${enabledReminders.length}`)
+
     for (let i = 0; i < enabledReminders.length; i++) {
       const reminder = enabledReminders[i]
-      if (this.isReminderOnDate(reminder, year, month, day)) {
+      const isOnDate = this.isReminderOnDate(reminder, year, month, day)
+      console.info(`[ReminderStore] Checking reminder: ${reminder.name}, times=${reminder.times.length}, isOnDate=${isOnDate}`)
+      if (isOnDate) {
         // 获取鱼缸名称
         let aquariumName = '所有鱼缸'
         let aquariumId = 0
@@ -673,6 +832,7 @@ class ReminderStore {
 
     const record = new TaskCompletionRecord(taskKey, completedAt, reminderId, date, time, aquariumId)
     this.completedTasks.set(taskKey, record)
+    this.saveToStorage()
     this.notifyListeners()
   }
 
@@ -691,6 +851,7 @@ class ReminderStore {
       const now = new Date()
       const record = new TaskCompletionRecord(taskKey, now.toISOString(), 0, task.dueDate, task.dueTime, task.aquariumId)
       this.completedTasks.set(taskKey, record)
+      this.saveToStorage()
       this.notifyListeners()
     }
   }
@@ -708,6 +869,7 @@ class ReminderStore {
       const taskKey = `${task.dueDate}_${task.title}_${task.dueTime}_${task.aquariumId}`
       this.completedTasks.delete(taskKey)
     }
+    this.saveToStorage()
     this.notifyListeners()
   }
 
@@ -739,7 +901,16 @@ class ReminderStore {
 
   // 检查指定日期是否有某个提醒的任务
   public isReminderOnDate(reminder: UserReminder, year: number, month: number, day: number): boolean {
-    if (!reminder.enabled) return false
+    if (!reminder.enabled) {
+      console.info(`[ReminderStore] isReminderOnDate: ${reminder.name} is disabled`)
+      return false
+    }
+
+    // 如果没有设置时间，返回false
+    if (reminder.times.length === 0) {
+      console.info(`[ReminderStore] isReminderOnDate: ${reminder.name} has no times`)
+      return false
+    }
 
     const targetDate = new Date(year, month - 1, day)
     const frequencyDays = this.getFrequencyDays(reminder.frequency)
@@ -752,15 +923,18 @@ class ReminderStore {
         // 使用鱼缸创建日期
         const parts = aquarium.createdAt.split('-')
         startDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+        console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, aquariumId=${reminder.aquariumIds[0]}, createdAt=${aquarium.createdAt}`)
       } else {
         // 如果没有创建日期，使用今天
         startDate = new Date()
         startDate.setHours(0, 0, 0, 0)
+        console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, aquarium has no createdAt, using today`)
       }
     } else {
       // 没有关联鱼缸，使用今天
       startDate = new Date()
       startDate.setHours(0, 0, 0, 0)
+      console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, no aquariumIds, using today`)
     }
 
     // 计算从开始日期到目标日期的天数差
@@ -768,10 +942,15 @@ class ReminderStore {
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
 
     // 如果目标日期在开始日期之前，返回false
-    if (diffDays < 0) return false
+    if (diffDays < 0) {
+      console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, diffDays=${diffDays} < 0, return false`)
+      return false
+    }
 
     // 检查是否是频率的整数倍
-    return diffDays % frequencyDays === 0
+    const result = diffDays % frequencyDays === 0
+    console.info(`[ReminderStore] isReminderOnDate: ${reminder.name}, diffDays=${diffDays}, frequencyDays=${frequencyDays}, result=${result}`)
+    return result
   }
 
   // 获取指定日期的所有任务

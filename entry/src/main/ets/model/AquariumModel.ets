@@ -187,8 +187,8 @@ class AquariumStore {
     const now = new Date()
     const todayStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
 
-    // 初始化示例水族箱数据 - 只保留书房草缸
-    const aquarium1 = new AquariumData(1, '书房草缸', '120L', 25, '25°C', '优秀', '#36e27b', '草缸')
+    // 初始化示例水族箱数据 - 样品鱼缸
+    const aquarium1 = new AquariumData(1, '样品鱼缸', '120L', 25, '26°C', '优秀', '#36e27b', '草缸')
     aquarium1.filterType = '滤筒'
     aquarium1.locationNotes = '书房窗边'
     aquarium1.coverImage = 'resource://app.media.OIP'  // 默认封面图片

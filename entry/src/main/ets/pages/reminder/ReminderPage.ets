@@ -56,8 +56,12 @@ class TaskSubItem {
   }
 }
 
+@Entry
 @Component
 export struct ReminderPage {
+  // 从父组件传入的参数（用于 Tab 嵌入场景）
+  @Prop initialTab: number = 0
+  @Prop initialAquariumId: number = -1
   @State currentTab: number = 0
   @State overdueTasks: ReminderTask[] = []
   @State upcomingTasks: ReminderTask[] = []  // 即将待办（1小时内）
@@ -101,15 +105,42 @@ export struct ReminderPage {
   @State quickAddSelectedAquarium: number = -1
 
   aboutToAppear(): void {
+    // 优先使用路由参数（独立页面场景）
+    const params = router.getParams() as Record<string, number>
+    console.info(`[ReminderPage] aboutToAppear: params=${JSON.stringify(params)}, initialTab=${this.initialTab}, initialAquariumId=${this.initialAquariumId}`)
+    if (params) {
+      // 设置初始标签页
+      if (params.tab !== undefined) {
+        this.currentTab = params.tab
+        console.info(`[ReminderPage] aboutToAppear: set currentTab=${params.tab} from router`)
+      }
+      // 设置选中的鱼缸
+      if (params.aquariumId !== undefined && params.aquariumId > 0) {
+        this.selectedAquariumId = params.aquariumId
+        console.info(`[ReminderPage] aboutToAppear: set selectedAquariumId=${params.aquariumId} from router`)
+      }
+    }
+    // 如果路由参数没有设置，使用 @Prop 传入的参数（Tab 嵌入场景）
+    if (this.currentTab === 0 && this.initialTab > 0) {
+      this.currentTab = this.initialTab
+      console.info(`[ReminderPage] aboutToAppear: set currentTab=${this.initialTab} from prop`)
+    }
+    if (this.selectedAquariumId === -1 && this.initialAquariumId > 0) {
+      this.selectedAquariumId = this.initialAquariumId
+      console.info(`[ReminderPage] aboutToAppear: set selectedAquariumId=${this.initialAquariumId} from prop`)
+    }
+
     this.loadData()
     const now = new Date()
     this.currentYear = now.getFullYear()
     this.currentMonth = now.getMonth() + 1
     this.selectedDay = now.getDate()
-    // 默认选择第一个水族箱
+    // 默认选择第一个水族箱（如果没有从参数传入）
     if (this.aquariums.length > 0 && this.selectedAquariumId === -1) {
       this.selectedAquariumId = this.aquariums[0].id
+      console.info(`[ReminderPage] aboutToAppear: default selectedAquariumId=${this.selectedAquariumId}`)
     }
+    console.info(`[ReminderPage] aboutToAppear: final selectedAquariumId=${this.selectedAquariumId}, aquariums.length=${this.aquariums.length}`)
     reminderStore.addListener((): void => this.loadData())
     aquariumStore.addListener((): void => {
       this.aquariums = aquariumStore.getAquariums()
@@ -137,12 +168,18 @@ export struct ReminderPage {
     this.aquariums = aquariumStore.getAquariums()
     // 更新Select选项
     this.updateAquariumSelectOptions()
-    // 初始化临时状态（深拷贝）
-    this.initPendingReminders()
+    // 只在没有未保存更改时才初始化临时状态，避免丢失用户刚添加的提醒
+    console.info(`[ReminderPage] loadData: hasUnsavedChanges=${this.hasUnsavedChanges}, will init=${!this.hasUnsavedChanges}`)
+    if (!this.hasUnsavedChanges) {
+      this.initPendingReminders()
+    } else {
+      console.info(`[ReminderPage] loadData: skipping initPendingReminders to preserve pending changes, pendingReminders.length=${this.pendingReminders.length}`)
+    }
   }
 
   // 初始化临时提醒状态（深拷贝）
   initPendingReminders(): void {
+    console.info(`[ReminderPage] initPendingReminders: allReminders.length=${this.allReminders.length}`)
     this.pendingReminders = this.allReminders.map((r: UserReminder): UserReminder => {
       const copy = new UserReminder(
         r.id, r.typeId, r.icon, r.name, r.enabled,
@@ -156,6 +193,7 @@ export struct ReminderPage {
       return copy
     })
     this.hasUnsavedChanges = false
+    console.info(`[ReminderPage] initPendingReminders: pendingReminders.length=${this.pendingReminders.length}`)
   }
 
   updateAquariumSelectOptions(): void {
@@ -1650,24 +1688,28 @@ export struct ReminderPage {
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 16, bottom: 32 })
-    .onClick(() => {
-      // 保存临时状态到 store
-      this.saveAllPendingChanges()
+    .onClick(async () => {
+      // 保存临时状态到 store（等待保存完成）
+      await this.saveAllPendingChanges()
       // 切换到今日标签页
       this.currentTab = 0
     })
   }
 
   // 保存所有临时更改到 store
-  saveAllPendingChanges(): void {
+  async saveAllPendingChanges(): Promise<void> {
+    console.info(`[ReminderPage] saveAllPendingChanges: ${this.pendingReminders.length} reminders, selectedAquariumId=${this.selectedAquariumId}`)
     for (let i = 0; i < this.pendingReminders.length; i++) {
       const pending = this.pendingReminders[i]
+      console.info(`[ReminderPage] Processing reminder: id=${pending.id}, name=${pending.name}, enabled=${pending.enabled}, times=${JSON.stringify(pending.times)}, aquariumIds=${JSON.stringify(pending.aquariumIds)}, frequency=${pending.frequency}`)
       // 如果是新添加的提醒（ID >= 1000），需要添加到 store
       if (pending.id >= 1000) {
         pending.id = 0 // 重置ID，让 store 分配新ID
-        reminderStore.addUserReminder(pending)
+        await reminderStore.addUserReminder(pending)
+        console.info(`[ReminderPage] Added new reminder: ${pending.name}`)
       } else {
-        reminderStore.updateUserReminder(pending.id, pending)
+        await reminderStore.updateUserReminder(pending.id, pending)
+        console.info(`[ReminderPage] Updated reminder: ${pending.name}`)
       }
     }
     this.hasUnsavedChanges = false
@@ -1675,6 +1717,7 @@ export struct ReminderPage {
     reminderStore.syncAllRemindersToSystem()
     // 重新加载数据
     this.loadData()
+    console.info(`[ReminderPage] After loadData: enabledReminders=${this.enabledReminders.length}, allReminders=${this.allReminders.length}`)
   }
 
   // 切换临时提醒的启用状态
@@ -1691,7 +1734,12 @@ export struct ReminderPage {
   // 添加新提醒到临时状态
   addPendingReminder(typeId: string): void {
     const type = reminderStore.getReminderTypeById(typeId)
-    if (!type) return
+    if (!type) {
+      console.info(`[ReminderPage] addPendingReminder: type not found for ${typeId}`)
+      return
+    }
+
+    console.info(`[ReminderPage] addPendingReminder: typeId=${typeId}, selectedAquariumId=${this.selectedAquariumId}`)
 
     // 检查是否已存在该类型的提醒（针对当前水族箱）
     const existing = this.pendingReminders.find((r: UserReminder): boolean =>
@@ -1701,18 +1749,29 @@ export struct ReminderPage {
       existing.enabled = true
       this.hasUnsavedChanges = true
       this.pendingReminders = [...this.pendingReminders]
+      console.info(`[ReminderPage] addPendingReminder: enabled existing reminder ${existing.name}`)
       return
     }
 
-    // 创建新的临时提醒
+    // 创建新的临时提醒，设置默认时间
     const newId = this.getNextPendingReminderId()
     const aquariumIds: number[] = this.selectedAquariumId > 0 ? [this.selectedAquariumId] : []
+    // 根据提醒类型设置默认时间
+    let defaultTimes: string[] = ['08:00']
+    if (typeId === 'feeding') {
+      defaultTimes = ['08:00', '18:00'] // 喂食默认早晚两次
+    } else if (typeId === 'light') {
+      defaultTimes = ['07:00', '21:00'] // 灯光默认早开晚关
+    } else if (typeId === 'water_change' || typeId === 'clean_glass' || typeId === 'trim_plants') {
+      defaultTimes = ['10:00'] // 维护类默认上午
+    }
     const newReminder = new UserReminder(
       newId, typeId, type.icon, type.name, true, aquariumIds,
-      type.defaultFrequency, [], type.iconColor
+      type.defaultFrequency, defaultTimes, type.iconColor
     )
     this.pendingReminders = [...this.pendingReminders, newReminder]
     this.hasUnsavedChanges = true
+    console.info(`[ReminderPage] addPendingReminder: created new reminder id=${newId}, name=${type.name}, aquariumIds=${JSON.stringify(aquariumIds)}, times=${JSON.stringify(defaultTimes)}`)
   }
 
   // 获取下一个临时提醒ID
@@ -1807,7 +1866,11 @@ export struct ReminderPage {
 
   getUnenabledReminderTypes(): ReminderType[] {
     return this.reminderTypes.filter((type: ReminderType) => {
-      return !reminderStore.hasTypeConfigured(type.id) || !reminderStore.isTypeEnabled(type.id)
+      // 检查当前选中的鱼缸是否已经配置了该类型的提醒
+      const existingForAquarium = this.pendingReminders.find((r: UserReminder): boolean =>
+        r.typeId === type.id && r.aquariumIds.indexOf(this.selectedAquariumId) !== -1 && r.enabled
+      )
+      return existingForAquarium === undefined
     })
   }
 
@@ -2031,18 +2094,24 @@ export struct ReminderPage {
   }
 
   getRemindersByCategory(category: string): UserReminder[] {
-    return this.pendingReminders.filter((r: UserReminder) => {
+    console.info(`[ReminderPage] getRemindersByCategory: category=${category}, selectedAquariumId=${this.selectedAquariumId}, pendingReminders.length=${this.pendingReminders.length}`)
+    const result = this.pendingReminders.filter((r: UserReminder) => {
       const type = reminderStore.getReminderTypeById(r.typeId)
       if (type === undefined || type.category !== category) {
         return false
       }
       // 如果提醒没有关联任何水族箱，则显示在所有水族箱下
       if (r.aquariumIds.length === 0) {
+        console.info(`[ReminderPage] getRemindersByCategory: ${r.name} has no aquariumIds, showing for all`)
         return true
       }
       // 如果提醒关联了特定水族箱，只在选中该水族箱时显示
-      return r.aquariumIds.indexOf(this.selectedAquariumId) !== -1
+      const match = r.aquariumIds.indexOf(this.selectedAquariumId) !== -1
+      console.info(`[ReminderPage] getRemindersByCategory: ${r.name}, aquariumIds=${JSON.stringify(r.aquariumIds)}, match=${match}`)
+      return match
     })
+    console.info(`[ReminderPage] getRemindersByCategory: result.length=${result.length}`)
+    return result
   }
 
   @Builder

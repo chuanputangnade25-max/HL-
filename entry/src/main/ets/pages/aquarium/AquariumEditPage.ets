@@ -1195,11 +1195,12 @@ struct AquariumEditPage {
               value: '去设置',
               fontColor: '#36e27b',
               action: () => {
-                // 跳转到提醒设置页面，传递鱼缸ID
+                // 跳转到主页的提醒标签页，传递参数
                 router.replaceUrl({
-                  url: 'pages/reminder/ReminderPage',
+                  url: 'pages/Index',
                   params: {
-                    tab: 2, // 设置标签页
+                    tabIndex: 2, // 提醒标签页
+                    reminderTab: 2, // 设置子标签页
                     aquariumId: createdAquarium.id
                   }
                 })

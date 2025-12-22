@@ -3,7 +3,7 @@ import { HomePage } from './home/HomePage'
 import { EncyclopediaPage } from './encyclopedia/EncyclopediaPage'
 import { ReminderPage } from './reminder/ReminderPage'
 import { ProfilePage } from './profile/ProfilePage'
-import { curves } from '@kit.ArkUI'
+import { curves, router } from '@kit.ArkUI'
 
 @Entry
 @Component
@@ -12,6 +12,25 @@ struct Index {
   @State refreshKey: number = 0
   // Tab向上弹跳的偏移量
   @State tabOffsets: number[] = [0, 0, 0, 0]
+  // 传递给 ReminderPage 的参数
+  @State reminderAquariumId: number = -1
+  @State reminderTab: number = 0
+
+  aboutToAppear(): void {
+    // 接收路由参数
+    const params = router.getParams() as Record<string, number>
+    if (params) {
+      if (params.tabIndex !== undefined) {
+        this.currentIndex = params.tabIndex
+      }
+      if (params.reminderTab !== undefined) {
+        this.reminderTab = params.reminderTab
+      }
+      if (params.aquariumId !== undefined) {
+        this.reminderAquariumId = params.aquariumId
+      }
+    }
+  }
 
   onPageShow() {
     // 页面显示时触发刷新
@@ -61,7 +80,7 @@ struct Index {
         .tabBar(this.TabBarItem('百科', $r('app.media.ic_book'), 1))
 
         TabContent() {
-          ReminderPage()
+          ReminderPage({ initialTab: this.reminderTab, initialAquariumId: this.reminderAquariumId })
         }
         .tabBar(this.TabBarItem('提醒', $r('app.media.ic_bell'), 2))
 

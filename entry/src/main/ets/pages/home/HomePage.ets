@@ -5,6 +5,7 @@ import { AquariumData, aquariumStore } from '../../model/AquariumModel'
 import { ReminderTask, TempTask, reminderStore } from '../../model/ReminderModel'
 import { bleManager, ConnectionState } from '../../services/BleManager'
 import { BluetoothIcon } from '../../components/BluetoothIcon'
+import { ActivityLog, activityLogStore } from '../../model/ActivityLogModel'
 
 @Component
 export struct HomePage {
@@ -20,6 +21,8 @@ export struct HomePage {
   // 蓝牙连接状态
   @State bleConnectionState: ConnectionState = 'disconnected'
   @State connectedDeviceMac: string | null = null
+  // 最近活动日志
+  @State recentActivityLogs: ActivityLog[] = []
   private listener: () => void = () => {}
   private reminderListener: () => void = () => {}
   private bleStateListener: (state: ConnectionState) => void = () => {}
@@ -69,6 +72,7 @@ export struct HomePage {
     this.aquariums = [...aquariumStore.getAquariums()]
     this.upcomingTasks = reminderStore.getUpcomingTasks()
     this.upcomingTempTasks = reminderStore.getUpcomingTempTasks()
+    this.recentActivityLogs = activityLogStore.getRecentLogs(3)
   }
 
   // 获取即将待办临时任务的描述
@@ -722,41 +726,86 @@ export struct HomePage {
         .width('100%')
         .margin({ bottom: 16 })
 
-      this.ActivityItem('💧', '换水记录', '热带社区缸 • 20%', '10:00', '#3b82f6')
-      this.ActivityItem('🐟', '喂食斗鱼缸', '颗粒饲料 • 手动记录', '昨天', '#36e27b')
-      this.ActivityItem('📝', '备注更新', '添加施肥提醒', '2天前', '#a855f7')
+      if (this.recentActivityLogs.length > 0) {
+        ForEach(this.recentActivityLogs, (log: ActivityLog) => {
+          this.ActivityItemFromLog(log)
+        })
+      } else {
+        Column() {
+          Text('📋')
+            .fontSize(32)
+            .margin({ bottom: 8 })
+          Text('暂无活动记录')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+        }
+        .width('100%')
+        .padding(24)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .justifyContent(FlexAlign.Center)
+      }
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 8 })
     .alignItems(HorizontalAlign.Start)
   }
 
+  // 格式化日志时间显示
+  private formatLogTime(timestamp: number): string {
+    const now = new Date()
+    const date = new Date(timestamp)
+    const diffMs = now.getTime() - timestamp
+    const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000))
+
+    if (diffDays === 0) {
+      // 今天，显示具体时间
+      const hours = date.getHours().toString().padStart(2, '0')
+      const minutes = date.getMinutes().toString().padStart(2, '0')
+      return `${hours}:${minutes}`
+    } else if (diffDays === 1) {
+      return '昨天'
+    } else if (diffDays < 7) {
+      return `${diffDays}天前`
+    } else {
+      return `${date.getMonth() + 1}月${date.getDate()}日`
+    }
+  }
+
+  // 获取鱼缸名称
+  private getAquariumName(aquariumId: number): string {
+    const aquarium = aquariumStore.getAquariumById(aquariumId)
+    return aquarium ? aquarium.name : '未知鱼缸'
+  }
+
   @Builder
-  ActivityItem(icon: string, title: string, desc: string, time: string, bgColor: string) {
+  ActivityItemFromLog(log: ActivityLog) {
     Row() {
-      Text(icon)
+      Text(log.icon)
         .fontSize(18)
         .width(40)
         .height(40)
         .textAlign(TextAlign.Center)
-        .backgroundColor(bgColor + '30')
+        .backgroundColor(log.iconBgColor + '30')
         .borderRadius(20)
 
       Column() {
-        Text(title)
+        Text(log.title)
           .fontSize(14)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
-        Text(desc)
+        Text(`${this.getAquariumName(log.aquariumId)} · ${log.description}`)
           .fontSize(12)
           .fontColor($r('app.color.text_secondary'))
           .margin({ top: 2 })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       .margin({ left: 16 })
 
-      Text(time)
+      Text(this.formatLogTime(log.timestamp))
         .fontSize(12)
         .fontColor($r('app.color.text_secondary'))
     }
@@ -766,4 +815,5 @@ export struct HomePage {
     .borderRadius(16)
     .margin({ bottom: 12 })
   }
+
 }
