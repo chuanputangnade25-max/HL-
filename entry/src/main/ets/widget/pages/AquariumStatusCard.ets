@@ -137,9 +137,8 @@ struct AquariumStatusCard {
     .borderRadius(24)
     .onClick(() => {
       postCardAction(this, {
-        action: 'router',
-        abilityName: 'EntryAbility',
-        params: { targetPage: 'HomePage' }
+        action: 'message',
+        params: { action: 'switchAquarium' }
       })
     })
   }
