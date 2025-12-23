@@ -10,6 +10,7 @@
     "pages/tools/CompatibilityCheckPage",
     "pages/tools/DiseaseDiagnosisPage",
     "pages/tools/ToolDetailPage",
+    "pages/tools/BluetoothTestPage",
     "pages/reminder/ReminderPage",
     "pages/reminder/ReminderSettingsPage",
     "pages/reminder/MoreRemindersPage",

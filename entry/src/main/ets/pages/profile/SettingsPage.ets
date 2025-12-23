@@ -1,19 +1,68 @@
 // 设置页面
 import { router } from '@kit.ArkUI'
-import { common } from '@kit.AbilityKit'
+import { common, abilityAccessCtrl, Permissions, bundleManager } from '@kit.AbilityKit'
+import { Want } from '@kit.AbilityKit'
+
+/** 提醒权限名称 */
+const REMINDER_PERMISSION: Permissions = 'ohos.permission.PUBLISH_AGENT_REMINDER'
 
 @Entry
 @Component
 struct SettingsPage {
   @State darkModeEnabled: boolean = true
+  @State reminderPermissionGranted: boolean = false
+  @State showPermissionDialog: boolean = false
+
+  aboutToAppear(): void {
+    this.checkReminderPermission()
+  }
+
+  /**
+   * 检查提醒权限状态
+   */
+  async checkReminderPermission(): Promise<void> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const atManager = abilityAccessCtrl.createAtManager()
+      const bundleInfo = await bundleManager.getBundleInfoForSelf(bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION)
+      const tokenId = bundleInfo.appInfo?.accessTokenId ?? 0
+      const grantStatus = atManager.checkAccessTokenSync(tokenId, REMINDER_PERMISSION)
+      this.reminderPermissionGranted = grantStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED
+    } catch (err) {
+      console.error('[SettingsPage] Failed to check permission:', err)
+      this.reminderPermissionGranted = false
+    }
+  }
+
+  /**
+   * 打开系统设置页面
+   */
+  openSystemSettings(): void {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const want: Want = {
+        bundleName: 'com.huawei.hmos.settings',
+        abilityName: 'com.huawei.hmos.settings.MainAbility',
+        uri: 'application_info_entry',
+        parameters: {
+          pushParams: context.applicationInfo.name
+        }
+      }
+      context.startAbility(want)
+    } catch (err) {
+      console.error('[SettingsPage] Failed to open settings:', err)
+    }
+  }
 
   build() {
     Column() {
       this.HeaderSection()
       Scroll() {
         Column() {
+          this.NotificationSection()
           this.PreferencesSection()
           this.HelpSection()
+          this.DeveloperSection()
           this.VersionSection()
         }
         .width('100%')
@@ -55,6 +104,161 @@ struct SettingsPage {
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+  }
+
+  @Builder
+  NotificationSection() {
+    Column() {
+      Text('通知设置')
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .margin({ bottom: 12, left: 4 })
+
+      Column() {
+        Row() {
+          Column() {
+            Text('🔔').fontSize(18)
+          }
+          .width(40)
+          .height(40)
+          .backgroundColor('#f9731620')
+          .borderRadius(20)
+          .justifyContent(FlexAlign.Center)
+
+          Column() {
+            Text('提醒通知权限')
+              .fontSize(14)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text(this.reminderPermissionGranted ? '已授权 - 可正常接收提醒' : '未授权 - 无法接收提醒通知')
+              .fontSize(12)
+              .fontColor(this.reminderPermissionGranted ? $r('app.color.text_secondary') : '#ef4444')
+              .margin({ top: 2 })
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Start)
+          .margin({ left: 16 })
+
+          if (this.reminderPermissionGranted) {
+            Text('✓')
+              .fontSize(16)
+              .fontColor($r('app.color.primary'))
+          } else {
+            Text('去设置')
+              .fontSize(12)
+              .fontColor($r('app.color.primary'))
+              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .backgroundColor('#36e27b20')
+              .borderRadius(12)
+          }
+        }
+        .width('100%')
+        .padding(16)
+        .onClick(() => {
+          if (!this.reminderPermissionGranted) {
+            this.showPermissionDialog = true
+          }
+        })
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width('100%')
+    .margin({ top: 24 })
+    .alignItems(HorizontalAlign.Start)
+    .bindSheet($$this.showPermissionDialog, this.PermissionDialogContent(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: true,
+      backgroundColor: $r('app.color.background'),
+      title: { title: '通知权限说明' }
+    })
+  }
+
+  @Builder
+  PermissionDialogContent() {
+    Column() {
+      // 图标
+      Column() {
+        Text('🔔').fontSize(48)
+      }
+      .width(80)
+      .height(80)
+      .backgroundColor('#f9731620')
+      .borderRadius(40)
+      .justifyContent(FlexAlign.Center)
+      .margin({ top: 24, bottom: 24 })
+
+      // 说明文字
+      Text('为什么需要通知权限？')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .margin({ bottom: 16 })
+
+      Text('养鱼宝需要通知权限来：')
+        .fontSize(14)
+        .fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .textAlign(TextAlign.Start)
+        .margin({ bottom: 12 })
+
+      Column() {
+        this.PermissionReasonItem('⏰', '在设定时间推送喂食、换水等提醒')
+        this.PermissionReasonItem('📱', '即使 App 关闭也能收到提醒')
+        this.PermissionReasonItem('✅', '帮助您按时完成养鱼任务')
+      }
+      .width('100%')
+      .padding(16)
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+      .margin({ bottom: 24 })
+
+      // 操作按钮
+      Button('前往系统设置')
+        .width('100%')
+        .height(48)
+        .backgroundColor($r('app.color.primary'))
+        .fontColor($r('app.color.background'))
+        .fontWeight(FontWeight.Bold)
+        .borderRadius(12)
+        .onClick(() => {
+          this.showPermissionDialog = false
+          this.openSystemSettings()
+        })
+
+      Button('稍后再说')
+        .width('100%')
+        .height(48)
+        .backgroundColor(Color.Transparent)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ top: 8, bottom: 24 })
+        .onClick(() => {
+          this.showPermissionDialog = false
+        })
+    }
+    .width('100%')
+    .padding({ left: 24, right: 24 })
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  @Builder
+  PermissionReasonItem(icon: string, text: string) {
+    Row() {
+      Text(icon)
+        .fontSize(16)
+        .margin({ right: 12 })
+      Text(text)
+        .fontSize(14)
+        .fontColor($r('app.color.text_primary'))
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .margin({ bottom: 8 })
   }
 
   @Builder
@@ -117,10 +321,35 @@ struct SettingsPage {
     .alignItems(HorizontalAlign.Start)
   }
 
+  @Builder
+  DeveloperSection() {
+    Column() {
+      Text('开发者选项')
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .margin({ bottom: 12, left: 4 })
+
+      Column() {
+        this.SettingItemClickable('📶', '蓝牙测试', '#3b82f6', () => {
+          router.pushUrl({ url: 'pages/tools/BluetoothTestPage' })
+        })
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width('100%')
+    .margin({ top: 24 })
+    .alignItems(HorizontalAlign.Start)
+  }
+
   // 打开隐私政策
   openPrivacyPolicy() {
     const context = getContext(this) as common.UIAbilityContext
-    const want: common.Want = {
+    const want: Want = {
       action: 'ohos.want.action.viewData',
       uri: 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=1847131907687513984'
     }

@@ -27,6 +27,10 @@
     {
       "name": "bluetooth_permission_reason",
       "value": "用于连接水质检测设备，实时获取水温、pH、TDS等数据"
+    },
+    {
+      "name": "location_permission_reason",
+      "value": "用于扫描附近的蓝牙设备"
     }
   ]
 }

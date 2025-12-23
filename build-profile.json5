@@ -6,12 +6,12 @@
         "type": "HarmonyOS",
         "material": {
           "storeFile": "H:/证书3/1.p12",
-          "storePassword": "0000001EC974BD078C2A26818B6D3B97EF05832000D5E255425D24407F280A220F626F88F067A1C3334BCD81E5D0",
+          "storePassword": "0000001E259281E72F575B34A1668A912E62FF472B14E39AC6E96CDECA67743414C1249EF5D2767865B96C6648F2",
           "keyAlias": "yyb",
-          "keyPassword": "0000001EDA80D1257BA197DAB579BCAD5A7CEAEE415253ABBE72AC99FC4DFE1C60F53469866C1C303EF283A29767",
+          "keyPassword": "0000001E89E2B91E4ACD602DFE0AA3F832989E45CC8A522C370C71D715FC02B795E28D51CFE45B8E4DDC28C9CE2D",
           "signAlg": "SHA256withECDSA",
-          "profile": "H:/证书3/yybRelease.p7b",
-          "certpath": "H:/证书3/yyb (1).cer"
+          "profile": "H:/证书3/yyb调试Debug.p7b",
+          "certpath": "H:/证书3/yyb调试.cer"
         }
       }
     ],
