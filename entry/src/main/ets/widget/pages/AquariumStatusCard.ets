@@ -94,13 +94,13 @@ struct AquariumStatusCard {
 
         Blank()
 
-        // 底部数据栏
+        // 底部数据栏 - 胶囊形白色20%透明背景
         Row() {
           // 容量
           Column() {
             Text('容量')
               .fontSize(10)
-              .fontColor('#ffffffaa')
+              .fontColor('#ffffffcc')
             Text(this.volume)
               .fontSize(16)
               .fontWeight(FontWeight.Bold)
@@ -113,13 +113,13 @@ struct AquariumStatusCard {
           Column()
             .width(1)
             .height(32)
-            .backgroundColor('#ffffff33')
+            .backgroundColor('#ffffff40')
 
           // 鱼数
           Column() {
             Text('鱼数')
               .fontSize(10)
-              .fontColor('#ffffffaa')
+              .fontColor('#ffffffcc')
             Text(`${this.fishCount}`)
               .fontSize(16)
               .fontWeight(FontWeight.Bold)
@@ -132,13 +132,13 @@ struct AquariumStatusCard {
           Column()
             .width(1)
             .height(32)
-            .backgroundColor('#ffffff33')
+            .backgroundColor('#ffffff40')
 
           // 水温
           Column() {
             Text('水温')
               .fontSize(10)
-              .fontColor('#ffffffaa')
+              .fontColor('#ffffffcc')
             Text(`${this.temperature}°C`)
               .fontSize(16)
               .fontWeight(FontWeight.Bold)
@@ -149,8 +149,9 @@ struct AquariumStatusCard {
         }
         .width('100%')
         .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-        .backgroundColor('#00000033')
-        .borderRadius(20)
+        .backgroundColor('#00000050')
+        .borderRadius(24)
+        .backdropBlur(10)
       }
       .width('100%')
       .height('100%')
