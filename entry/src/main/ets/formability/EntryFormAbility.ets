@@ -86,16 +86,20 @@ export default class EntryFormAbility extends FormExtensionAbility {
   }
 
   onFormEvent(formId: string, message: string): void {
+    console.info(`[EntryFormAbility] ========== onFormEvent START ==========`)
     console.info(`[EntryFormAbility] onFormEvent: formId=${formId}, message=${message}`)
 
     try {
       const params = JSON.parse(message) as Record<string, string>
+      console.info(`[EntryFormAbility] Parsed params: action=${params.action}`)
       if (params.action === 'switchAquarium') {
+        console.info(`[EntryFormAbility] Calling switchToNextAquarium...`)
         this.switchToNextAquarium(formId)
       }
     } catch (err) {
       console.error('[EntryFormAbility] Failed to parse message', err)
     }
+    console.info(`[EntryFormAbility] ========== onFormEvent END ==========`)
   }
 
   onRemoveForm(formId: string): void {
@@ -104,23 +108,30 @@ export default class EntryFormAbility extends FormExtensionAbility {
   }
 
   private async switchToNextAquarium(formId: string): Promise<void> {
+    console.info(`[EntryFormAbility] switchToNextAquarium: formId=${formId}`)
     try {
       const pref = await preferences.getPreferences(this.context, EntryFormAbility.WIDGET_PREF_NAME)
       const indexJson = await pref.get(EntryFormAbility.KEY_FORM_INDEX, '[]') as string
       const indexList = FormIndexList.fromJson(indexJson)
 
       const aquariums = await this.loadAquariumList()
-      if (aquariums.length === 0) return
+      console.info(`[EntryFormAbility] Loaded ${aquariums.length} aquariums`)
+
+      if (aquariums.length === 0) {
+        console.info('[EntryFormAbility] No aquariums, cannot switch')
+        return
+      }
 
       const currentIndex = indexList.getIndex(formId)
       const nextIndex = (currentIndex + 1) % aquariums.length
+      console.info(`[EntryFormAbility] Switching from index ${currentIndex} to ${nextIndex}`)
 
       indexList.setIndex(formId, nextIndex)
       await pref.put(EntryFormAbility.KEY_FORM_INDEX, indexList.toJson())
       await pref.flush()
 
       await this.updateAquariumCard(formId, aquariums[nextIndex], aquariums.length)
-      console.info(`[EntryFormAbility] Switched to aquarium index ${nextIndex}`)
+      console.info(`[EntryFormAbility] Switched to aquarium: ${aquariums[nextIndex].name}`)
     } catch (err) {
       console.error('[EntryFormAbility] Failed to switch aquarium', err)
     }
@@ -187,14 +198,24 @@ export default class EntryFormAbility extends FormExtensionAbility {
 
   private async loadAquariumList(): Promise<AquariumInfo[]> {
     try {
-      const pref = await preferences.getPreferences(this.context, 'aquarium_store')
+      // 使用应用级别的 preferences，确保与主应用共享数据
+      // FormExtensionAbility 需要使用 getPreferencesSync 并指定完整路径
+      const options: preferences.Options = {
+        name: 'aquarium_store'
+      }
+      const pref = await preferences.getPreferences(this.context, options)
       const aquariumsJson = await pref.get('aquariums', '') as string
 
+      console.info(`[EntryFormAbility] loadAquariumList: aquariumsJson length=${aquariumsJson.length}`)
+
       if (!aquariumsJson || aquariumsJson.length === 0) {
+        console.info('[EntryFormAbility] No aquariums found in storage')
         return []
       }
 
       const parsed = JSON.parse(aquariumsJson) as AquariumStorageItem[]
+      console.info(`[EntryFormAbility] Parsed ${parsed.length} aquariums`)
+
       const result: AquariumInfo[] = []
       for (let i = 0; i < parsed.length; i++) {
         const item = parsed[i]
