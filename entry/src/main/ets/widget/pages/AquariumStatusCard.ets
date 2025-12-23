@@ -113,7 +113,7 @@ struct AquariumStatusCard {
           Column()
             .width(1)
             .height(32)
-            .backgroundColor('#ffffff40')
+            .backgroundColor(Color.White)
 
           // 鱼数
           Column() {
@@ -132,7 +132,7 @@ struct AquariumStatusCard {
           Column()
             .width(1)
             .height(32)
-            .backgroundColor('#ffffff40')
+            .backgroundColor(Color.White)
 
           // 水温
           Column() {
@@ -151,6 +151,7 @@ struct AquariumStatusCard {
         .padding({ left: 16, right: 16, top: 10, bottom: 10 })
         .backgroundColor('#00000050')
         .borderRadius(24)
+        .border({ width: 1, color: '#ffffff60' })
         .backdropBlur(10)
       }
       .width('100%')
