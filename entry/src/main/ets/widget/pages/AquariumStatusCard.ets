@@ -33,53 +33,28 @@ struct AquariumStatusCard {
       Column() {
         // 顶部区域
         Row() {
-          // 左侧：鱼缸名称
-          Column() {
+          // 左侧：鱼缸名称 + 切换按钮
+          Row() {
             Text(this.aquariumName)
               .fontSize(22)
               .fontWeight(FontWeight.Bold)
               .fontColor(Color.White)
-              .maxLines(2)
+              .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-            Text(this.aquariumType)
-              .fontSize(12)
-              .fontColor('#ffffffcc')
-              .margin({ top: 4 })
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-
-          // 右侧：状态标签 + 切换按钮
-          Column() {
-            // 状态标签
-            Row() {
-              Circle()
-                .width(8)
-                .height(8)
-                .fill(this.getStatusColor())
-              Text(this.status)
-                .fontSize(12)
-                .fontColor(Color.White)
-                .margin({ left: 6 })
-            }
-            .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-            .backgroundColor('#00000066')
-            .borderRadius(16)
-
-            // 切换按钮
+            // 切换按钮（紧跟名称右侧）
             if (this.totalAquariums > 1) {
               Row() {
                 Text('⟳')
-                  .fontSize(12)
+                  .fontSize(14)
                   .fontColor(Color.White)
               }
-              .width(24)
-              .height(24)
+              .width(28)
+              .height(28)
               .backgroundColor('#00000066')
-              .borderRadius(12)
+              .borderRadius(14)
               .justifyContent(FlexAlign.Center)
-              .margin({ top: 8 })
+              .margin({ left: 8 })
               .onClick(() => {
                 postCardAction(this, {
                   action: 'message',
@@ -88,9 +63,31 @@ struct AquariumStatusCard {
               })
             }
           }
-          .alignItems(HorizontalAlign.End)
+          .layoutWeight(1)
+
+          // 右侧：状态标签
+          Row() {
+            Circle()
+              .width(8)
+              .height(8)
+              .fill(this.getStatusColor())
+            Text(this.status)
+              .fontSize(12)
+              .fontColor(Color.White)
+              .margin({ left: 6 })
+          }
+          .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+          .backgroundColor('#00000066')
+          .borderRadius(16)
         }
         .width('100%')
+        .alignItems(VerticalAlign.Top)
+
+        // 鱼缸类型
+        Text(this.aquariumType)
+          .fontSize(12)
+          .fontColor('#ffffffcc')
+          .margin({ top: 4 })
 
         Blank()
 
@@ -151,7 +148,7 @@ struct AquariumStatusCard {
         .padding({ left: 16, right: 16, top: 10, bottom: 10 })
         .backgroundColor('#00000050')
         .borderRadius(24)
-        .border({ width: 1, color: '#ffffff60' })
+        .border({ width: 1, color: Color.White })
         .backdropBlur(10)
       }
       .width('100%')
