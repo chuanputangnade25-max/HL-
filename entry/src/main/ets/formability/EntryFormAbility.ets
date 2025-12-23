@@ -71,7 +71,7 @@ export default class EntryFormAbility extends FormExtensionAbility {
       this.loadAndUpdateAquariumCard(formId, 0)
 
       // 返回默认数据 - 使用 JSON 字符串
-      const defaultData = '{"aquariumId":0,"aquariumName":"加载中...","fishCount":0,"temperature":"--","lastFeedTime":"--:--","stabilityScore":0,"taskCount":0,"completedCount":0,"totalAquariums":1}'
+      const defaultData = '{"aquariumId":0,"aquariumName":"加载中...","aquariumType":"--","volume":"--","fishCount":0,"temperature":"--","status":"--","totalAquariums":1}'
       return formBindingData.createFormBindingData(defaultData)
     }
 
@@ -162,7 +162,7 @@ export default class EntryFormAbility extends FormExtensionAbility {
   private async updateAquariumCard(formId: string, aquarium: AquariumInfo, totalCount: number): Promise<void> {
     // 使用 JSON 字符串构建数据
     const temp = aquarium.temperature.replace('°C', '')
-    const jsonData = `{"aquariumId":${aquarium.id},"aquariumName":"${aquarium.name}","fishCount":${aquarium.fishCount},"temperature":"${temp}","lastFeedTime":"08:00","stabilityScore":85,"taskCount":3,"completedCount":1,"totalAquariums":${totalCount}}`
+    const jsonData = `{"aquariumId":${aquarium.id},"aquariumName":"${aquarium.name}","aquariumType":"${aquarium.type}","volume":"${aquarium.volume}","fishCount":${aquarium.fishCount},"temperature":"${temp}","status":"${aquarium.status}","totalAquariums":${totalCount}}`
 
     const formData = formBindingData.createFormBindingData(jsonData)
 
@@ -175,7 +175,7 @@ export default class EntryFormAbility extends FormExtensionAbility {
   }
 
   private async updateEmptyAquariumCard(formId: string): Promise<void> {
-    const jsonData = '{"aquariumId":0,"aquariumName":"暂无鱼缸","fishCount":0,"temperature":"--","lastFeedTime":"--:--","stabilityScore":0,"taskCount":0,"completedCount":0,"totalAquariums":0}'
+    const jsonData = '{"aquariumId":0,"aquariumName":"暂无鱼缸","aquariumType":"--","volume":"--","fishCount":0,"temperature":"--","status":"--","totalAquariums":0}'
     const formData = formBindingData.createFormBindingData(jsonData)
 
     try {
@@ -201,8 +201,11 @@ export default class EntryFormAbility extends FormExtensionAbility {
         const info = new AquariumInfo()
         info.id = item.id
         info.name = item.name
+        info.type = item.type || '淡水缸'
+        info.volume = item.volume || '--'
         info.fishCount = item.fishCount
         info.temperature = item.temperature
+        info.status = item.status || '良好'
         result.push(info)
       }
       return result
@@ -232,14 +235,20 @@ export default class EntryFormAbility extends FormExtensionAbility {
 class AquariumInfo {
   id: number = 0
   name: string = ''
+  type: string = ''
+  volume: string = ''
   fishCount: number = 0
   temperature: string = ''
+  status: string = ''
 }
 
 // 存储项接口
 interface AquariumStorageItem {
   id: number
   name: string
+  type: string
+  volume: string
   fishCount: number
   temperature: string
+  status: string
 }

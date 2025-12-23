@@ -6,41 +6,80 @@ let storageAquarium = new LocalStorage()
 struct AquariumStatusCard {
   @LocalStorageProp('aquariumId') aquariumId: number = 0
   @LocalStorageProp('aquariumName') aquariumName: string = '我的鱼缸'
+  @LocalStorageProp('aquariumType') aquariumType: string = '淡水缸'
+  @LocalStorageProp('volume') volume: string = '120L'
   @LocalStorageProp('fishCount') fishCount: number = 0
   @LocalStorageProp('temperature') temperature: string = '--'
-  @LocalStorageProp('lastFeedTime') lastFeedTime: string = '--:--'
-  @LocalStorageProp('stabilityScore') stabilityScore: number = 0
-  @LocalStorageProp('taskCount') taskCount: number = 0
-  @LocalStorageProp('completedCount') completedCount: number = 0
+  @LocalStorageProp('status') status: string = '良好'
   @LocalStorageProp('totalAquariums') totalAquariums: number = 1
 
   build() {
-    Column() {
-      // 顶部：鱼缸名称 + 切换按钮
-      Row() {
-        Column() {
-          Row() {
+    Stack() {
+      // 背景图片层
+      Image($r('app.media.OIP'))
+        .width('100%')
+        .height('100%')
+        .objectFit(ImageFit.Cover)
+        .borderRadius(24)
+
+      // 半透明遮罩层
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#00000066')
+        .borderRadius(24)
+
+      // 内容层
+      Column() {
+        // 顶部区域
+        Row() {
+          // 左侧：鱼缸名称
+          Column() {
             Text(this.aquariumName)
-              .fontSize(16)
+              .fontSize(22)
               .fontWeight(FontWeight.Bold)
               .fontColor(Color.White)
-              .maxLines(1)
+              .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .layoutWeight(1)
 
-            // 切换按钮（仅当有多个鱼缸时显示）
+            Text(this.aquariumType)
+              .fontSize(12)
+              .fontColor('#ffffffcc')
+              .margin({ top: 4 })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+
+          // 右侧：状态标签 + 切换按钮
+          Column() {
+            // 状态标签
+            Row() {
+              Circle()
+                .width(8)
+                .height(8)
+                .fill(this.getStatusColor())
+              Text(this.status)
+                .fontSize(12)
+                .fontColor(Color.White)
+                .margin({ left: 6 })
+            }
+            .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+            .backgroundColor('#00000066')
+            .borderRadius(16)
+
+            // 切换按钮
             if (this.totalAquariums > 1) {
               Row() {
                 Text('⟳')
-                  .fontSize(14)
-                  .fontColor('#36e27b')
+                  .fontSize(12)
+                  .fontColor(Color.White)
               }
-              .width(28)
-              .height(28)
-              .backgroundColor('#36e27b33')
-              .borderRadius(14)
+              .width(24)
+              .height(24)
+              .backgroundColor('#00000066')
+              .borderRadius(12)
               .justifyContent(FlexAlign.Center)
-              .margin({ left: 8 })
+              .margin({ top: 8 })
               .onClick(() => {
                 postCardAction(this, {
                   action: 'message',
@@ -49,111 +88,77 @@ struct AquariumStatusCard {
               })
             }
           }
-          .width('100%')
-
-          Text(`🐠 ${this.fishCount} 条鱼`)
-            .fontSize(12)
-            .fontColor('#9eb7a8')
-            .margin({ top: 4 })
+          .alignItems(HorizontalAlign.End)
         }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-
-        // 稳定性评分
-        Column() {
-          Text(`${this.stabilityScore}`)
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#36e27b')
-          Text('稳定分')
-            .fontSize(10)
-            .fontColor('#9eb7a8')
-        }
-        .width(56)
-        .height(56)
-        .backgroundColor('#36e27b33')
-        .borderRadius(28)
-        .justifyContent(FlexAlign.Center)
-      }
-      .width('100%')
-
-      // 分隔线
-      Row()
         .width('100%')
-        .height(1)
-        .backgroundColor('#36e27b33')
-        .margin({ top: 10, bottom: 10 })
 
-      // 状态指标
-      Row() {
-        // 水温
-        Column() {
-          Text('🌡️')
-            .fontSize(18)
-          Text('水温')
-            .fontSize(10)
-            .fontColor('#9eb7a8')
-            .margin({ top: 4 })
-          Text(`${this.temperature}°C`)
-            .fontSize(13)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
-        }
-        .layoutWeight(1)
+        Blank()
 
-        // 喂食
-        Column() {
-          Text('🍽️')
-            .fontSize(18)
-          Text('上次喂食')
-            .fontSize(10)
-            .fontColor('#9eb7a8')
-            .margin({ top: 4 })
-          Text(this.lastFeedTime)
-            .fontSize(13)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
-        }
-        .layoutWeight(1)
+        // 底部数据栏
+        Row() {
+          // 容量
+          Column() {
+            Text('容量')
+              .fontSize(10)
+              .fontColor('#ffffffaa')
+            Text(this.volume)
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+              .margin({ top: 2 })
+          }
+          .layoutWeight(1)
 
-        // 任务
-        Column() {
-          Text('📋')
-            .fontSize(18)
-          Text('今日任务')
-            .fontSize(10)
-            .fontColor('#9eb7a8')
-            .margin({ top: 4 })
-          Text(`${this.completedCount}/${this.taskCount}`)
-            .fontSize(13)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
+          // 分隔线
+          Column()
+            .width(1)
+            .height(32)
+            .backgroundColor('#ffffff33')
+
+          // 鱼数
+          Column() {
+            Text('鱼数')
+              .fontSize(10)
+              .fontColor('#ffffffaa')
+            Text(`${this.fishCount}`)
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+              .margin({ top: 2 })
+          }
+          .layoutWeight(1)
+
+          // 分隔线
+          Column()
+            .width(1)
+            .height(32)
+            .backgroundColor('#ffffff33')
+
+          // 水温
+          Column() {
+            Text('水温')
+              .fontSize(10)
+              .fontColor('#ffffffaa')
+            Text(`${this.temperature}°C`)
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.getTempColor())
+              .margin({ top: 2 })
+          }
+          .layoutWeight(1)
         }
-        .layoutWeight(1)
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+        .backgroundColor('#00000080')
+        .borderRadius(20)
       }
       .width('100%')
-
-      Blank()
-
-      // 进度条
-      Stack({ alignContent: Alignment.Start }) {
-        Row()
-          .width('100%')
-          .height(6)
-          .backgroundColor('#36e27b33')
-          .borderRadius(3)
-        Row()
-          .width(this.taskCount > 0 ? `${Math.min(100, Math.round((this.completedCount / this.taskCount) * 100))}%` : '0%')
-          .height(6)
-          .backgroundColor('#36e27b')
-          .borderRadius(3)
-      }
-      .width('100%')
+      .height('100%')
+      .padding(14)
+      .justifyContent(FlexAlign.SpaceBetween)
     }
     .width('100%')
     .height('100%')
-    .padding(14)
-    .backgroundColor('#1C2E24')
     .borderRadius(24)
     .onClick(() => {
       postCardAction(this, {
@@ -162,5 +167,23 @@ struct AquariumStatusCard {
         params: { targetPage: 'HomePage' }
       })
     })
+  }
+
+  getStatusColor(): ResourceColor {
+    if (this.status === '优秀' || this.status === '良好') {
+      return '#36e27b'
+    } else if (this.status === '一般') {
+      return '#eab308'
+    } else {
+      return '#ef4444'
+    }
+  }
+
+  getTempColor(): ResourceColor {
+    const temp = parseFloat(this.temperature)
+    if (isNaN(temp)) return Color.White
+    if (temp >= 24 && temp <= 28) return '#36e27b'
+    if (temp < 20 || temp > 32) return '#ef4444'
+    return '#eab308'
   }
 }
