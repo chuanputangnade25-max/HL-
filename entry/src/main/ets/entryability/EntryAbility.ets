@@ -1,10 +1,13 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, ConfigurationConstant, UIAbility, Want, abilityAccessCtrl, Permissions } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { aquariumStore } from '../model/AquariumModel';
 import { reminderStore } from '../model/ReminderModel';
+import { systemReminderService } from '../service/SystemReminderService';
 
 const DOMAIN = 0x0000;
+/** 提醒权限名称 */
+const REMINDER_PERMISSION: Permissions = 'ohos.permission.PUBLISH_AGENT_REMINDER';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
@@ -24,8 +27,80 @@ export default class EntryAbility extends UIAbility {
       await aquariumStore.initStorage(this.context);
       await reminderStore.initStorage(this.context);
       hilog.info(DOMAIN, 'testTag', 'All storages initialized');
+
+      // 初始化系统提醒服务
+      await systemReminderService.init(this.context);
+      hilog.info(DOMAIN, 'testTag', 'SystemReminderService initialized');
+
+      // 检查并请求提醒权限 (Requirements: 6.1)
+      await this.checkAndRequestReminderPermission();
     } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to init storages: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  /**
+   * 检查并请求提醒权限
+   * Requirements: 6.1
+   */
+  private async checkAndRequestReminderPermission(): Promise<void> {
+    try {
+      // 检查权限状态
+      const hasPermission = await this.checkReminderPermission();
+
+      if (!hasPermission) {
+        hilog.info(DOMAIN, 'testTag', 'Reminder permission not granted, requesting...');
+        // 请求权限
+        const granted = await this.requestReminderPermission();
+        if (granted) {
+          hilog.info(DOMAIN, 'testTag', 'Reminder permission granted');
+        } else {
+          hilog.warn(DOMAIN, 'testTag', 'Reminder permission denied by user');
+          // 权限被拒绝，存储状态供后续 UI 提示使用
+          AppStorage.setOrCreate('reminderPermissionDenied', true);
+        }
+      } else {
+        hilog.info(DOMAIN, 'testTag', 'Reminder permission already granted');
+        AppStorage.setOrCreate('reminderPermissionDenied', false);
+      }
+    } catch (err) {
+      hilog.error(DOMAIN, 'testTag', 'Failed to check/request reminder permission: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  /**
+   * 检查是否有提醒权限
+   * @returns true 如果有权限
+   */
+  private async checkReminderPermission(): Promise<boolean> {
+    try {
+      const atManager = abilityAccessCtrl.createAtManager();
+      const tokenId = this.context.applicationInfo.accessTokenId;
+      const grantStatus = atManager.checkAccessTokenSync(tokenId, REMINDER_PERMISSION);
+      return grantStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
+    } catch (err) {
+      hilog.error(DOMAIN, 'testTag', 'Failed to check permission: %{public}s', JSON.stringify(err));
+      return false;
+    }
+  }
+
+  /**
+   * 请求提醒权限
+   * @returns true 如果权限被授予
+   */
+  private async requestReminderPermission(): Promise<boolean> {
+    try {
+      const atManager = abilityAccessCtrl.createAtManager();
+      const result = await atManager.requestPermissionsFromUser(this.context, [REMINDER_PERMISSION]);
+
+      // 检查授权结果
+      if (result.authResults.length > 0 && result.authResults[0] === 0) {
+        return true;
+      }
+      return false;
+    } catch (err) {
+      hilog.error(DOMAIN, 'testTag', 'Failed to request permission: %{public}s', JSON.stringify(err));
+      return false;
     }
   }
 

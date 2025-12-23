@@ -2,6 +2,9 @@
 import { router, curves } from '@kit.ArkUI'
 import { ReminderTask, UserReminder, ReminderType, ScheduledTask, TempTask, reminderStore } from '../../model/ReminderModel'
 import { AquariumData, aquariumStore } from '../../model/AquariumModel'
+import { systemReminderService } from '../../service/SystemReminderService'
+import { reminderAgentManager } from '@kit.BackgroundTasksKit'
+import { notificationManager } from '@kit.NotificationKit'
 
 // 计划项数据类
 class PlanItem {
@@ -103,8 +106,18 @@ export struct ReminderPage {
   @State quickAddSelectedType: string = ''
   @State quickAddSelectedTime: string = ''
   @State quickAddSelectedAquarium: number = -1
+  // 权限状态 (Requirements: 6.2)
+  @State reminderPermissionGranted: boolean = true
+  @State showPermissionWarning: boolean = false
+  // 定时刷新器ID
+  private refreshTimerId: number = -1
+  // 当前时间（用于实时倒计时显示）
+  @State currentTime: Date = new Date()
 
   aboutToAppear(): void {
+    // 检查权限状态
+    this.checkPermissionStatus()
+
     // 优先使用路由参数（独立页面场景）
     const params = router.getParams() as Record<string, number>
     console.info(`[ReminderPage] aboutToAppear: params=${JSON.stringify(params)}, initialTab=${this.initialTab}, initialAquariumId=${this.initialAquariumId}`)
@@ -152,6 +165,73 @@ export struct ReminderPage {
         }
       }
     })
+
+    // 启动定时刷新（每分钟刷新一次，确保任务状态及时更新）
+    this.startAutoRefresh()
+  }
+
+  // 启动自动刷新
+  private startAutoRefresh(): void {
+    // 每秒更新当前时间（用于实时倒计时显示）
+    this.refreshTimerId = setInterval(() => {
+      const oldTime = this.currentTime
+      this.currentTime = new Date()
+
+      // 检查是否跨分钟，如果是则刷新任务列表
+      if (oldTime.getMinutes() !== this.currentTime.getMinutes()) {
+        this.refreshTaskLists()
+      }
+    }, 1000)
+  }
+
+  // 刷新任务列表（检查任务状态变化）
+  private refreshTaskLists(): void {
+    this.upcomingTempTasks = reminderStore.getUpcomingTempTasks()
+    this.tempTasks = reminderStore.getTodayLaterTempTasks()
+    this.overdueTempTasks = reminderStore.getOverdueTempTasks()
+    this.overdueTasks = reminderStore.getOverdueTasks()
+    this.upcomingTasks = reminderStore.getUpcomingTasks()
+    this.todayTasks = reminderStore.getTodayTasks()
+  }
+
+  // 计算任务剩余时间文本
+  getTaskTimeRemaining(taskTime: string): string {
+    const now = this.currentTime
+    const timeParts = taskTime.split(':')
+    const taskHour = parseInt(timeParts[0])
+    const taskMinute = parseInt(timeParts[1])
+
+    const taskDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), taskHour, taskMinute)
+    const diffMs = taskDate.getTime() - now.getTime()
+
+    if (diffMs <= 0) {
+      return '已超时'
+    }
+
+    const diffMinutes = Math.floor(diffMs / (1000 * 60))
+    const diffSeconds = Math.floor((diffMs % (1000 * 60)) / 1000)
+
+    if (diffMinutes >= 60) {
+      const hours = Math.floor(diffMinutes / 60)
+      const mins = diffMinutes % 60
+      return `${hours}小时${mins}分钟后`
+    } else if (diffMinutes > 0) {
+      return `${diffMinutes}分${diffSeconds}秒后`
+    } else {
+      return `${diffSeconds}秒后`
+    }
+  }
+
+  // 停止自动刷新
+  private stopAutoRefresh(): void {
+    if (this.refreshTimerId !== -1) {
+      clearInterval(this.refreshTimerId)
+      this.refreshTimerId = -1
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.stopAutoRefresh()
   }
 
   loadData(): void {
@@ -204,6 +284,27 @@ export struct ReminderPage {
     // 更新选中索引
     const idx = this.aquariums.findIndex((a: AquariumData): boolean => a.id === this.selectedAquariumId)
     this.selectedAquariumIndex = idx >= 0 ? idx : 0
+  }
+
+  /**
+   * 检查权限状态 (Requirements: 6.2)
+   */
+  async checkPermissionStatus(): Promise<void> {
+    try {
+      const hasPermission = await systemReminderService.checkPermission()
+      this.reminderPermissionGranted = hasPermission
+      // 如果权限被拒绝且有启用的提醒，显示警告
+      this.showPermissionWarning = !hasPermission && this.enabledReminders.length > 0
+    } catch (err) {
+      console.error('[ReminderPage] Failed to check permission:', err)
+    }
+  }
+
+  /**
+   * 跳转到设置页面
+   */
+  goToSettings(): void {
+    router.pushUrl({ url: 'pages/profile/SettingsPage' })
   }
 
   build() {
@@ -291,6 +392,10 @@ export struct ReminderPage {
   @Builder
   TodayContent() {
     Column() {
+      // 0. 权限警告提示 (Requirements: 6.2)
+      if (!this.reminderPermissionGranted) {
+        this.PermissionWarningBanner()
+      }
       // 1. 逾期提示（包含逾期的临时任务）
       if (this.overdueTasks.length > 0 || this.overdueTempTasks.length > 0) {
         this.OverdueSection()
@@ -306,6 +411,54 @@ export struct ReminderPage {
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
+  }
+
+  /**
+   * 权限警告横幅 (Requirements: 6.2)
+   */
+  @Builder
+  PermissionWarningBanner() {
+    Row() {
+      Column() {
+        Text('🔔').fontSize(20)
+      }
+      .width(40)
+      .height(40)
+      .backgroundColor('#f9731630')
+      .borderRadius(20)
+      .justifyContent(FlexAlign.Center)
+
+      Column() {
+        Text('通知权限未开启')
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Text('无法接收提醒通知，点击前往设置')
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 2 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 })
+
+      Text('去设置')
+        .fontSize(12)
+        .fontColor('#f97316')
+        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+        .backgroundColor('#f9731620')
+        .borderRadius(12)
+    }
+    .width('100%')
+    .padding(16)
+    .margin({ left: 16, right: 16, top: 16 })
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(16)
+    .borderWidth(1)
+    .borderColor('#f9731630')
+    .onClick(() => {
+      this.goToSettings()
+    })
   }
 
   // TempTaskItem 用于在今日待办中显示临时任务
@@ -487,36 +640,35 @@ export struct ReminderPage {
     .margin({ bottom: 12 })
   }
 
-  // 获取即将待办临时任务的描述
+  // 获取即将待办临时任务的描述（实时更新）
   getUpcomingTempTaskDescription(task: TempTask): string {
-    const now = new Date()
-    const currentHour = now.getHours()
-    const currentMinute = now.getMinutes()
-    const taskTimeParts = task.time.split(':')
-    const taskHour = parseInt(taskTimeParts[0])
-    const taskMinute = parseInt(taskTimeParts[1])
-    const remainMinutes = (taskHour - currentHour) * 60 + (taskMinute - currentMinute)
-    if (remainMinutes <= 0) {
-      return `即将开始 · ${task.aquariumName}`
-    } else {
-      return `${remainMinutes}分钟后 · ${task.aquariumName}`
+    const timeRemaining = this.getTaskTimeRemaining(task.time)
+    if (timeRemaining === '已超时') {
+      return `已超时 · ${task.aquariumName}`
     }
+    return `${timeRemaining} · ${task.aquariumName}`
   }
 
-  // 获取逾期临时任务的描述
+  // 获取逾期临时任务的描述（实时更新）
   getOverdueTempTaskDescription(task: TempTask): string {
-    const now = new Date()
+    const now = this.currentTime
     const currentHour = now.getHours()
     const currentMinute = now.getMinutes()
+    const currentSecond = now.getSeconds()
     const taskTimeParts = task.time.split(':')
     const taskHour = parseInt(taskTimeParts[0])
     const taskMinute = parseInt(taskTimeParts[1])
-    const overdueMinutes = (currentHour - taskHour) * 60 + (currentMinute - taskMinute)
-    if (overdueMinutes >= 60) {
-      const hours = Math.floor(overdueMinutes / 60)
-      return `逾期${hours}小时 · ${task.aquariumName}`
+    const overdueSeconds = (currentHour - taskHour) * 3600 + (currentMinute - taskMinute) * 60 + currentSecond
+    if (overdueSeconds >= 3600) {
+      const hours = Math.floor(overdueSeconds / 3600)
+      const mins = Math.floor((overdueSeconds % 3600) / 60)
+      return `逾期${hours}小时${mins}分钟 · ${task.aquariumName}`
+    } else if (overdueSeconds >= 60) {
+      const mins = Math.floor(overdueSeconds / 60)
+      const secs = overdueSeconds % 60
+      return `逾期${mins}分${secs}秒 · ${task.aquariumName}`
     } else {
-      return `逾期${overdueMinutes}分钟 · ${task.aquariumName}`
+      return `逾期${overdueSeconds}秒 · ${task.aquariumName}`
     }
   }
 
@@ -833,10 +985,99 @@ export struct ReminderPage {
   }
 
   // 添加任务并关闭弹窗
-  addTaskAndClose(type: ReminderType, aquariumId: number): void {
-    reminderStore.addTempTask(type.icon, type.name, this.quickAddSelectedTime, aquariumId, type.iconColor)
+  async addTaskAndClose(type: ReminderType, aquariumId: number): Promise<void> {
+    console.info(`[ReminderPage] addTaskAndClose called: type=${type.name}, aquariumId=${aquariumId}, time=${this.quickAddSelectedTime}`)
+
+    const task = reminderStore.addTempTask(type.icon, type.name, this.quickAddSelectedTime, aquariumId, type.iconColor)
     this.showQuickAddSheet = false
+
+    console.info(`[ReminderPage] addTempTask result: task=${task ? 'created' : 'null'}`)
+
+    // 发布系统提醒通知
+    if (task) {
+      await this.publishTempTaskReminder(task, type)
+    } else {
+      console.warn('[ReminderPage] 临时任务创建失败，无法发布系统提醒')
+    }
+
     this.loadData()
+  }
+
+  // 为临时任务发布系统提醒
+  async publishTempTaskReminder(task: TempTask, type: ReminderType): Promise<void> {
+    try {
+      // 1. 请求通知权限
+      console.info('[ReminderPage] 请求通知权限...')
+      try {
+        await notificationManager.requestEnableNotification()
+        console.info('[ReminderPage] ✅ 通知权限已授权')
+      } catch (notifyErr) {
+        const err = notifyErr as Record<string, Object>
+        if (err.code !== 1600004) {
+          console.error(`[ReminderPage] 通知权限请求失败: code=${err.code}`)
+          return
+        }
+        console.info('[ReminderPage] 通知权限已存在')
+      }
+
+      // 2. 检查代理提醒权限
+      const hasPermission = await systemReminderService.checkPermission()
+      console.info(`[ReminderPage] 代理提醒权限: ${hasPermission}`)
+      if (!hasPermission) {
+        const granted = await systemReminderService.requestPermission()
+        if (!granted) {
+          console.error('[ReminderPage] 代理提醒权限被拒绝')
+          return
+        }
+      }
+
+      // 3. 查询并清理所有提醒
+      const beforeReminders = await reminderAgentManager.getValidReminders()
+      console.info(`[ReminderPage] 当前提醒数量: ${beforeReminders.length}`)
+      if (beforeReminders.length > 0) {
+        await reminderAgentManager.cancelAllReminders()
+        await new Promise<void>((resolve) => setTimeout(resolve, 500))
+      }
+
+      // 4. 计算倒计时秒数
+      const timeParts = task.time.split(':')
+      const hour = parseInt(timeParts[0])
+      const minute = parseInt(timeParts[1])
+      const now = new Date()
+      const reminderTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute)
+      const diffMs = reminderTime.getTime() - now.getTime()
+
+      if (diffMs <= 0) {
+        console.info('[ReminderPage] 提醒时间已过，不发布')
+        return
+      }
+
+      const countdownSeconds = Math.floor(diffMs / 1000)
+      console.info(`[ReminderPage] 倒计时秒数: ${countdownSeconds}`)
+
+      const aquariumName = task.aquariumName || '我的鱼缸'
+      const title = `${type.icon} ${type.name}`
+      const content = `${aquariumName} - ${type.name}`
+
+      // 5. 使用 Timer 类型发布提醒（倒计时）
+      const timerReminder: reminderAgentManager.ReminderRequestTimer = {
+        reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
+        triggerTimeInSeconds: countdownSeconds,
+        title: title,
+        content: content,
+        ringDuration: 30,
+        snoozeTimes: 2,
+        notificationId: Date.now() % 100000,
+        slotType: 1
+      }
+
+      console.info(`[ReminderPage] 发布Timer提醒: ${title}, ${countdownSeconds}秒后`)
+      const reminderId = await reminderAgentManager.publishReminder(timerReminder)
+      console.info(`[ReminderPage] ✅ 提醒已发布，ID: ${reminderId}`)
+    } catch (err) {
+      const error = err as Record<string, Object>
+      console.error(`[ReminderPage] ❌ 发布失败: code=${error.code}, message=${error.message}`)
+    }
   }
 
   // 多选模式：切换任务类型选中状态
@@ -863,13 +1104,21 @@ export struct ReminderPage {
   }
 
   // 批量添加多选任务
-  addMultiTasks(): void {
+  async addMultiTasks(): Promise<void> {
     for (let i = 0; i < this.selectedTaskTypes.length; i++) {
       const typeId = this.selectedTaskTypes[i]
       const config = this.multiTaskConfigs.get(typeId)
       const type = reminderStore.getReminderTypeById(typeId)
       if (config && type && config.time !== '') {
-        reminderStore.addTempTask(type.icon, type.name, config.time, config.aquariumId, type.iconColor)
+        const task = reminderStore.addTempTask(type.icon, type.name, config.time, config.aquariumId, type.iconColor)
+        // 发布系统提醒
+        if (task) {
+          // 临时设置时间用于发布
+          const originalTime = this.quickAddSelectedTime
+          this.quickAddSelectedTime = config.time
+          await this.publishTempTaskReminder(task, type)
+          this.quickAddSelectedTime = originalTime
+        }
       }
     }
     this.showQuickAddSheet = false

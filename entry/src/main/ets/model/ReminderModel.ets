@@ -1,7 +1,7 @@
 // 提醒数据模型 - 重构版本 V2
 // 主要变更：aquariumIds[] -> aquariumId (1:1 关系)
 import { aquariumStore } from './AquariumModel'
-import { systemReminderService } from '../service/SystemReminderService'
+import { systemReminderService, LegacyAlarmReminderInfo } from '../service/SystemReminderService'
 import { preferences } from '@kit.ArkData'
 import { common } from '@kit.AbilityKit'
 import { FrequencyRule, TaskInstance, ClassifiedTasks, TaskCompletionData } from './ReminderTypes'
@@ -87,6 +87,9 @@ export class UserReminder {
   iconColor: string = ''
   createdAt: string = ''
   updatedAt: string = ''
+  // 系统提醒相关字段 (Requirements: 5.2)
+  systemReminderIds: number[] = []  // 关联的系统提醒ID列表
+  lastSyncTime: string = ''         // 最后同步时间
 
   constructor(
     id: number,
@@ -245,6 +248,9 @@ class UserReminderStorageDataV2 {
   iconColor: string = ''
   createdAt: string = ''
   updatedAt: string = ''
+  // 系统提醒相关字段 (Requirements: 5.2)
+  systemReminderIds: number[] = []  // 关联的系统提醒ID列表
+  lastSyncTime: string = ''         // 最后同步时间
 
   constructor() {}
 }
@@ -319,11 +325,48 @@ class ReminderStore {
       await this.loadFromStorage()
       this.isInitialized = true
       console.info('[ReminderStore] Storage initialized')
+
+      // 初始化系统提醒服务并同步所有提醒 (Requirements: 3.5)
+      try {
+        await systemReminderService.init(context)
+        await this.syncAllRemindersToSystemService()
+        console.info('[ReminderStore] System reminders synced')
+      } catch (err) {
+        console.error('[ReminderStore] Failed to sync system reminders', err)
+      }
+
       // 通知监听器数据已加载
       this.notifyListeners()
     } catch (err) {
       console.error('[ReminderStore] Failed to init storage', err)
     }
+  }
+
+  // 同步所有提醒到系统提醒服务 (Requirements: 3.5)
+  private async syncAllRemindersToSystemService(): Promise<void> {
+    const enabledReminders = this.getEnabledReminders()
+
+    // 定义获取鱼缸名称的函数
+    const getAquariumName = (aquariumId: number): string => {
+      const aquarium = aquariumStore.getAquariumById(aquariumId)
+      return aquarium ? aquarium.name : ''
+    }
+
+    // 调用系统提醒服务同步
+    await systemReminderService.syncAllReminders(enabledReminders, getAquariumName)
+
+    // 更新本地提醒的系统ID映射
+    for (let i = 0; i < enabledReminders.length; i++) {
+      const reminder = enabledReminders[i]
+      const mapping = systemReminderService.getIdMapping(reminder.id)
+      if (mapping) {
+        reminder.systemReminderIds = mapping.systemReminderIds
+        reminder.lastSyncTime = mapping.lastUpdated
+      }
+    }
+
+    // 保存更新后的数据
+    await this.saveToStorage()
   }
 
   // 从存储加载数据 - 支持数据迁移
@@ -389,6 +432,9 @@ class ReminderStore {
       reminder.notes = obj.notes || ''
       reminder.createdAt = obj.createdAt || ''
       reminder.updatedAt = obj.updatedAt || ''
+      // 加载系统提醒相关字段 (Requirements: 5.2)
+      reminder.systemReminderIds = obj.systemReminderIds || []
+      reminder.lastSyncTime = obj.lastSyncTime || ''
       // 加载频率规则
       if (obj.frequencyRule) {
         reminder.frequencyRule = new FrequencyRule(
@@ -512,6 +558,9 @@ class ReminderStore {
         data.iconColor = r.iconColor
         data.createdAt = r.createdAt
         data.updatedAt = r.updatedAt
+        // 保存系统提醒相关字段 (Requirements: 5.2)
+        data.systemReminderIds = r.systemReminderIds
+        data.lastSyncTime = r.lastSyncTime
         return data
       })
       await this.dataStore.put(ReminderStore.KEY_USER_REMINDERS, JSON.stringify(remindersData))
@@ -638,6 +687,24 @@ class ReminderStore {
     }
     this.userReminders.push(reminder)
     console.info(`[ReminderStore] addUserReminder: id=${reminder.id}, name=${reminder.name}, times=${JSON.stringify(reminder.times)}, aquariumIds=${JSON.stringify(reminder.aquariumIds)}, startDate=${reminder.frequencyRule?.startDate}, total=${this.userReminders.length}`)
+
+    // 发布系统提醒 (Requirements: 1.1, 3.3)
+    if (reminder.enabled && reminder.times.length > 0 && reminder.aquariumId > 0) {
+      try {
+        const aquarium = aquariumStore.getAquariumById(reminder.aquariumId)
+        if (aquarium) {
+          const systemIds = await systemReminderService.publishReminder(reminder, aquarium.name)
+          if (systemIds.length > 0) {
+            reminder.systemReminderIds = systemIds
+            reminder.lastSyncTime = now.toISOString()
+            console.info(`[ReminderStore] Published system reminders: ${systemIds.join(', ')}`)
+          }
+        }
+      } catch (err) {
+        console.error('[ReminderStore] Failed to publish system reminder', err)
+      }
+    }
+
     await this.saveToStorage()
     this.notifyListeners()
   }
@@ -645,8 +712,43 @@ class ReminderStore {
   public async updateUserReminder(id: number, reminder: UserReminder): Promise<void> {
     const index = this.userReminders.findIndex((r: UserReminder) => r.id === id)
     if (index !== -1) {
+      const oldReminder = this.userReminders[index]
+
+      // 取消旧的系统提醒 (Requirements: 3.1)
+      if (oldReminder.systemReminderIds.length > 0) {
+        try {
+          await systemReminderService.cancelReminder(id)
+          console.info(`[ReminderStore] Cancelled old system reminders for id=${id}`)
+        } catch (err) {
+          console.error('[ReminderStore] Failed to cancel old system reminder', err)
+        }
+      }
+
+      // 更新提醒
+      reminder.updatedAt = new Date().toISOString()
       this.userReminders[index] = reminder
       console.info(`[ReminderStore] updateUserReminder: id=${id}, name=${reminder.name}, times=${JSON.stringify(reminder.times)}, aquariumIds=${JSON.stringify(reminder.aquariumIds)}`)
+
+      // 发布新的系统提醒 (Requirements: 3.1)
+      if (reminder.enabled && reminder.times.length > 0 && reminder.aquariumId > 0) {
+        try {
+          const aquarium = aquariumStore.getAquariumById(reminder.aquariumId)
+          if (aquarium) {
+            const systemIds = await systemReminderService.publishReminder(reminder, aquarium.name)
+            if (systemIds.length > 0) {
+              reminder.systemReminderIds = systemIds
+              reminder.lastSyncTime = new Date().toISOString()
+              console.info(`[ReminderStore] Published new system reminders: ${systemIds.join(', ')}`)
+            }
+          }
+        } catch (err) {
+          console.error('[ReminderStore] Failed to publish new system reminder', err)
+        }
+      } else {
+        // 如果提醒被禁用或没有时间点，清空系统提醒ID
+        reminder.systemReminderIds = []
+      }
+
       await this.saveToStorage()
       this.notifyListeners()
     } else {
@@ -658,12 +760,55 @@ class ReminderStore {
     const reminder = this.userReminders.find((r: UserReminder) => r.id === id)
     if (reminder) {
       reminder.enabled = !reminder.enabled
+      reminder.updatedAt = new Date().toISOString()
+
+      if (reminder.enabled) {
+        // 启用时发布系统提醒 (Requirements: 3.3)
+        if (reminder.times.length > 0 && reminder.aquariumId > 0) {
+          try {
+            const aquarium = aquariumStore.getAquariumById(reminder.aquariumId)
+            if (aquarium) {
+              const systemIds = await systemReminderService.publishReminder(reminder, aquarium.name)
+              if (systemIds.length > 0) {
+                reminder.systemReminderIds = systemIds
+                reminder.lastSyncTime = new Date().toISOString()
+                console.info(`[ReminderStore] Enabled reminder ${id}, published system reminders: ${systemIds.join(', ')}`)
+              }
+            }
+          } catch (err) {
+            console.error('[ReminderStore] Failed to publish system reminder on enable', err)
+          }
+        }
+      } else {
+        // 禁用时取消系统提醒 (Requirements: 3.2)
+        if (reminder.systemReminderIds.length > 0) {
+          try {
+            await systemReminderService.cancelReminder(id)
+            reminder.systemReminderIds = []
+            console.info(`[ReminderStore] Disabled reminder ${id}, cancelled system reminders`)
+          } catch (err) {
+            console.error('[ReminderStore] Failed to cancel system reminder on disable', err)
+          }
+        }
+      }
+
       await this.saveToStorage()
       this.notifyListeners()
     }
   }
 
   public async deleteUserReminder(id: number): Promise<void> {
+    // 取消关联的系统提醒 (Requirements: 3.4)
+    const reminder = this.userReminders.find((r: UserReminder) => r.id === id)
+    if (reminder && reminder.systemReminderIds.length > 0) {
+      try {
+        await systemReminderService.cancelReminder(id)
+        console.info(`[ReminderStore] Cancelled system reminders for deleted reminder id=${id}`)
+      } catch (err) {
+        console.error('[ReminderStore] Failed to cancel system reminder on delete', err)
+      }
+    }
+
     this.userReminders = this.userReminders.filter((r: UserReminder) => r.id !== id)
     await this.saveToStorage()
     this.notifyListeners()
@@ -1415,7 +1560,7 @@ class ReminderStore {
 
       // 每天重复的提醒使用闹钟类型
       if (systemReminderService.isDailyReminder(reminder.frequency)) {
-        await systemReminderService.publishAlarmReminder({
+        const alarmInfo: LegacyAlarmReminderInfo = {
           id: reminderId,
           title: reminder.name,
           content: content,
@@ -1423,7 +1568,8 @@ class ReminderStore {
           minute: minute,
           daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
           enabled: true
-        })
+        }
+        await systemReminderService.publishAlarmReminder(alarmInfo)
       } else {
         // 非每天的提醒，计算下一次触发日期
         const nextDate = this.getNextReminderDate(reminder)
@@ -1445,11 +1591,8 @@ class ReminderStore {
 
   // 取消提醒的系统通知 - V2 版本
   public async cancelReminderFromSystem(reminder: UserReminder): Promise<void> {
-    for (let i = 0; i < reminder.times.length; i++) {
-      const time = reminder.times[i]
-      const reminderId = `${reminder.id}_${time}_${reminder.aquariumId}`
-      await systemReminderService.cancelReminder(reminderId)
-    }
+    // 使用新的 cancelReminder 方法，传入用户提醒ID（number类型）
+    await systemReminderService.cancelReminder(reminder.id)
   }
 
   // 获取下一次提醒日期
