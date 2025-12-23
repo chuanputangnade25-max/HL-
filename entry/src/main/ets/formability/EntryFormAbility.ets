@@ -70,11 +70,14 @@ export default class EntryFormAbility extends FormExtensionAbility {
       // 异步加载真实数据
       this.loadAndUpdateAquariumCard(formId, 0)
 
-      // 返回默认数据
-      return formBindingData.createFormBindingData(this.getDefaultAquariumData())
+      // 返回默认数据 - 使用 JSON 字符串
+      const defaultData = '{"aquariumId":0,"aquariumName":"加载中...","fishCount":0,"temperature":"--","lastFeedTime":"--:--","stabilityScore":0,"taskCount":0,"completedCount":0,"totalAquariums":1}'
+      return formBindingData.createFormBindingData(defaultData)
     }
 
-    return formBindingData.createFormBindingData(this.getDefaultReminderData())
+    // 今日提醒卡片默认数据
+    const reminderData = '{"totalCount":0,"completedCount":0,"nextTaskIcon":"🐟","nextTaskName":"加载中...","nextTaskTime":"--:--"}'
+    return formBindingData.createFormBindingData(reminderData)
   }
 
   onUpdateForm(formId: string): void {
@@ -98,30 +101,6 @@ export default class EntryFormAbility extends FormExtensionAbility {
   onRemoveForm(formId: string): void {
     console.info(`[EntryFormAbility] onRemoveForm: formId=${formId}`)
     this.removeFormIndex(formId)
-  }
-
-  private getDefaultAquariumData(): AquariumCardData {
-    const data = new AquariumCardData()
-    data.aquariumId = 0
-    data.aquariumName = '加载中...'
-    data.fishCount = 0
-    data.temperature = '--'
-    data.lastFeedTime = '--:--'
-    data.stabilityScore = 0
-    data.taskCount = 0
-    data.completedCount = 0
-    data.totalAquariums = 1
-    return data
-  }
-
-  private getDefaultReminderData(): ReminderCardData {
-    const data = new ReminderCardData()
-    data.totalCount = 0
-    data.completedCount = 0
-    data.nextTaskIcon = '🐟'
-    data.nextTaskName = '加载中...'
-    data.nextTaskTime = '--:--'
-    return data
   }
 
   private async switchToNextAquarium(formId: string): Promise<void> {
@@ -181,18 +160,11 @@ export default class EntryFormAbility extends FormExtensionAbility {
   }
 
   private async updateAquariumCard(formId: string, aquarium: AquariumInfo, totalCount: number): Promise<void> {
-    const data = new AquariumCardData()
-    data.aquariumId = aquarium.id
-    data.aquariumName = aquarium.name
-    data.fishCount = aquarium.fishCount
-    data.temperature = aquarium.temperature.replace('°C', '')
-    data.lastFeedTime = '08:00'
-    data.stabilityScore = 85
-    data.taskCount = 3
-    data.completedCount = 1
-    data.totalAquariums = totalCount
+    // 使用 JSON 字符串构建数据
+    const temp = aquarium.temperature.replace('°C', '')
+    const jsonData = `{"aquariumId":${aquarium.id},"aquariumName":"${aquarium.name}","fishCount":${aquarium.fishCount},"temperature":"${temp}","lastFeedTime":"08:00","stabilityScore":85,"taskCount":3,"completedCount":1,"totalAquariums":${totalCount}}`
 
-    const formData = formBindingData.createFormBindingData(data)
+    const formData = formBindingData.createFormBindingData(jsonData)
 
     try {
       await formProvider.updateForm(formId, formData)
@@ -203,18 +175,8 @@ export default class EntryFormAbility extends FormExtensionAbility {
   }
 
   private async updateEmptyAquariumCard(formId: string): Promise<void> {
-    const data = new AquariumCardData()
-    data.aquariumId = 0
-    data.aquariumName = '暂无鱼缸'
-    data.fishCount = 0
-    data.temperature = '--'
-    data.lastFeedTime = '--:--'
-    data.stabilityScore = 0
-    data.taskCount = 0
-    data.completedCount = 0
-    data.totalAquariums = 0
-
-    const formData = formBindingData.createFormBindingData(data)
+    const jsonData = '{"aquariumId":0,"aquariumName":"暂无鱼缸","fishCount":0,"temperature":"--","lastFeedTime":"--:--","stabilityScore":0,"taskCount":0,"completedCount":0,"totalAquariums":0}'
+    const formData = formBindingData.createFormBindingData(jsonData)
 
     try {
       await formProvider.updateForm(formId, formData)
@@ -264,28 +226,6 @@ export default class EntryFormAbility extends FormExtensionAbility {
       console.error('[EntryFormAbility] Failed to remove form index', err)
     }
   }
-}
-
-// 鱼缸卡片数据类
-class AquariumCardData {
-  aquariumId: number = 0
-  aquariumName: string = ''
-  fishCount: number = 0
-  temperature: string = ''
-  lastFeedTime: string = ''
-  stabilityScore: number = 0
-  taskCount: number = 0
-  completedCount: number = 0
-  totalAquariums: number = 0
-}
-
-// 提醒卡片数据类
-class ReminderCardData {
-  totalCount: number = 0
-  completedCount: number = 0
-  nextTaskIcon: string = ''
-  nextTaskName: string = ''
-  nextTaskTime: string = ''
 }
 
 // 鱼缸信息类
