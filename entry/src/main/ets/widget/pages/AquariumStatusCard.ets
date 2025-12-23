@@ -11,7 +11,6 @@ struct AquariumStatusCard {
   @LocalStorageProp('fishCount') fishCount: number = 0
   @LocalStorageProp('temperature') temperature: string = '--'
   @LocalStorageProp('status') status: string = '良好'
-  @LocalStorageProp('totalAquariums') totalAquariums: number = 1
 
   build() {
     Stack() {
@@ -41,25 +40,6 @@ struct AquariumStatusCard {
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
-
-          // 切换按钮（始终显示，方便切换鱼缸）
-          Row() {
-            Text('⟳')
-              .fontSize(14)
-              .fontColor(Color.White)
-          }
-          .width(28)
-          .height(28)
-          .backgroundColor('#00000066')
-          .borderRadius(14)
-          .justifyContent(FlexAlign.Center)
-          .margin({ left: 8, right: 8 })
-          .onClick(() => {
-            postCardAction(this, {
-              action: 'message',
-              params: { action: 'switchAquarium' }
-            })
-          })
 
           // 右侧：状态标签
           Row() {
@@ -146,13 +126,6 @@ struct AquariumStatusCard {
         .borderRadius(24)
         .border({ width: 1, color: Color.White })
         .backdropBlur(10)
-        .onClick(() => {
-          postCardAction(this, {
-            action: 'router',
-            abilityName: 'EntryAbility',
-            params: { targetPage: 'HomePage' }
-          })
-        })
       }
       .width('100%')
       .height('100%')
@@ -162,6 +135,13 @@ struct AquariumStatusCard {
     .width('100%')
     .height('100%')
     .borderRadius(24)
+    .onClick(() => {
+      postCardAction(this, {
+        action: 'router',
+        abilityName: 'EntryAbility',
+        params: { targetPage: 'HomePage' }
+      })
+    })
   }
 
   getStatusColor(): ResourceColor {
