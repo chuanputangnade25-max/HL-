@@ -1,6 +1,7 @@
+
 {
   "app": {
-    "bundleName": "com.tk.hl",
+    "bundleName": "com.yyb.hl",
     "vendor": "example",
     "versionCode": 1000000,
     "versionName": "1.0.0",

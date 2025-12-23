@@ -1,5 +1,6 @@
 // 设置页面
 import { router } from '@kit.ArkUI'
+import { common } from '@kit.AbilityKit'
 
 @Entry
 @Component
@@ -98,6 +99,10 @@ struct SettingsPage {
           router.pushUrl({ url: 'pages/profile/FAQPage' })
         })
         Divider().color($r('app.color.divider'))
+        this.SettingItemClickable('🔒', '隐私政策', '#14b8a6', () => {
+          this.openPrivacyPolicy()
+        })
+        Divider().color($r('app.color.divider'))
         this.SettingItemClickable('ℹ️', '关于我们', '#14b8a6', () => {
           router.pushUrl({ url: 'pages/profile/AboutPage' })
         })
@@ -110,6 +115,16 @@ struct SettingsPage {
     .width('100%')
     .margin({ top: 24 })
     .alignItems(HorizontalAlign.Start)
+  }
+
+  // 打开隐私政策
+  openPrivacyPolicy() {
+    const context = getContext(this) as common.UIAbilityContext
+    const want: common.Want = {
+      action: 'ohos.want.action.viewData',
+      uri: 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=1847131907687513984'
+    }
+    context.startAbility(want)
   }
 
   @Builder
