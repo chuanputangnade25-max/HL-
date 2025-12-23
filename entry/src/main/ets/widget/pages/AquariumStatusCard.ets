@@ -42,26 +42,24 @@ struct AquariumStatusCard {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
 
-          // 切换按钮
-          if (this.totalAquariums > 1) {
-            Row() {
-              Text('⟳')
-                .fontSize(14)
-                .fontColor(Color.White)
-            }
-            .width(28)
-            .height(28)
-            .backgroundColor('#00000066')
-            .borderRadius(14)
-            .justifyContent(FlexAlign.Center)
-            .margin({ left: 8, right: 8 })
-            .onClick(() => {
-              postCardAction(this, {
-                action: 'message',
-                params: { action: 'switchAquarium' }
-              })
-            })
+          // 切换按钮（始终显示，方便切换鱼缸）
+          Row() {
+            Text('⟳')
+              .fontSize(14)
+              .fontColor(Color.White)
           }
+          .width(28)
+          .height(28)
+          .backgroundColor('#00000066')
+          .borderRadius(14)
+          .justifyContent(FlexAlign.Center)
+          .margin({ left: 8, right: 8 })
+          .onClick(() => {
+            postCardAction(this, {
+              action: 'message',
+              params: { action: 'switchAquarium' }
+            })
+          })
 
           // 右侧：状态标签
           Row() {
