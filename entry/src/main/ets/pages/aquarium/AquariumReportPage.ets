@@ -1147,21 +1147,12 @@ struct AquariumReportPage {
   @Builder
   WaterChartSection() {
     Column() {
-      Row() {
-        Text('水质参数')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.text_primary'))
-        Text('完整历史')
-          .fontSize(14)
-          .fontColor($r('app.color.primary'))
-          .onClick(() => {
-            // TODO: 跳转到完整历史页面
-          })
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween)
-      .margin({ bottom: 12 })
+      Text('水质参数')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .margin({ bottom: 12 })
 
       Column() {
         // 时间范围选择器

@@ -81,7 +81,8 @@ export struct ProfilePage {
   }
 
   loadData() {
-    this.isLoading = true
+    // 只在首次加载时显示骨架屏
+    const isFirstLoad = this.aquariumCount === 0 && this.isLoading
     // 鱼缸数和鱼只数
     this.aquariumCount = aquariumStore.getAquariums().length
     this.fishCount = aquariumStore.getTotalFishCount()
@@ -99,10 +100,10 @@ export struct ProfilePage {
     // 加载成绩统计
     this.achievementStats = achievementStore.getStats()
 
-    // 短暂延迟后关闭加载状态
-    setTimeout(() => {
+    // 首次加载完成后关闭骨架屏
+    if (isFirstLoad) {
       this.isLoading = false
-    }, 300)
+    }
   }
 
   // 计算养鱼天数
@@ -196,7 +197,7 @@ export struct ProfilePage {
             this.MenuSection()
           }
           .width('100%')
-          .padding({ bottom: 20 })
+          .padding({ bottom: 120 })
           .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)
@@ -206,7 +207,6 @@ export struct ProfilePage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.background'))
   }
 
   @Builder

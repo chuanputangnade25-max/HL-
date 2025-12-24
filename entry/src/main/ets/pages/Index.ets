@@ -5,6 +5,7 @@ import { ReminderPage } from './reminder/ReminderPage'
 import { ProfilePage } from './profile/ProfilePage'
 import { curves, router } from '@kit.ArkUI'
 import { achievementStore, AchievementDefinition, AchievementTypeColors } from '../model/AchievementModel'
+import { BubbleBackground } from '../components/BubbleBackground'
 
 // Tab项数据类
 class TabItemData {
@@ -31,6 +32,7 @@ struct Index {
   // 动画状态
   @State tabScales: number[] = [1.15, 1, 1, 1]  // 图标缩放
   @State tabOffsets: number[] = [-6, 0, 0, 0]   // 弹跳偏移
+  @State tabIndicatorIndex: number = 0          // 指示器当前位置索引
 
   // 波纹动画状态 - 每个tab独立
   @State rippleScales: number[] = [0, 0, 0, 0]
@@ -60,6 +62,7 @@ struct Index {
     if (params) {
       if (params.tabIndex !== undefined) {
         this.currentIndex = params.tabIndex
+        this.tabIndicatorIndex = params.tabIndex  // 同步滑块位置
         // 初始化动画状态
         this.updateAnimationState(params.tabIndex, false)
       }
@@ -189,98 +192,88 @@ struct Index {
   // 切换Tab
   private switchTab(index: number): void {
     if (this.currentIndex === index) return
+    // 更新指示器位置（带动画）
+    animateTo({
+      duration: 300,
+      curve: curves.springMotion(0.35, 0.8)
+    }, () => {
+      this.tabIndicatorIndex = index
+    })
     this.currentIndex = index
     this.updateAnimationState(index, true)
   }
 
   @Builder
   CustomTabBar() {
-    Column() {
-      // Tab项容器 + 波纹 + 指示器
-      Stack({ alignContent: Alignment.Bottom }) {
-        // 波纹扩散层
-        Row() {
-          ForEach([0, 1, 2, 3], (index: number) => {
-            Row() {
-              Row()
-                .width(48)
-                .height(48)
-                .backgroundColor('#36e27b')
-                .borderRadius(24)
-                .scale({
-                  x: this.rippleScales[index],
-                  y: this.rippleScales[index]
-                })
-                .opacity(this.rippleOpacities[index])
-            }
-            .width('25%')
-            .height(56)
-            .justifyContent(FlexAlign.Center)
+    Row() {
+      // 胶囊形Tab栏容器
+      Stack() {
+        // 滑动指示器背景
+        Row()
+          .width('25%')
+          .height(44)
+          .backgroundColor($r('app.color.primary'))
+          .borderRadius(22)
+          .position({ x: `${this.tabIndicatorIndex * 25}%`, y: 0 })
+          .animation({
+            duration: 300,
+            curve: curves.springMotion(0.35, 0.8)
           })
-        }
-        .width('100%')
 
         // Tab项层
         Row() {
           ForEach(this.tabItems, (item: TabItemData) => {
-            Column() {
+            Row() {
               Image(item.icon)
-                .width(24)
-                .height(24)
-                .fillColor(this.currentIndex === item.index ? $r('app.color.primary') : $r('app.color.text_secondary'))
-                .scale({
-                  x: this.tabScales[item.index],
-                  y: this.tabScales[item.index]
-                })
-                .animation({ duration: 250, curve: Curve.EaseOut })
-
-              Text(item.title)
-                .fontSize(10)
-                .fontWeight(this.currentIndex === item.index ? FontWeight.Bold : FontWeight.Medium)
-                .fontColor(this.currentIndex === item.index ? $r('app.color.primary') : $r('app.color.text_secondary'))
-                .margin({ top: 4 })
+                .width(20)
+                .height(20)
+                .fillColor(this.currentIndex === item.index ? $r('app.color.background') : $r('app.color.text_secondary'))
+                .interpolation(ImageInterpolation.High)
                 .animation({ duration: 200 })
+
+              if (this.currentIndex === item.index) {
+                Text(item.title)
+                  .fontSize(12)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.background'))
+                  .margin({ left: 5 })
+              }
             }
-            .width('25%')
-            .height(56)
+            .layoutWeight(1)
+            .height(44)
             .justifyContent(FlexAlign.Center)
-            .translate({ y: this.tabOffsets[item.index] })
-            .animation({ duration: 250, curve: curves.springMotion(0.45, 0.75) })
             .onClick(() => {
               this.switchTab(item.index)
             })
           })
         }
         .width('100%')
-
-        // 底部指示器层
-        Row() {
-          ForEach([0, 1, 2, 3], (index: number) => {
-            Row() {
-              if (this.currentIndex === index) {
-                Row()
-                  .width(32)
-                  .height(3)
-                  .backgroundColor($r('app.color.primary'))
-                  .borderRadius(2)
-              }
-            }
-            .width('25%')
-            .justifyContent(FlexAlign.Center)
-          })
-        }
-        .width('100%')
-        .position({ bottom: 0 })
+        .height(44)
       }
       .width('100%')
-      .height(60)
+      .height(44)
     }
-    .width('100%')
-    .backgroundColor($r('app.color.tab_bar'))
+    .height(56)
+    .padding({ left: 6, right: 6, top: 6, bottom: 6 })
+    .backgroundColor('#1C2E24CC')
+    .borderRadius(28)
+    .backdropBlur(30)
+    .shadow({ radius: 12, color: '#00000015', offsetY: 3 })
+    .margin({ left: 32, right: 32 })
   }
 
   build() {
     Stack() {
+      // 背景色
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor($r('app.color.background'))
+
+      // 气泡背景层 - 最底层
+      BubbleBackground({ bubbleCount: 18, isActive: true })
+
+      // 内容层
       Column() {
         // 内容区域
         Stack() {
@@ -298,20 +291,24 @@ struct Index {
               .transition(TransitionEffect.OPACITY.animation({ duration: 200 }))
           }
         }
-        .layoutWeight(1)
-
-        // 自定义底部导航栏
-        this.CustomTabBar()
-
-        // 底部安全区域占位
-        Row()
-          .width('100%')
-          .height(28)
-          .backgroundColor($r('app.color.tab_bar'))
+        .width('100%')
+        .height('100%')
       }
       .width('100%')
       .height('100%')
-      .backgroundColor($r('app.color.background'))
+
+      // 悬浮底部导航栏 - 独立层级
+      Column() {
+        Blank()
+        this.CustomTabBar()
+        // 底部安全区域占位
+        Row()
+          .width('100%')
+          .height(24)
+      }
+      .width('100%')
+      .height('100%')
+      .hitTestBehavior(HitTestMode.Transparent)
 
       // 成就达成提示 - 胶囊样式，最高层级
       if (this.showAchievementToast && this.achievementToShow) {
@@ -329,37 +326,39 @@ struct Index {
         Row() {
           // 成就图标
           Text(this.achievementToShow.icon)
-            .fontSize(20)
-            .width(36)
-            .height(36)
+            .fontSize(24)
+            .width(44)
+            .height(44)
             .textAlign(TextAlign.Center)
             .backgroundColor(AchievementTypeColors.getColor(this.achievementToShow.type) + '20')
-            .borderRadius(18)
+            .borderRadius(22)
 
           // 文字内容
           Column() {
             Row() {
               Text('🎉')
-                .fontSize(12)
+                .fontSize(14)
               Text('成就达成')
-                .fontSize(11)
+                .fontSize(13)
                 .fontColor($r('app.color.primary'))
                 .fontWeight(FontWeight.Bold)
-                .margin({ left: 2 })
+                .margin({ left: 4 })
             }
 
             Text(this.achievementToShow.title)
-              .fontSize(14)
+              .fontSize(16)
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.text_primary'))
-              .margin({ top: 2 })
+              .margin({ top: 4 })
           }
           .alignItems(HorizontalAlign.Start)
-          .margin({ left: 10 })
+          .margin({ left: 12 })
+          .layoutWeight(1)
         }
-        .padding({ left: 12, right: 16, top: 10, bottom: 10 })
+        .width('90%')
+        .padding({ left: 16, right: 16, top: 14, bottom: 14 })
         .backgroundColor($r('app.color.surface'))
-        .borderRadius(28)
+        .borderRadius(20)
         .borderWidth(1.5)
         .borderColor($r('app.color.primary'))
         .shadow({ radius: 20 * this.toastProgress, color: '#36e27b40', offsetY: 8 * this.toastProgress })

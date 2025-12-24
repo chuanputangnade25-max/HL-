@@ -182,6 +182,9 @@ export struct ReminderPage {
       this.currentTab = this.initialTab
       console.info(`[ReminderPage] aboutToAppear: set currentTab=${this.initialTab} from prop`)
     }
+    // 同步设置 Tab 指示器位置
+    this.tabIndicatorOffset = this.currentTab * 33.33
+
     if (this.selectedAquariumId === -1 && this.initialAquariumId > 0) {
       this.selectedAquariumId = this.initialAquariumId
       console.info(`[ReminderPage] aboutToAppear: set selectedAquariumId=${this.initialAquariumId} from prop`)
@@ -357,7 +360,8 @@ export struct ReminderPage {
   }
 
   loadData(): void {
-    this.isLoading = true
+    // 只在首次加载时显示骨架屏
+    const isFirstLoad = this.allReminders.length === 0 && this.isLoading
     this.overdueTasks = reminderStore.getOverdueTasks()
     this.upcomingTasks = reminderStore.getUpcomingTasks()
     this.todayTasks = reminderStore.getTodayTasks()
@@ -379,10 +383,10 @@ export struct ReminderPage {
     } else {
       console.info(`[ReminderPage] loadData: skipping initPendingReminders to preserve pending changes, pendingReminders.length=${this.pendingReminders.length}`)
     }
-    // 短暂延迟后关闭加载状态
-    setTimeout(() => {
+    // 首次加载完成后关闭骨架屏
+    if (isFirstLoad) {
       this.isLoading = false
-    }, 300)
+    }
   }
 
   // 初始化临时提醒状态（深拷贝）
@@ -468,7 +472,6 @@ export struct ReminderPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor($r('app.color.background'))
     }
     .width('100%')
     .height('100%')

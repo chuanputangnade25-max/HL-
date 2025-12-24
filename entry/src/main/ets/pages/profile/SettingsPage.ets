@@ -2,18 +2,77 @@
 import { router } from '@kit.ArkUI'
 import { common, abilityAccessCtrl, Permissions, bundleManager } from '@kit.AbilityKit'
 import { Want } from '@kit.AbilityKit'
+import { preferences } from '@kit.ArkData'
 
 /** 提醒权限名称 */
 const REMINDER_PERMISSION: Permissions = 'ohos.permission.PUBLISH_AGENT_REMINDER'
+
+// 单位系统类型
+type UnitSystem = 'metric' | 'imperial'
+
+// 单位配置
+interface UnitConfig {
+  system: UnitSystem
+  volumeUnit: string
+  temperatureUnit: string
+  displayName: string
+}
+
+const UNIT_CONFIGS: Record<UnitSystem, UnitConfig> = {
+  'metric': {
+    system: 'metric',
+    volumeUnit: 'L',
+    temperatureUnit: '°C',
+    displayName: '公制 (L, °C)'
+  },
+  'imperial': {
+    system: 'imperial',
+    volumeUnit: 'gal',
+    temperatureUnit: '°F',
+    displayName: '英制 (gal, °F)'
+  }
+}
 
 @Entry
 @Component
 struct SettingsPage {
   @State reminderPermissionGranted: boolean = false
   @State showPermissionDialog: boolean = false
+  @State showUnitSheet: boolean = false
+  @State currentUnitSystem: UnitSystem = 'metric'
 
   aboutToAppear(): void {
     this.checkReminderPermission()
+    this.loadUnitPreference()
+  }
+
+  /**
+   * 加载单位偏好设置
+   */
+  async loadUnitPreference(): Promise<void> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const dataPreferences = await preferences.getPreferences(context, 'app_settings')
+      const unitSystem = await dataPreferences.get('unit_system', 'metric') as UnitSystem
+      this.currentUnitSystem = unitSystem
+    } catch (err) {
+      console.error('[SettingsPage] Failed to load unit preference:', err)
+    }
+  }
+
+  /**
+   * 保存单位偏好设置
+   */
+  async saveUnitPreference(unitSystem: UnitSystem): Promise<void> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const dataPreferences = await preferences.getPreferences(context, 'app_settings')
+      await dataPreferences.put('unit_system', unitSystem)
+      await dataPreferences.flush()
+      this.currentUnitSystem = unitSystem
+    } catch (err) {
+      console.error('[SettingsPage] Failed to save unit preference:', err)
+    }
   }
 
   /**
@@ -280,16 +339,128 @@ struct SettingsPage {
         .margin({ bottom: 12, left: 4 })
 
       Column() {
-        this.SettingItemWithValueIcon($r('app.media.gear'), '单位', '公制 (L, °C)', '#a855f7')
+        this.SettingItemWithValueIcon($r('app.media.gear'), '单位', UNIT_CONFIGS[this.currentUnitSystem].displayName, '#a855f7')
       }
       .width('100%')
       .backgroundColor($r('app.color.surface'))
       .borderRadius(16)
       .alignItems(HorizontalAlign.Start)
+      .onClick(() => {
+        this.showUnitSheet = true
+      })
     }
     .width('100%')
     .margin({ top: 24 })
     .alignItems(HorizontalAlign.Start)
+    .bindSheet($$this.showUnitSheet, this.UnitSheetContent(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: true,
+      backgroundColor: $r('app.color.background'),
+      title: { title: '选择单位系统' }
+    })
+  }
+
+  @Builder
+  UnitSheetContent() {
+    Column() {
+      // 公制选项
+      Row() {
+        Column() {
+          Image($r('app.media.gear'))
+            .width(20)
+            .height(20)
+            .fillColor('#3b82f6')
+        }
+        .width(44)
+        .height(44)
+        .backgroundColor('#3b82f620')
+        .borderRadius(22)
+        .justifyContent(FlexAlign.Center)
+
+        Column() {
+          Text('公制')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Text('升 (L)、摄氏度 (°C)')
+            .fontSize(13)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 4 })
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 16 })
+
+        if (this.currentUnitSystem === 'metric') {
+          Image($r('app.media.check'))
+            .width(20)
+            .height(20)
+            .fillColor($r('app.color.primary'))
+        }
+      }
+      .width('100%')
+      .padding(16)
+      .backgroundColor(this.currentUnitSystem === 'metric' ? '#36e27b15' : $r('app.color.surface'))
+      .borderRadius(16)
+      .onClick(() => {
+        this.saveUnitPreference('metric')
+        this.showUnitSheet = false
+      })
+
+      // 英制选项
+      Row() {
+        Column() {
+          Image($r('app.media.gear'))
+            .width(20)
+            .height(20)
+            .fillColor('#f97316')
+        }
+        .width(44)
+        .height(44)
+        .backgroundColor('#f9731620')
+        .borderRadius(22)
+        .justifyContent(FlexAlign.Center)
+
+        Column() {
+          Text('英制')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Text('加仑 (gal)、华氏度 (°F)')
+            .fontSize(13)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 4 })
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 16 })
+
+        if (this.currentUnitSystem === 'imperial') {
+          Image($r('app.media.check'))
+            .width(20)
+            .height(20)
+            .fillColor($r('app.color.primary'))
+        }
+      }
+      .width('100%')
+      .padding(16)
+      .backgroundColor(this.currentUnitSystem === 'imperial' ? '#36e27b15' : $r('app.color.surface'))
+      .borderRadius(16)
+      .margin({ top: 12 })
+      .onClick(() => {
+        this.saveUnitPreference('imperial')
+        this.showUnitSheet = false
+      })
+
+      // 说明
+      Text('单位设置将影响鱼缸容量和温度的显示方式')
+        .fontSize(12)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ top: 20, bottom: 24 })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 16 })
   }
 
   @Builder

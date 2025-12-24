@@ -89,17 +89,18 @@ export struct HomePage {
   }
 
   loadData() {
-    this.isLoading = true
+    // 只在首次加载时显示骨架屏，后续刷新直接更新数据
+    const isFirstLoad = this.aquariums.length === 0 && this.isLoading
     this.aquariums = [...aquariumStore.getAquariums()]
     this.upcomingTasks = reminderStore.getUpcomingTasks()
     this.upcomingTempTasks = reminderStore.getUpcomingTempTasks()
     this.recentActivityLogs = activityLogStore.getRecentLogs(3)
     // 计算今日概览数据
     this.calculateOverviewData()
-    // 短暂延迟后关闭加载状态，让骨架屏有展示时间
-    setTimeout(() => {
+    // 首次加载完成后关闭骨架屏
+    if (isFirstLoad) {
       this.isLoading = false
-    }, 300)
+    }
   }
 
   // 计算今日概览数据
@@ -261,7 +262,7 @@ export struct HomePage {
               this.RecentActivitySection()
             }
             .width('100%')
-            .padding({ bottom: 20 })
+            .padding({ bottom: 120 })
             .alignItems(HorizontalAlign.Start)
           }
           .layoutWeight(1)
@@ -270,7 +271,6 @@ export struct HomePage {
         }
         .width('100%')
         .height('100%')
-        .backgroundColor($r('app.color.background'))
       }
 
       // 通知面板遮罩和内容
@@ -280,7 +280,6 @@ export struct HomePage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.background'))
   }
 
   @Builder
@@ -818,35 +817,30 @@ export struct HomePage {
   AquariumCard(name: string, vol: string, fish: string, temp: string, status: string, statusColor: string,
     coverImage: string, aquariumId: number, boundDeviceMac: string, isConnected: boolean) {
     Column() {
+      // 图片/占位区域
       Stack() {
         if (coverImage && coverImage.length > 0) {
           if (coverImage.startsWith('resource://')) {
-            // 使用资源图片
             Image($r('app.media.OIP'))
               .width('100%')
               .height(120)
               .objectFit(ImageFit.Cover)
-              .borderRadius({ topLeft: 20, topRight: 20 })
           } else {
-            // 显示用户选择的封面照片
             Image(coverImage)
               .width('100%')
               .height(120)
               .objectFit(ImageFit.Cover)
-              .borderRadius({ topLeft: 20, topRight: 20 })
           }
         } else {
-          // 默认背景
+          // 占位区域
           Column()
             .width('100%')
             .height(120)
             .backgroundColor($r('app.color.card_highlight'))
-            .borderRadius({ topLeft: 20, topRight: 20 })
         }
 
-        // 顶部状态栏：蓝牙图标 + 状态标签
+        // 蓝牙图标
         Row() {
-          // 蓝牙图标
           if (boundDeviceMac && boundDeviceMac.length > 0) {
             BluetoothIcon({
               isConnected: isConnected,
@@ -858,7 +852,7 @@ export struct HomePage {
         .width('100%')
         .padding({ left: 12, right: 12, top: 12 })
 
-        // 状态标签 - 右上角对齐
+        // 状态标签 - 右上角
         Text(status)
           .fontSize(10)
           .fontWeight(FontWeight.Bold)
@@ -868,29 +862,42 @@ export struct HomePage {
           .borderRadius(8)
           .position({ right: 12, top: 12 })
       }
+      .borderRadius({ topLeft: 39, topRight: 39 })
+      .clip(true)
 
+      // 内容区域
       Column() {
         Text(name)
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
+
         Row() {
           Column() {
             Text('容量').fontSize(10).fontColor($r('app.color.text_secondary'))
             Text(vol).fontSize(14).fontColor($r('app.color.text_primary')).margin({ top: 2 })
           }
-          Divider().vertical(true).height(28).color($r('app.color.divider')).margin({ left: 12, right: 12 })
+          .layoutWeight(1)
+
+          Divider().vertical(true).height(28).color($r('app.color.divider'))
+
           Column() {
             Text('鱼只').fontSize(10).fontColor($r('app.color.text_secondary'))
             Text(fish).fontSize(14).fontColor($r('app.color.text_primary')).margin({ top: 2 })
           }
-          Divider().vertical(true).height(28).color($r('app.color.divider')).margin({ left: 12, right: 12 })
+          .layoutWeight(1)
+
+          Divider().vertical(true).height(28).color($r('app.color.divider'))
+
           Column() {
             Text('温度').fontSize(10).fontColor($r('app.color.text_secondary'))
             Text(temp).fontSize(14).fontColor($r('app.color.text_primary')).margin({ top: 2 })
           }
+          .layoutWeight(1)
         }
+        .width('100%')
         .margin({ top: 12 })
+        .justifyContent(FlexAlign.SpaceEvenly)
       }
       .width('100%')
       .padding(16)
@@ -898,7 +905,7 @@ export struct HomePage {
     }
     .width(260)
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(24)
+    .borderRadius('15%')
     .borderWidth(1)
     .borderColor($r('app.color.divider'))
     .shadow({ radius: 4, color: '#00000010', offsetY: 2 })

@@ -1,145 +1,263 @@
-// 欢迎页 - 启动动画
+// 欢迎页 - 启动动画（带动态背景）
 import { router } from '@kit.ArkUI'
 
 const TAG = '[SplashPage]'
+
+// 欢迎页气泡数据
+class SplashBubble {
+  id: number = 0
+  x: number = 0
+  y: number = 0
+  size: number = 0
+  speed: number = 0
+  opacity: number = 0
+  wobbleOffset: number = 0
+
+  constructor(id: number) {
+    this.id = id
+    this.x = Math.random() * 100
+    this.y = 100 + Math.random() * 20
+    this.size = 20 + Math.random() * 40
+    this.speed = 0.08 + Math.random() * 0.12
+    this.opacity = 0.15 + Math.random() * 0.2
+    this.wobbleOffset = Math.random() * Math.PI * 2
+  }
+
+  update(deltaTime: number): void {
+    this.y -= this.speed * deltaTime * 0.05
+    this.wobbleOffset += 0.004 * deltaTime
+  }
+
+  getCurrentX(): number {
+    return this.x + Math.sin(this.wobbleOffset) * 2
+  }
+}
+
+// 流线层数据
+class SplashFlowLayer {
+  id: number = 0
+  yOffset: number = 0
+  phase: number = 0
+  color: string = ''
+  opacity: number = 0
+  height: number = 0
+
+  constructor(id: number, color: string, yOffset: number, height: number, opacity: number) {
+    this.id = id
+    this.color = color
+    this.yOffset = yOffset
+    this.height = height
+    this.opacity = opacity
+    this.phase = Math.random() * Math.PI * 2
+  }
+
+  update(deltaTime: number): void {
+    this.phase += 0.0004 * deltaTime
+  }
+
+  getCurrentY(): number {
+    return this.yOffset + Math.sin(this.phase) * 4
+  }
+}
 
 @Entry
 @Component
 struct SplashPage {
   // 动画状态变量
-  @State logoScale: number = 0.6
+  @State logoScale: number = 0.5
   @State logoOpacity: number = 0
-  @State logoOffsetY: number = 80
+  @State logoOffsetY: number = 60
   @State textOpacity: number = 0
-  @State textOffsetY: number = 40
-  // 跳过按钮状态
-  @State skipCountdown: number = 3
+  @State textOffsetY: number = 30
   @State skipButtonOpacity: number = 0
-  @State canSkip: boolean = false
-  private countdownTimer: number = -1
+  // 背景动画
+  @State bubbles: SplashBubble[] = []
+  @State flowLayers: SplashFlowLayer[] = []
+  @State tick: number = 0
+  @State bgOpacity: number = 0
+
   private navigationTimer: number = -1
+  private animationId: number = 0
+  private lastTime: number = 0
 
-  private startAnimation() {
-    console.info(`${TAG} 开始执行动画`)
-    console.info(`${TAG} 动画前状态: logoScale=${this.logoScale}, logoOpacity=${this.logoOpacity}, logoOffsetY=${this.logoOffsetY}`)
+  aboutToAppear(): void {
+    this.initBackground()
+    this.lastTime = Date.now()
+    this.startBackgroundAnimation()
+  }
 
-    // 显示跳过按钮（淡入）
-    animateTo({
-      duration: 300,
-      curve: Curve.EaseOut
-    }, () => {
+  private initBackground(): void {
+    // 初始化流线层
+    this.flowLayers.push(new SplashFlowLayer(0, '#36e27b', 80, 40, 0.08))
+    this.flowLayers.push(new SplashFlowLayer(1, '#14b8a6', 65, 35, 0.06))
+    this.flowLayers.push(new SplashFlowLayer(2, '#3b82f6', 50, 30, 0.05))
+    this.flowLayers.push(new SplashFlowLayer(3, '#36e27b', 35, 28, 0.04))
+
+    // 初始化气泡
+    for (let i = 0; i < 12; i++) {
+      this.bubbles.push(new SplashBubble(i))
+    }
+  }
+
+  private startBackgroundAnimation(): void {
+    const animate = (): void => {
+      const now = Date.now()
+      const deltaTime = now - this.lastTime
+      this.lastTime = now
+
+      for (let i = 0; i < this.flowLayers.length; i++) {
+        this.flowLayers[i].update(deltaTime)
+      }
+      for (let i = 0; i < this.bubbles.length; i++) {
+        this.bubbles[i].update(deltaTime)
+        if (this.bubbles[i].y < -15) {
+          this.bubbles[i] = new SplashBubble(i)
+        }
+      }
+      this.tick++
+
+      this.animationId = setTimeout((): void => animate(), 50) as number
+    }
+    animate()
+  }
+
+  private startAnimation(): void {
+    // 背景淡入
+    animateTo({ duration: 800, curve: Curve.EaseOut }, () => {
+      this.bgOpacity = 1
+    })
+
+    // 跳过按钮淡入
+    animateTo({ duration: 300, curve: Curve.EaseOut }, () => {
       this.skipButtonOpacity = 1
     })
 
-    // 启动倒计时
-    this.countdownTimer = setInterval(() => {
-      this.skipCountdown--
-      if (this.skipCountdown <= 0) {
-        this.canSkip = true
-        clearInterval(this.countdownTimer)
-        this.countdownTimer = -1
-      }
-    }, 1000)
-
-    // Logo 缩放 + 淡入 + 上移动画
+    // Logo 动画
     animateTo({
-      duration: 1800,
-      curve: Curve.EaseOut,
-      onFinish: () => {
-        console.info(`${TAG} Logo动画完成: logoScale=${this.logoScale}, logoOpacity=${this.logoOpacity}, logoOffsetY=${this.logoOffsetY}`)
-      }
+      duration: 1200,
+      curve: Curve.EaseOut
     }, () => {
       this.logoScale = 1
       this.logoOpacity = 1
       this.logoOffsetY = 0
     })
 
-    // 文字动画 - 延迟执行
+    // 文字动画
     setTimeout(() => {
-      console.info(`${TAG} 开始文字动画`)
       animateTo({
-        duration: 1200,
-        curve: Curve.EaseOut,
-        onFinish: () => {
-          console.info(`${TAG} 文字动画完成: textOpacity=${this.textOpacity}, textOffsetY=${this.textOffsetY}`)
-        }
+        duration: 800,
+        curve: Curve.EaseOut
       }, () => {
         this.textOpacity = 1
         this.textOffsetY = 0
       })
-    }, 1000)
+    }, 600)
 
     // 跳转到主页
     this.navigationTimer = setTimeout(() => {
-      console.info(`${TAG} 准备跳转到主页`)
       this.navigateToMain()
     }, 4000)
   }
 
-  // 跳转到主页
   private navigateToMain() {
-    // 清理定时器
-    if (this.countdownTimer !== -1) {
-      clearInterval(this.countdownTimer)
-      this.countdownTimer = -1
-    }
     if (this.navigationTimer !== -1) {
       clearTimeout(this.navigationTimer)
       this.navigationTimer = -1
     }
+    if (this.animationId) {
+      clearTimeout(this.animationId)
+      this.animationId = 0
+    }
     router.replaceUrl({ url: 'pages/Index' })
   }
 
-  // 跳过按钮点击
   private onSkipClick() {
-    if (this.canSkip) {
-      console.info(`${TAG} 用户点击跳过`)
-      this.navigateToMain()
-    }
+    this.navigateToMain()
   }
 
   aboutToDisappear() {
-    // 清理定时器
-    if (this.countdownTimer !== -1) {
-      clearInterval(this.countdownTimer)
-    }
     if (this.navigationTimer !== -1) {
       clearTimeout(this.navigationTimer)
+    }
+    if (this.animationId) {
+      clearTimeout(this.animationId)
     }
   }
 
   build() {
     Stack() {
-      // 背景
+      // 背景色
       Column()
         .width('100%')
         .height('100%')
         .backgroundColor($r('app.color.background'))
 
-      // 蒙版遮罩 - 从中心向外渐变
+      // 动态流线层
+      Stack() {
+        ForEach(this.flowLayers, (flow: SplashFlowLayer) => {
+          Row()
+            .width('220%')
+            .height(`${flow.height}%`)
+            .backgroundColor(flow.color)
+            .opacity(flow.opacity)
+            .blur(80)
+            .position({ x: '-30%', y: `${flow.getCurrentY()}%` })
+            .rotate({ angle: -12 + flow.id * 3 })
+        }, (flow: SplashFlowLayer) => `flow_${flow.id}_${this.tick}`)
+
+        // 气泡层
+        ForEach(this.bubbles, (bubble: SplashBubble) => {
+          Stack() {
+            Circle()
+              .width(bubble.size * 1.2)
+              .height(bubble.size * 1.2)
+              .fill('#36e27b')
+              .opacity(bubble.opacity * 0.4)
+              .blur(bubble.size / 3)
+            Circle()
+              .width(bubble.size)
+              .height(bubble.size)
+              .fill('#36e27b')
+              .opacity(bubble.opacity * 0.7)
+            Circle()
+              .width(bubble.size * 0.25)
+              .height(bubble.size * 0.25)
+              .fill('#36e27b')
+              .opacity(bubble.opacity)
+              .position({ x: bubble.size * 0.2, y: bubble.size * 0.15 })
+          }
+          .position({ x: `${bubble.getCurrentX()}%`, y: `${bubble.y}%` })
+        }, (bubble: SplashBubble) => `bubble_${bubble.id}_${this.tick}`)
+      }
+      .width('100%')
+      .height('100%')
+      .opacity(this.bgOpacity)
+      .clip(true)
+
+      // 中心光晕
       Column()
         .width('100%')
         .height('100%')
         .radialGradient({
-          center: ['50%', '45%'],
-          radius: '60%',
+          center: ['50%', '42%'],
+          radius: '50%',
           colors: [
-            ['#00000000', 0.0],
-            ['#00000020', 0.6],
-            ['#00000040', 1.0]
+            ['#36e27b15', 0.0],
+            ['#36e27b08', 0.4],
+            ['#00000000', 1.0]
           ]
         })
+        .opacity(this.bgOpacity)
 
-      // 内容
+      // Logo 和文字
       Column() {
-        // Logo 图标 - 添加圆角25%
         Stack() {
           Column()
             .width(120)
             .height(120)
             .backgroundColor($r('app.color.surface'))
             .borderRadius('25%')
-            .shadow({ radius: 20, color: '#00000030', offsetY: 8 })
+            .shadow({ radius: 24, color: '#36e27b30', offsetY: 8 })
 
           Image($r('app.media.foreground'))
             .width(120)
@@ -152,7 +270,6 @@ struct SplashPage {
         .opacity(this.logoOpacity)
         .translate({ y: this.logoOffsetY })
 
-        // 应用名称
         Text('养鱼宝')
           .fontSize(32)
           .fontWeight(FontWeight.Bold)
@@ -161,7 +278,6 @@ struct SplashPage {
           .opacity(this.textOpacity)
           .translate({ y: this.textOffsetY })
 
-        // 副标题
         Text('智能养鱼助手')
           .fontSize(14)
           .fontColor($r('app.color.text_secondary'))
@@ -174,15 +290,14 @@ struct SplashPage {
       .justifyContent(FlexAlign.Center)
       .alignItems(HorizontalAlign.Center)
 
-      // 跳过按钮 - 右上角
+      // 跳过按钮
       Row() {
-        Text(this.canSkip ? '跳过' : `${this.skipCountdown}s 跳过`)
+        Text('跳过')
           .fontSize(12)
-          .fontColor(this.canSkip ? $r('app.color.text_primary') : $r('app.color.text_secondary'))
+          .fontColor($r('app.color.text_primary'))
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-          .backgroundColor(this.canSkip ? '#36e27b30' : '#ffffff10')
+          .backgroundColor('#36e27b30')
           .borderRadius(16)
-          .border({ width: 1, color: this.canSkip ? '#36e27b50' : '#ffffff20' })
       }
       .position({ x: '100%', y: 0 })
       .translate({ x: -80 })
@@ -193,12 +308,7 @@ struct SplashPage {
     .width('100%')
     .height('100%')
     .onAppear(() => {
-      // 页面渲染完成后启动动画
-      console.info(`${TAG} 页面 onAppear 触发`)
-      setTimeout(() => {
-        console.info(`${TAG} setTimeout 回调执行，准备启动动画`)
-        this.startAnimation()
-      }, 100)
+      setTimeout(() => this.startAnimation(), 100)
     })
   }
 }

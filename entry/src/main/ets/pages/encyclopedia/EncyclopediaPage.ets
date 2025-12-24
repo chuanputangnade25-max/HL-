@@ -29,7 +29,6 @@ export struct EncyclopediaPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.background'))
   }
 
   @Builder
@@ -73,38 +72,12 @@ export struct EncyclopediaPage {
   @Builder
   ToolCard(type: string, title: string, desc: string, iconColor: string) {
     Stack() {
-      // 渐变背景层 - 柔和的深绿色渐变，两个卡片基本一致
-      if (type === 'compatibility') {
-        // 混养检测 - 带轻微绿色高光
-        Column()
-          .width('100%')
-          .height('100%')
-          .linearGradient({
-            angle: 135,
-            colors: [
-              ['#1C2E24', 0.0],
-              ['#243d2e', 0.5],
-              ['#2a4535', 0.8],
-              ['#1C2E24', 1.0]
-            ]
-          })
-          .borderRadius(24)
-      } else {
-        // 疾病诊断 - 中性深色
-        Column()
-          .width('100%')
-          .height('100%')
-          .linearGradient({
-            angle: 135,
-            colors: [
-              ['#1C2E24', 0.0],
-              ['#232f28', 0.5],
-              ['#283530', 0.8],
-              ['#1C2E24', 1.0]
-            ]
-          })
-          .borderRadius(24)
-      }
+      // 背景层 - 使用资源引用适配深浅色模式
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(24)
 
       // 内容层
       Column() {
