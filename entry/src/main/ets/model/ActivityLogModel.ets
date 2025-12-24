@@ -1,6 +1,10 @@
 // 活动日志数据模型
 import { preferences } from '@kit.ArkData'
 import { common } from '@kit.AbilityKit'
+import { achievementStore } from './AchievementModel'
+
+// 日志添加回调类型
+type LogAddedCallback = (log: ActivityLog) => void
 
 // 活动类型
 export type ActivityType = 'water_change' | 'feeding' | 'water_test' | 'add_fish' | 'remove_fish' | 'maintenance' | 'medication' | 'ble_sync' | 'note'
@@ -73,53 +77,21 @@ class ActivityLogStore {
   private static readonly STORE_NAME = 'activity_log_store'
   private static readonly KEY_LOGS = 'logs'
   private static readonly KEY_NEXT_ID = 'next_id'
+  private onLogAddedCallback: LogAddedCallback | null = null
 
   private constructor() {
     this.initSampleData()
   }
 
-  // 初始化样品数据
+  // 设置日志添加回调（用于成绩检测）
+  public setOnLogAddedCallback(callback: LogAddedCallback): void {
+    this.onLogAddedCallback = callback
+  }
+
+  // 初始化空数据
   private initSampleData(): void {
-    const now = Date.now()
-    const dayMs = 24 * 60 * 60 * 1000
-
-    // 样品鱼缸的示例日志
-    const log1 = new ActivityLog()
-    log1.id = 1
-    log1.aquariumId = 1
-    log1.type = 'water_change'
-    log1.timestamp = now - 0 * dayMs + 10 * 60 * 60 * 1000 // 今天10:00
-    log1.title = '换水 (20%)'
-    log1.description = '参数稳定'
-    log1.icon = '💧'
-    log1.iconBgColor = '#14b8a6'
-    log1.waterChangePercent = 20
-
-    const log2 = new ActivityLog()
-    log2.id = 2
-    log2.aquariumId = 1
-    log2.type = 'feeding'
-    log2.timestamp = now - 1 * dayMs + 18.5 * 60 * 60 * 1000 // 昨天18:30
-    log2.title = '喂食'
-    log2.description = '薄片 & 血虫'
-    log2.icon = '🍽️'
-    log2.iconBgColor = '#f97316'
-    log2.feedType = '薄片 & 血虫'
-
-    const log3 = new ActivityLog()
-    log3.id = 3
-    log3.aquariumId = 1
-    log3.type = 'water_test'
-    log3.timestamp = now - 3 * dayMs + 16.25 * 60 * 60 * 1000 // 3天前16:15
-    log3.title = '水质测试'
-    log3.description = '氨: 0ppm, 亚硝酸盐: 0ppm'
-    log3.icon = '🧪'
-    log3.iconBgColor = '#a855f7'
-    log3.ammonia = 0
-    log3.nitrite = 0
-
-    this.logs = [log1, log2, log3]
-    this.nextId = 4
+    this.logs = []
+    this.nextId = 1
   }
 
   public static getInstance(): ActivityLogStore {
@@ -214,7 +186,29 @@ class ActivityLogStore {
 
     this.logs.unshift(log) // 添加到开头
     await this.saveToStorage()
+
+    // 更新成就进度
+    this.updateAchievementProgress(log)
+
+    // 触发成绩检测回调
+    if (this.onLogAddedCallback) {
+      try {
+        this.onLogAddedCallback(log)
+      } catch (err) {
+        console.error('ActivityLogStore: onLogAddedCallback error', err)
+      }
+    }
+
     return log
+  }
+
+  // 更新成就进度
+  private updateAchievementProgress(log: ActivityLog): void {
+    // 累计记录数成就
+    achievementStore.updateProgress('records_100', this.logs.length)
+
+    // 首次记录成就
+    achievementStore.updateProgress('first_record', 1)
   }
 
   // 记录换水
@@ -303,6 +297,11 @@ class ActivityLogStore {
   // 获取所有鱼缸的最近日志（按时间排序）
   public getRecentLogs(limit: number = 3): ActivityLog[] {
     return this.logs.slice(0, limit)
+  }
+
+  // 获取所有日志
+  public getAllLogs(): ActivityLog[] {
+    return this.logs
   }
 
   // 获取指定时间范围的日志

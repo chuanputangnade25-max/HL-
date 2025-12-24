@@ -18,6 +18,58 @@ interface CompatibilityResult {
   isCompatible: boolean
 }
 
+// LazyForEach 数据源类
+class FishDataSource implements IDataSource {
+  private fishes: FishSpecies[] = []
+  private listeners: DataChangeListener[] = []
+
+  constructor(fishes: FishSpecies[]) {
+    this.fishes = fishes
+  }
+
+  totalCount(): number {
+    return this.fishes.length
+  }
+
+  getData(index: number): FishSpecies {
+    return this.fishes[index]
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) < 0) {
+      this.listeners.push(listener)
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const pos = this.listeners.indexOf(listener)
+    if (pos >= 0) {
+      this.listeners.splice(pos, 1)
+    }
+  }
+
+  // 更新数据
+  updateData(fishes: FishSpecies[]): void {
+    this.fishes = fishes
+    this.notifyDataReload()
+  }
+
+  // 通知数据重新加载
+  notifyDataReload(): void {
+    this.listeners.forEach((listener: DataChangeListener) => {
+      listener.onDataReloaded()
+    })
+  }
+}
+
+// 动画常量
+const PULL_DOWN_THRESHOLD: number = 120  // 触发继续下拉的阈值
+const MENU_DOWN_Y_MAX: number = 15       // 菜单最大下移距离
+const TITLE_DOWN_Y_MAX: number = 25      // 标题最大下移距离
+const TITLE_SCALE_MAX: number = 1.08     // 标题最大缩放值
+const ANIMATE_DURATION_DRAG: number = 400
+const ANIMATE_DURATION_BACK: number = 250
+
 @Entry
 @Component
 struct FishListPage {
@@ -27,6 +79,23 @@ struct FishListPage {
   @State totalCount: number = 0
   @State selectedCategory: string = '全部'
   @State hotCategories: string[] = ['全部', '新手推荐', '小型鱼', '中大型鱼', '灯科鱼', '鼠鱼']
+  // 懒加载数据源
+  private fishDataSource: FishDataSource = new FishDataSource([])
+
+  // 标题下拉缩放动画状态
+  @State @Watch('checkContinuePullDown') isExpanded: boolean = true   // 初始为展开状态
+  @State @Watch('checkContinuePullDown') isMoving: boolean = false    // 是否正在拖拽
+  @State @Watch('checkContinuePullDown') offsetY: number = 0          // Y轴偏移量
+  @State @Watch('checkContinuePullDown') atStart: boolean = true      // 列表是否在顶部
+  @State listHeightPercent: string = '68%'  // 初始为展开状态的高度
+  @State animDuration: number = ANIMATE_DURATION_DRAG
+  private downY: number = 0
+  private lastMoveY: number = 0
+  private throttleStatus: boolean = true
+
+  // 列表项点击回弹动画
+  @State pressedFishId: number = -1  // 当前按下的鱼种ID
+
   // 一镜到底动效相关
   @State isDetailShow: boolean = false
   @State selectedFishId: number = -1
@@ -70,6 +139,97 @@ struct FishListPage {
   @State searchBarProgress: number = 0
   @State searchText: string = ''
 
+  // 列表淡入淡出动画
+  @State listOpacity: number = 1
+
+  // 判断是否处于"继续下拉"状态
+  checkContinuePullDown(): boolean {
+    return this.isMoving && this.isExpanded && this.offsetY >= PULL_DOWN_THRESHOLD
+  }
+
+  // 获取菜单位移
+  getMenuTranslateY(): number {
+    if (this.checkContinuePullDown()) {
+      return Math.min(this.offsetY - PULL_DOWN_THRESHOLD, MENU_DOWN_Y_MAX)
+    }
+    return 0
+  }
+
+  // 获取标题位移
+  getTitleTranslateY(): number {
+    if (this.checkContinuePullDown()) {
+      return Math.min(this.offsetY - PULL_DOWN_THRESHOLD, TITLE_DOWN_Y_MAX)
+    }
+    return 0
+  }
+
+  // 获取标题缩放
+  getTitleScale(): number {
+    if (this.checkContinuePullDown()) {
+      const progress = Math.min((this.offsetY - PULL_DOWN_THRESHOLD) / 100, 1)
+      return 1 + progress * (TITLE_SCALE_MAX - 1)
+    }
+    return 1
+  }
+
+  // 节流动画执行
+  animateToThrottle(fn: () => void, delay: number): void {
+    if (this.throttleStatus) {
+      this.getUIContext()?.animateTo({
+        duration: this.animDuration,
+        curve: Curve.FastOutLinearIn
+      }, fn)
+      this.throttleStatus = false
+      setTimeout(() => {
+        this.throttleStatus = true
+      }, delay)
+    }
+  }
+
+  // 处理触摸事件
+  handleTouchEvent(event: TouchEvent): void {
+    switch (event.type) {
+      case TouchType.Down:
+        this.downY = event.touches[0].y
+        this.lastMoveY = event.touches[0].y
+        this.isMoving = true
+        this.animDuration = ANIMATE_DURATION_DRAG
+        break
+
+      case TouchType.Move:
+        const currentY = event.touches[0].y
+        const delta = currentY - this.lastMoveY
+        this.offsetY = currentY - this.downY
+
+        // 向上滑动：折叠标题
+        if (delta < 0) {
+          this.animateToThrottle(() => {
+            this.listHeightPercent = '82%'
+            this.isExpanded = false
+          }, 800)
+          this.atStart = false
+        }
+
+        // 向下滑动且在顶部：展开标题
+        if (delta > 0 && this.atStart) {
+          this.animateToThrottle(() => {
+            this.listHeightPercent = '68%'
+            this.isExpanded = true
+          }, 800)
+        }
+
+        this.lastMoveY = currentY
+        break
+
+      case TouchType.Up:
+      case TouchType.Cancel:
+        this.isMoving = false
+        this.animDuration = ANIMATE_DURATION_BACK
+        this.offsetY = 0
+        break
+    }
+  }
+
   aboutToAppear() {
     this.loadData()
   }
@@ -79,20 +239,45 @@ struct FishListPage {
     this.filteredFishes = this.fishes
     this.categories = fishStore.getCategories()
     this.totalCount = this.fishes.length
+    // 初始化懒加载数据源
+    this.fishDataSource.updateData(this.filteredFishes)
   }
 
   filterByCategory(category: string) {
-    this.selectedCategory = category
-    this.searchText = ''  // 清空搜索
-    if (category === '全部') {
-      this.filteredFishes = this.fishes
-    } else if (category === '新手推荐') {
-      this.filteredFishes = this.fishes.filter((f: FishSpecies): boolean => f.difficulty >= 70)
-    } else {
-      this.filteredFishes = this.fishes.filter((f: FishSpecies): boolean =>
-        f.category === category || f.tags.indexOf(category) >= 0
-      )
-    }
+    if (this.selectedCategory === category) return
+    
+    // 淡出动画
+    this.getUIContext()?.animateTo({
+      duration: 150,
+      curve: Curve.EaseOut
+    }, () => {
+      this.listOpacity = 0
+    })
+
+    // 延迟更新数据并淡入
+    setTimeout(() => {
+      this.selectedCategory = category
+      this.searchText = ''  // 清空搜索
+      if (category === '全部') {
+        this.filteredFishes = this.fishes
+      } else if (category === '新手推荐') {
+        this.filteredFishes = this.fishes.filter((f: FishSpecies): boolean => f.difficulty >= 70)
+      } else {
+        this.filteredFishes = this.fishes.filter((f: FishSpecies): boolean =>
+          f.category === category || f.tags.indexOf(category) >= 0
+        )
+      }
+      // 更新懒加载数据源
+      this.fishDataSource.updateData(this.filteredFishes)
+
+      // 淡入动画
+      this.getUIContext()?.animateTo({
+        duration: 200,
+        curve: Curve.EaseIn
+      }, () => {
+        this.listOpacity = 1
+      })
+    }, 150)
   }
 
   // 切换搜索栏显示
@@ -129,10 +314,29 @@ struct FishListPage {
   searchFish(keyword: string) {
     this.searchText = keyword
     if (keyword.trim().length > 0) {
+      // 淡出动画
+      this.getUIContext()?.animateTo({
+        duration: 100,
+        curve: Curve.EaseOut
+      }, () => {
+        this.listOpacity = 0.3
+      })
+
+      // 更新数据
       this.filteredFishes = fishStore.searchFishes(keyword)
+      this.fishDataSource.updateData(this.filteredFishes)
+
+      // 淡入动画
+      this.getUIContext()?.animateTo({
+        duration: 150,
+        curve: Curve.EaseIn
+      }, () => {
+        this.listOpacity = 1
+      })
     } else {
       // 恢复到当前分类
       this.filterByCategory(this.selectedCategory)
+      return
     }
   }
 
@@ -194,22 +398,140 @@ struct FishListPage {
     Stack() {
       // 主列表内容
       Column() {
-        this.HeaderSection()
-        this.HotCategoriesSection()
-        this.StatsSection()
-        Scroll() {
-          Column() {
-            ForEach(this.getDisplayCategories(), (category: string) => {
-              this.CategorySection(category)
+        // 标题区域
+        Column() {
+          // 顶部菜单栏
+          Row() {
+            Row() {
+              Text('‹')
+                .fontSize(28)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('app.color.text_primary'))
+            }
+            .width(40)
+            .height(40)
+            .justifyContent(FlexAlign.Center)
+            .onClick(() => {
+              if (!this.isDetailShow) {
+                router.back()
+              }
+            })
+
+            // 折叠时显示标题
+            if (!this.isExpanded) {
+              Text('鱼种百科')
+                .fontSize(18)
+                .fontWeight(FontWeight.Bold)
+                .fontColor($r('app.color.text_primary'))
+                .layoutWeight(1)
+                .margin({ left: 8 })
+            } else {
+              Blank().layoutWeight(1)
+            }
+
+            Stack() {
+              Column()
+                .width(40)
+                .height(40)
+                .backgroundColor(this.showSearchBar ? $r('app.color.primary') : $r('app.color.surface'))
+                .borderRadius(20)
+              Text('🔍')
+                .fontSize(18)
+            }
+            .width(40)
+            .height(40)
+            .onClick(() => {
+              this.toggleSearchBar()
             })
           }
           .width('100%')
-          .padding({ bottom: 100 })
-          .alignItems(HorizontalAlign.Start)
+          .translate({ y: this.getMenuTranslateY() })
+          .animation({ duration: this.animDuration, curve: Curve.FastOutLinearIn })
+
+          // 展开后的大标题
+          if (this.isExpanded) {
+            Column() {
+              Text('鱼种百科')
+                .fontSize(26)
+                .fontWeight(FontWeight.Bold)
+                .fontColor($r('app.color.text_primary'))
+              Text(`共收录 ${this.totalCount} 种观赏鱼`)
+                .fontSize(13)
+                .fontColor($r('app.color.text_secondary'))
+                .margin({ top: 4 })
+            }
+            .width('100%')
+            .alignItems(HorizontalAlign.Start)
+            .margin({ top: 8 })
+            .translate({ y: this.getTitleTranslateY() })
+            .scale({ x: this.getTitleScale(), y: this.getTitleScale(), centerX: 0, centerY: 0 })
+            .animation({ duration: this.animDuration, curve: Curve.FastOutLinearIn })
+          }
+
+          // 搜索框
+          if (this.showSearchBar) {
+            Row() {
+              Text('🔍')
+                .fontSize(16)
+                .margin({ right: 8 })
+                .opacity(0.6)
+              TextInput({ placeholder: '搜索鱼种名称、学名...', text: this.searchText })
+                .layoutWeight(1)
+                .height(36)
+                .fontSize(15)
+                .backgroundColor(Color.Transparent)
+                .placeholderColor($r('app.color.text_secondary'))
+                .fontColor($r('app.color.text_primary'))
+                .onChange((value: string) => {
+                  this.searchFish(value)
+                })
+              if (this.searchText.length > 0) {
+                Text('✕')
+                  .fontSize(16)
+                  .fontColor($r('app.color.text_secondary'))
+                  .onClick(() => {
+                    this.searchText = ''
+                    this.filterByCategory(this.selectedCategory)
+                  })
+              }
+            }
+            .width('100%')
+            .height(44 * this.searchBarProgress)
+            .padding({ left: 16, right: 16 })
+            .backgroundColor($r('app.color.surface'))
+            .borderRadius(22)
+            .margin({ top: 12 * this.searchBarProgress })
+            .opacity(this.searchBarProgress)
+          }
         }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+
+        // 列表区域
+        Column() {
+          this.HotCategoriesSection()
+          this.StatsSection()
+          List() {
+            LazyForEach(this.fishDataSource, (fish: FishSpecies) => {
+              ListItem() {
+                this.FishCardItem(fish)
+              }
+            }, (fish: FishSpecies) => fish.id.toString())
+          }
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
+          .cachedCount(5)
+          .padding({ left: 16, right: 16 })
+          .opacity(this.listOpacity)
+          .onReachStart(() => {
+            this.atStart = true
+          })
+        }
+        .width('100%')
         .layoutWeight(1)
-        .scrollBar(BarState.Off)
-        .align(Alignment.Top)
+        .onTouch((event: TouchEvent) => {
+          this.handleTouchEvent(event)
+        })
       }
       .width('100%')
       .height('100%')
@@ -438,95 +760,6 @@ struct FishListPage {
   }
 
   @Builder
-  HeaderSection() {
-    Column() {
-      Row() {
-        Row() {
-          Text('‹')
-            .fontSize(28)
-            .fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.text_primary'))
-        }
-        .width(40)
-        .height(40)
-        .justifyContent(FlexAlign.Center)
-        .onClick(() => {
-          // 只有在列表状态时才响应返回
-          if (!this.isDetailShow) {
-            router.back()
-          }
-        })
-
-        Column() {
-          Text('鱼种百科')
-            .fontSize(18)
-            .fontWeight(FontWeight.Bold)
-            .fontColor($r('app.color.text_primary'))
-          Text('查看各类观赏鱼信息')
-            .fontSize(12)
-            .fontColor($r('app.color.text_secondary'))
-            .margin({ top: 2 })
-        }
-        .layoutWeight(1)
-
-        Stack() {
-          Column()
-            .width(40)
-            .height(40)
-            .backgroundColor(this.showSearchBar ? $r('app.color.primary') : $r('app.color.surface'))
-            .borderRadius(20)
-          Text('🔍')
-            .fontSize(18)
-        }
-        .width(40)
-        .height(40)
-        .onClick(() => {
-          this.toggleSearchBar()
-        })
-      }
-      .width('100%')
-
-      // 搜索框 - 一镜到底展开动画
-      if (this.showSearchBar) {
-        Row() {
-          Text('🔍')
-            .fontSize(16)
-            .margin({ right: 8 })
-            .opacity(0.6)
-          TextInput({ placeholder: '搜索鱼种名称、学名...', text: this.searchText })
-            .layoutWeight(1)
-            .height(36)
-            .fontSize(15)
-            .backgroundColor(Color.Transparent)
-            .placeholderColor($r('app.color.text_secondary'))
-            .fontColor($r('app.color.text_primary'))
-            .onChange((value: string) => {
-              this.searchFish(value)
-            })
-          if (this.searchText.length > 0) {
-            Text('✕')
-              .fontSize(16)
-              .fontColor($r('app.color.text_secondary'))
-              .onClick(() => {
-                this.searchText = ''
-                this.filterByCategory(this.selectedCategory)
-              })
-          }
-        }
-        .width('100%')
-        .height(44 * this.searchBarProgress)
-        .padding({ left: 16, right: 16 })
-        .backgroundColor($r('app.color.surface'))
-        .borderRadius(22)
-        .margin({ top: 12 * this.searchBarProgress })
-        .opacity(this.searchBarProgress)
-      }
-    }
-    .width('100%')
-    .padding({ left: 16, right: 16, top: 48, bottom: 8 })
-  }
-
-  @Builder
   HotCategoriesSection() {
     Column() {
       Text('热门分类')
@@ -539,7 +772,7 @@ struct FishListPage {
       Scroll() {
         Row() {
           ForEach(this.hotCategories, (cat: string) => {
-            this.CategoryChip(cat, this.selectedCategory === cat)
+            this.CategoryChip(cat)
           })
         }
       }
@@ -551,15 +784,16 @@ struct FishListPage {
   }
 
   @Builder
-  CategoryChip(label: string, isSelected: boolean) {
+  CategoryChip(label: string) {
     Text(label)
       .fontSize(14)
-      .fontWeight(isSelected ? FontWeight.Bold : FontWeight.Medium)
-      .fontColor(isSelected ? $r('app.color.background') : $r('app.color.text_primary'))
-      .backgroundColor(isSelected ? $r('app.color.primary') : $r('app.color.surface'))
+      .fontWeight(this.selectedCategory === label ? FontWeight.Bold : FontWeight.Medium)
+      .fontColor(this.selectedCategory === label ? $r('app.color.background') : $r('app.color.text_primary'))
+      .backgroundColor(this.selectedCategory === label ? $r('app.color.primary') : $r('app.color.surface'))
       .padding({ left: 16, right: 16, top: 8, bottom: 8 })
       .borderRadius(16)
       .margin({ right: 10 })
+      .animation({ duration: 200, curve: Curve.EaseOut })
       .onClick(() => {
         this.filterByCategory(label)
       })
@@ -599,7 +833,7 @@ struct FishListPage {
       .borderRadius(16)
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 16 })
+    .padding({ left: 16, right: 16, top: 16, bottom: 16 })
     .justifyContent(FlexAlign.SpaceBetween)
   }
 
@@ -625,15 +859,15 @@ struct FishListPage {
   @Builder
   FishCardItem(fish: FishSpecies) {
     Row() {
-      // 左侧图片
+      // 左侧圆形图片
       if (fish.imageUrl && fish.imageUrl.length > 0) {
         // 动画过程中隐藏选中的图片
         if (!(this.isAnimating && this.selectedFishId === fish.id)) {
           Image($r(`app.media.${fish.imageUrl}`))
-            .width(56)
-            .height(56)
+            .width(48)
+            .height(48)
             .objectFit(ImageFit.Cover)
-            .borderRadius(this.listImageRadius)
+            .borderRadius(24)  // 圆形
             .alt($r('app.media.startIcon'))
             .onAreaChange((oldValue: Area, newValue: Area) => {
               // 记录图片在窗口中的位置
@@ -643,33 +877,28 @@ struct FishListPage {
               }
               this.imagePositions.set(fish.id, pos)
             })
-            .onClick(() => {
-              this.onImageClicked(fish)
-            })
         } else {
           // 占位，保持布局稳定
           Column()
-            .width(56)
-            .height(56)
+            .width(48)
+            .height(48)
+            .borderRadius(24)
         }
       } else {
         Column() {
-          Text(fish.icon).fontSize(28)
+          Text(fish.icon).fontSize(24)
         }
-        .width(56)
-        .height(56)
+        .width(48)
+        .height(48)
         .backgroundColor('#36e27b20')
-        .borderRadius(16)
+        .borderRadius(24)  // 圆形
         .justifyContent(FlexAlign.Center)
-        .onClick(() => {
-          this.onCardClickedNoImage(fish)
-        })
       }
 
-      // 中间信息 - 点击也能打开详情
+      // 中间信息
       Column() {
         Text(fish.name)
-          .fontSize(16)
+          .fontSize(15)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
 
@@ -681,24 +910,46 @@ struct FishListPage {
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
-      .margin({ left: 16 })
-      .onClick(() => {
-        this.onImageClicked(fish)
-      })
+      .margin({ left: 12 })
+
+      // 分类标签
+      Text(fish.category)
+        .fontSize(11)
+        .fontColor($r('app.color.primary'))
+        .backgroundColor('#36e27b20')
+        .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+        .borderRadius(12)
 
       // 右侧箭头
       Text('›')
-        .fontSize(24)
+        .fontSize(22)
         .fontColor($r('app.color.text_secondary'))
-        .onClick(() => {
-          this.onImageClicked(fish)
-        })
+        .margin({ left: 8 })
     }
     .width('100%')
-    .padding(16)
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(16)
-    .margin({ bottom: 12 })
+    .borderRadius(28)  // 胶囊样式
+    .margin({ bottom: 8 })
+    .scale({
+      x: this.pressedFishId === fish.id ? 0.97 : 1,
+      y: this.pressedFishId === fish.id ? 0.97 : 1
+    })
+    .animation({ curve: curves.springMotion(0.4, 0.8) })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.pressedFishId = fish.id
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.pressedFishId = -1
+      }
+    })
+    .onClick(() => {
+      if (fish.imageUrl && fish.imageUrl.length > 0) {
+        this.onImageClicked(fish)
+      } else {
+        this.onCardClickedNoImage(fish)
+      }
+    })
   }
 
   // 点击图片时触发，使用记录的位置

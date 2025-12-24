@@ -1,6 +1,7 @@
 // 水质数据模型
 import { preferences } from '@kit.ArkData'
 import { common } from '@kit.AbilityKit'
+import { achievementStore } from './AchievementModel'
 
 // 单条水质记录
 export interface WaterQualityRecord {
@@ -116,7 +117,37 @@ class WaterQualityStore {
     }
     this.records.push(newRecord)
     await this.saveToStorage()
+
+    // 更新成就进度
+    this.updateAchievementProgress(aquariumId)
+
     return newRecord
+  }
+
+  // 更新成就进度
+  private updateAchievementProgress(aquariumId: number): void {
+    // 检查水温稳定成就
+    const weekRecords = this.getWeeklyData(aquariumId)
+    if (weekRecords.length >= 7) {
+      // 检查温度是否在安全范围 (22-28°C)
+      const allInRange = weekRecords.every((r: WaterQualityRecord) =>
+        r.temperature >= 22 && r.temperature <= 28
+      )
+      if (allInRange) {
+        achievementStore.updateProgress('temp_stable_7', 7)
+      }
+    }
+
+    // 检查pH稳定成就
+    if (weekRecords.length >= 7) {
+      // 检查pH是否在推荐范围 (6.5-7.5)
+      const allPhInRange = weekRecords.every((r: WaterQualityRecord) =>
+        r.ph >= 6.5 && r.ph <= 7.5
+      )
+      if (allPhInRange) {
+        achievementStore.updateProgress('ph_stable_7', 7)
+      }
+    }
   }
 
   // 获取指定鱼缸的水质记录

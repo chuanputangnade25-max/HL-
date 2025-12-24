@@ -2,9 +2,11 @@
 import { router } from '@kit.ArkUI'
 import { aquariumStore } from '../../model/AquariumModel'
 import { activityLogStore } from '../../model/ActivityLogModel'
+import { achievementStore, AchievementStats } from '../../model/AchievementModel'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
 import { common } from '@kit.AbilityKit'
 import { preferences } from '@kit.ArkData'
+import { SkeletonLoader } from '../../components/SkeletonLoader'
 
 @Component
 export struct ProfilePage {
@@ -15,6 +17,13 @@ export struct ProfilePage {
   @State waterChangeCount: number = 0
   @State survivalRate: number = 100
   @State avatarUri: string = ''
+  @State isLoading: boolean = true  // 加载状态
+  @State achievementStats: AchievementStats = {
+    totalCompleted: 0,
+    monthlyCompleted: 0,
+    inProgress: 0,
+    firstUseDate: 0
+  }
   @Prop @Watch('onRefresh') refreshKey: number = 0
 
   aboutToAppear() {
@@ -72,6 +81,7 @@ export struct ProfilePage {
   }
 
   loadData() {
+    this.isLoading = true
     // 鱼缸数和鱼只数
     this.aquariumCount = aquariumStore.getAquariums().length
     this.fishCount = aquariumStore.getTotalFishCount()
@@ -85,6 +95,14 @@ export struct ProfilePage {
 
     // 计算存活率
     this.survivalRate = this.calculateSurvivalRate()
+
+    // 加载成绩统计
+    this.achievementStats = achievementStore.getStats()
+
+    // 短暂延迟后关闭加载状态
+    setTimeout(() => {
+      this.isLoading = false
+    }, 300)
   }
 
   // 计算养鱼天数
@@ -164,20 +182,27 @@ export struct ProfilePage {
   build() {
     Column() {
       this.HeaderSection()
-      Scroll() {
-        Column() {
-          this.ProfileSection()
-          this.MilestonesSection()
-          this.DataStatsSection()
-          this.MenuSection()
+
+      if (this.isLoading) {
+        // 骨架屏
+        SkeletonLoader({ type: 'profile' })
+      } else {
+        Scroll() {
+          Column() {
+            this.ProfileSection()
+            this.MilestonesSection()
+            this.AchievementEntrySection()
+            this.DataStatsSection()
+            this.MenuSection()
+          }
+          .width('100%')
+          .padding({ bottom: 20 })
+          .alignItems(HorizontalAlign.Start)
         }
-        .width('100%')
-        .padding({ bottom: 20 })
-        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+        .align(Alignment.Top)
       }
-      .layoutWeight(1)
-      .scrollBar(BarState.Off)
-      .align(Alignment.Top)
     }
     .width('100%')
     .height('100%')
@@ -272,6 +297,62 @@ export struct ProfilePage {
     .backgroundColor($r('app.color.surface'))
     .borderRadius(16)
     .margin({ left: 6, right: 6 })
+  }
+
+  @Builder
+  AchievementEntrySection() {
+    Column() {
+      Row() {
+        Row() {
+          Column() {
+            Text('🏆').fontSize(24)
+          }
+          .width(48)
+          .height(48)
+          .backgroundColor('#36e27b20')
+          .borderRadius(24)
+          .justifyContent(FlexAlign.Center)
+
+          Column() {
+            Text('我的养鱼成绩')
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Row() {
+              Text(`已达成 ${this.achievementStats.totalCompleted} 项`)
+                .fontSize(13)
+                .fontColor($r('app.color.text_secondary'))
+              if (this.achievementStats.inProgress > 0) {
+                Text(' · ')
+                  .fontSize(13)
+                  .fontColor($r('app.color.text_secondary'))
+                Text(`${this.achievementStats.inProgress} 项进行中`)
+                  .fontSize(13)
+                  .fontColor('#eab308')
+              }
+            }
+            .margin({ top: 4 })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .margin({ left: 12 })
+        }
+
+        Blank()
+
+        Text('›')
+          .fontSize(20)
+          .fontColor($r('app.color.text_secondary'))
+      }
+      .width('100%')
+      .padding(16)
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+      .onClick(() => {
+        router.pushUrl({ url: 'pages/profile/AchievementPage' })
+      })
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 24 })
   }
 
   @Builder

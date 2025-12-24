@@ -46,6 +46,8 @@
         "startWindowIcon": "$media:startIcon",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
+        "visible": true,
+        "launchType": "singleton",
         "skills": [
           {
             "entities": [

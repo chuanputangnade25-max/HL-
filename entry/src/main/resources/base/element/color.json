@@ -2,7 +2,7 @@
   "color": [
     {
       "name": "start_window_background",
-      "value": "#f5f9f7"
+      "value": "#e8f5ed"
     },
     {
       "name": "primary",
@@ -10,7 +10,7 @@
     },
     {
       "name": "background",
-      "value": "#f5f9f7"
+      "value": "#e8f5ed"
     },
     {
       "name": "surface",
@@ -26,11 +26,11 @@
     },
     {
       "name": "text_secondary",
-      "value": "#6b8f7a"
+      "value": "#5a7d6a"
     },
     {
       "name": "divider",
-      "value": "#e0ebe5"
+      "value": "#c8ddd0"
     },
     {
       "name": "tab_bar",
@@ -54,15 +54,15 @@
     },
     {
       "name": "card_highlight",
-      "value": "#e8f5ed"
+      "value": "#f0f8f4"
     },
     {
       "name": "icon_bg",
-      "value": "#e8f0eb"
+      "value": "#d4e8dc"
     },
     {
       "name": "progress_bg",
-      "value": "#e0ebe5"
+      "value": "#c8ddd0"
     }
   ]
 }

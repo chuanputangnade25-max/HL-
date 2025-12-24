@@ -12,10 +12,34 @@ struct SplashPage {
   @State logoOffsetY: number = 80
   @State textOpacity: number = 0
   @State textOffsetY: number = 40
+  // 跳过按钮状态
+  @State skipCountdown: number = 3
+  @State skipButtonOpacity: number = 0
+  @State canSkip: boolean = false
+  private countdownTimer: number = -1
+  private navigationTimer: number = -1
 
   private startAnimation() {
     console.info(`${TAG} 开始执行动画`)
     console.info(`${TAG} 动画前状态: logoScale=${this.logoScale}, logoOpacity=${this.logoOpacity}, logoOffsetY=${this.logoOffsetY}`)
+
+    // 显示跳过按钮（淡入）
+    animateTo({
+      duration: 300,
+      curve: Curve.EaseOut
+    }, () => {
+      this.skipButtonOpacity = 1
+    })
+
+    // 启动倒计时
+    this.countdownTimer = setInterval(() => {
+      this.skipCountdown--
+      if (this.skipCountdown <= 0) {
+        this.canSkip = true
+        clearInterval(this.countdownTimer)
+        this.countdownTimer = -1
+      }
+    }, 1000)
 
     // Logo 缩放 + 淡入 + 上移动画
     animateTo({
@@ -46,10 +70,42 @@ struct SplashPage {
     }, 1000)
 
     // 跳转到主页
-    setTimeout(() => {
+    this.navigationTimer = setTimeout(() => {
       console.info(`${TAG} 准备跳转到主页`)
-      router.replaceUrl({ url: 'pages/Index' })
+      this.navigateToMain()
     }, 4000)
+  }
+
+  // 跳转到主页
+  private navigateToMain() {
+    // 清理定时器
+    if (this.countdownTimer !== -1) {
+      clearInterval(this.countdownTimer)
+      this.countdownTimer = -1
+    }
+    if (this.navigationTimer !== -1) {
+      clearTimeout(this.navigationTimer)
+      this.navigationTimer = -1
+    }
+    router.replaceUrl({ url: 'pages/Index' })
+  }
+
+  // 跳过按钮点击
+  private onSkipClick() {
+    if (this.canSkip) {
+      console.info(`${TAG} 用户点击跳过`)
+      this.navigateToMain()
+    }
+  }
+
+  aboutToDisappear() {
+    // 清理定时器
+    if (this.countdownTimer !== -1) {
+      clearInterval(this.countdownTimer)
+    }
+    if (this.navigationTimer !== -1) {
+      clearTimeout(this.navigationTimer)
+    }
   }
 
   build() {
@@ -117,6 +173,22 @@ struct SplashPage {
       .height('100%')
       .justifyContent(FlexAlign.Center)
       .alignItems(HorizontalAlign.Center)
+
+      // 跳过按钮 - 右上角
+      Row() {
+        Text(this.canSkip ? '跳过' : `${this.skipCountdown}s 跳过`)
+          .fontSize(12)
+          .fontColor(this.canSkip ? $r('app.color.text_primary') : $r('app.color.text_secondary'))
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .backgroundColor(this.canSkip ? '#36e27b30' : '#ffffff10')
+          .borderRadius(16)
+          .border({ width: 1, color: this.canSkip ? '#36e27b50' : '#ffffff20' })
+      }
+      .position({ x: '100%', y: 0 })
+      .translate({ x: -80 })
+      .margin({ top: 56 })
+      .opacity(this.skipButtonOpacity)
+      .onClick(() => this.onSkipClick())
     }
     .width('100%')
     .height('100%')

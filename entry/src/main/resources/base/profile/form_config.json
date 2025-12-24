@@ -16,7 +16,8 @@
       "updateDuration": 1,
       "defaultDimension": "2*2",
       "supportDimensions": ["2*2"],
-      "formConfigAbility": "ability://EntryFormAbility"
+      "formConfigAbility": "ability://EntryFormAbility",
+      "dataProxyEnabled": false
     },
     {
       "name": "AquariumStatus",
@@ -34,7 +35,8 @@
       "updateDuration": 1,
       "defaultDimension": "2*4",
       "supportDimensions": ["2*4"],
-      "formConfigAbility": "ability://EntryFormAbility"
+      "formConfigAbility": "ability://EntryFormAbility",
+      "dataProxyEnabled": false
     }
   ]
 }

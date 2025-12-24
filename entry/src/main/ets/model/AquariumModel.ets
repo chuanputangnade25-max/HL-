@@ -1,6 +1,7 @@
 // 鱼缸数据模型
 import { preferences } from '@kit.ArkData'
 import { common } from '@kit.AbilityKit'
+import { achievementStore } from './AchievementModel'
 
 // 鱼缸中的鱼只数据
 export class AquariumFish {
@@ -29,6 +30,7 @@ export class AquariumData {
   volume: string = ''
   fishCount: number = 0
   temperature: string = ''
+  ph: string = '7.0'  // pH值
   status: string = ''
   statusColor: string = ''
   type: string = ''
@@ -104,6 +106,7 @@ export class AquariumData {
       volume: this.volume,
       fishCount: this.fishCount,
       temperature: this.temperature,
+      ph: this.ph,
       status: this.status,
       statusColor: this.statusColor,
       type: this.type,
@@ -131,6 +134,7 @@ export class AquariumData {
       obj.statusColor,
       obj.type
     )
+    aquarium.ph = obj.ph || '7.0'
     aquarium.filterType = obj.filterType || ''
     aquarium.locationNotes = obj.locationNotes || ''
     aquarium.coverImage = obj.coverImage || ''
@@ -152,6 +156,7 @@ interface AquariumStorageData {
   volume: string
   fishCount: number
   temperature: string
+  ph: string
   status: string
   statusColor: string
   type: string
@@ -174,29 +179,23 @@ class AquariumStore {
   private nextId: number = 1
   private listeners: (() => void)[] = []
   private dataStore: preferences.Preferences | null = null
+  private widgetDataStore: preferences.Preferences | null = null  // 卡片数据共享存储
   private isInitialized: boolean = false
   private static readonly STORE_NAME = 'aquarium_store'
   private static readonly KEY_AQUARIUMS = 'aquariums'
   private static readonly KEY_NEXT_ID = 'next_id'
+  // 卡片共享存储（FormExtensionAbility 可访问）
+  private static readonly WIDGET_STORE_NAME = 'widget_aquarium_data'
+  private static readonly KEY_WIDGET_AQUARIUMS = 'widget_aquariums'
 
   private constructor() {
     this.initDefaultData()
   }
 
   private initDefaultData(): void {
-    // 获取今天的日期作为默认鱼缸的创建日期
-    const now = new Date()
-    const todayStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
-
-    // 初始化示例水族箱数据 - 样品鱼缸
-    const aquarium1 = new AquariumData(1, '样品鱼缸', '120L', 25, '26°C', '优秀', '#36e27b', '草缸')
-    aquarium1.filterType = '滤筒'
-    aquarium1.locationNotes = '书房窗边'
-    aquarium1.coverImage = 'resource://app.media.OIP'  // 默认封面图片
-    aquarium1.createdAt = todayStr  // 设置创建日期为今天
-
-    this.aquariums = [aquarium1]
-    this.nextId = 2
+    // 不再初始化样品鱼缸，用户需要自己添加鱼缸
+    this.aquariums = []
+    this.nextId = 1
   }
 
   // 初始化持久化存储
@@ -206,6 +205,8 @@ class AquariumStore {
     }
     try {
       this.dataStore = await preferences.getPreferences(context, AquariumStore.STORE_NAME)
+      // 初始化卡片共享存储
+      this.widgetDataStore = await preferences.getPreferences(context, AquariumStore.WIDGET_STORE_NAME)
 
       // 从存储加载数据
       await this.loadFromStorage()
@@ -215,6 +216,9 @@ class AquariumStore {
         this.initDefaultData()
         await this.saveToStorage()
       }
+
+      // 同步数据到卡片共享存储
+      await this.syncToWidgetStore()
 
       this.isInitialized = true
     } catch (err) {
@@ -253,8 +257,40 @@ class AquariumStore {
       await this.dataStore.put(AquariumStore.KEY_AQUARIUMS, aquariumsJson)
       await this.dataStore.put(AquariumStore.KEY_NEXT_ID, this.nextId)
       await this.dataStore.flush()
+
+      // 同步到卡片共享存储
+      await this.syncToWidgetStore()
     } catch (err) {
       console.error('AquariumStore: Failed to save to storage', err)
+    }
+  }
+
+  // 同步数据到卡片共享存储（供 FormExtensionAbility 读取）
+  private async syncToWidgetStore(): Promise<void> {
+    if (!this.widgetDataStore) {
+      return
+    }
+    try {
+      // 构建简化的鱼缸数据供卡片使用
+      const widgetData: WidgetAquariumData[] = this.aquariums.map((a: AquariumData) => {
+        const data: WidgetAquariumData = {
+          id: a.id,
+          name: a.name,
+          type: a.type,
+          volume: a.volume,
+          fishCount: a.fishCount,
+          temperature: a.temperature,
+          status: a.status,
+          coverImage: a.coverImage
+        }
+        return data
+      })
+      const widgetJson = JSON.stringify(widgetData)
+      await this.widgetDataStore.put(AquariumStore.KEY_WIDGET_AQUARIUMS, widgetJson)
+      await this.widgetDataStore.flush()
+      console.info(`AquariumStore: Synced ${widgetData.length} aquariums to widget store`)
+    } catch (err) {
+      console.error('AquariumStore: Failed to sync to widget store', err)
     }
   }
 
@@ -279,6 +315,36 @@ class AquariumStore {
     this.aquariums.push(aquarium)
     this.saveToStorage()
     this.notifyListeners()
+
+    // 更新成就进度
+    this.updateAchievementProgress()
+  }
+
+  // 更新成就进度
+  private updateAchievementProgress(): void {
+    // 多鱼缸管理成就
+    achievementStore.updateProgress('multi_aquarium', this.aquariums.length)
+
+    // 首次记录成就
+    if (this.aquariums.length > 0) {
+      achievementStore.updateProgress('first_record', 1)
+
+      // 设置首次使用日期（用于养鱼天数成就）
+      achievementStore.setFirstUseDate(Date.now())
+    }
+
+    // 检查养鱼天数成就
+    this.checkExperienceAchievements()
+  }
+
+  // 检查经验型成就（养鱼天数）
+  private checkExperienceAchievements(): void {
+    const firstUseDate = achievementStore.getFirstUseDate()
+    if (firstUseDate > 0) {
+      const daysSinceFirstUse = Math.floor((Date.now() - firstUseDate) / (24 * 60 * 60 * 1000))
+      achievementStore.updateProgress('experience_30', Math.min(daysSinceFirstUse, 30))
+      achievementStore.updateProgress('experience_100', Math.min(daysSinceFirstUse, 100))
+    }
   }
 
   public updateAquarium(id: number, aquarium: AquariumData): void {
@@ -361,3 +427,15 @@ class AquariumStore {
 }
 
 export const aquariumStore = AquariumStore.getInstance()
+
+// 卡片共享数据接口（简化版，供 FormExtensionAbility 使用）
+interface WidgetAquariumData {
+  id: number
+  name: string
+  type: string
+  volume: string
+  fishCount: number
+  temperature: string
+  status: string
+  coverImage: string
+}

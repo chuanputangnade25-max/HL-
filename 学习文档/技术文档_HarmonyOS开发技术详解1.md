@@ -612,13 +612,797 @@ Column()
   .opacity(this.panelProgress)
 ```
 
+### 4.8 标题下拉缩放动画
+
+> 实现标题展开后继续下拉时的缩放效果，常用于笔记、备忘录等应用的标题交互。
+
+**效果说明**：
+1. 初始状态：标题与菜单在同一行
+2. 第一次下拉：标题展开至目标位置，显示副标题信息
+3. 继续下拉：达到阈值后，标题和菜单下移并放大
+4. 松手回弹：回到展开状态
+5. 向上滑动：标题折叠，回到初始状态
+
+**常量定义**：
+
+```typescript
+// 动画参数常量
+class Constants {
+  // 触发继续下拉的阈值（下拉距离超过此值才触发缩放）
+  static readonly CONTENT_DOWN_Y_THRESHOLD: number = 180;
+  // 菜单最大下移距离
+  static readonly MENU_DOWN_Y_MAX_VALUE: number = 20;
+  // 标题最大下移距离
+  static readonly TITLE_DOWN_Y_MAX_VALUE: number = 30;
+  // 标题最大缩放值
+  static readonly TITLE_SCALE_MAX_VALUE: number = 1.1;
+  // 标题默认缩放值
+  static readonly TITLE_SCALE_DEFAULT_VALUE: number = 1;
+  // 拖拽时动画时长
+  static readonly ANIMATE_DURATION_DRAG: number = 500;
+  // 回弹动画时长
+  static readonly ANIMATE_DURATION_BACK: number = 300;
+  // 初始坐标
+  static readonly INIT_COORDINATE: number = 0;
+  // 列表区域高度（折叠状态）
+  static readonly AREA_HEIGHT_BEFORE: string = '88%';
+  // 列表区域高度（展开状态）
+  static readonly AREA_HEIGHT_AFTER: string = '75%';
+}
+```
+
+**核心状态变量**：
+
+```typescript
+@Component
+struct PageExpandTitle {
+  // 标题是否已展开（完成第一次下拉）
+  @State @Watch('isContinuePullDown') isExpanded: boolean = false;
+  // 列表是否正在被拖拽
+  @State @Watch('isContinuePullDown') isMoving: boolean = false;
+  // 列表 Y 轴偏移量
+  @State @Watch('isContinuePullDown') offsetY: number = 0;
+  // 列表内容是否在顶部
+  @State @Watch('isContinuePullDown') atStart: boolean = true;
+  // 列表区域高度
+  @State heightValue: ResourceStr = '88%';
+  // 动画时长
+  @State duration: number = 500;
+  
+  // 按下时的 Y 坐标
+  private downY: number = 0;
+  // 上次移动的 Y 坐标
+  private lastMoveY: number = 0;
+  // 节流状态
+  private throttleStatus: boolean = true;
+}
+```
+
+**判断是否继续下拉**：
+
+```typescript
+// 判断是否处于"继续下拉"状态
+isContinuePullDown(): boolean {
+  return this.isMoving &&                              // 正在拖拽
+         this.isExpanded &&                            // 标题已展开
+         this.offsetY >= Constants.CONTENT_DOWN_Y_THRESHOLD;  // 超过阈值
+}
+```
+
+**动态计算位移和缩放**：
+
+```typescript
+// 菜单位移（最大 20px）
+getMenuTranslateOptions(): TranslateOptions {
+  return this.isContinuePullDown() ? {
+    y: Math.min(this.offsetY - Constants.CONTENT_DOWN_Y_THRESHOLD, 
+                Constants.MENU_DOWN_Y_MAX_VALUE)
+  } : { y: 0 };
+}
+
+// 标题位移（最大 30px）
+getTitleTranslateOptions(): TranslateOptions {
+  return this.isContinuePullDown() ? {
+    y: Math.min(this.offsetY - Constants.CONTENT_DOWN_Y_THRESHOLD, 
+                Constants.TITLE_DOWN_Y_MAX_VALUE)
+  } : { y: 0 };
+}
+
+// 标题缩放（最大 1.1 倍）
+getTitleScaleOptions(): ScaleOptions {
+  return this.isContinuePullDown() ? {
+    x: 1.1, y: 1.1,
+    centerX: 0, centerY: 0  // 从左上角缩放
+  } : {
+    x: 1, y: 1,
+    centerX: 0, centerY: 0
+  };
+}
+```
+
+**触摸事件处理**：
+
+```typescript
+handleTouchEvent(event: TouchEvent): void {
+  switch (event.type) {
+    case TouchType.Down:
+      this.downY = event.touches[0].y;
+      this.lastMoveY = event.touches[0].y;
+      this.isMoving = true;
+      this.duration = 500;  // 拖拽时使用较长动画
+      break;
+
+    case TouchType.Move:
+      const delta = event.touches[0].y - this.lastMoveY;
+      this.offsetY = event.touches[0].y - this.downY;
+      
+      // 向上滑动：折叠标题
+      if (delta < 0) {
+        this.heightValue = '88%';
+        this.isExpanded = false;
+        this.atStart = false;
+      }
+      
+      // 向下滑动且在顶部：展开标题
+      if (delta > 0 && this.atStart) {
+        this.animateToThrottle(() => {
+          this.heightValue = '75%';
+          this.isExpanded = true;
+        }, 1000);
+      }
+      
+      this.lastMoveY = event.touches[0].y;
+      break;
+
+    case TouchType.Cancel:
+      this.isMoving = false;
+      this.duration = 300;  // 回弹使用较短动画
+      break;
+  }
+}
+
+// 节流动画执行
+animateToThrottle(fn: () => void, delay: number) {
+  if (this.throttleStatus) {
+    this.getUIContext().animateTo({
+      duration: this.duration,
+      curve: Curve.FastOutLinearIn
+    }, fn);
+    this.throttleStatus = false;
+    setTimeout(() => { this.throttleStatus = true; }, delay);
+  }
+}
+```
+
+**UI 结构**：
+
+```typescript
+build() {
+  Stack({ alignContent: Alignment.Bottom }) {
+    // 标题区域
+    Column() {
+      // 顶部菜单栏（折叠时显示标题）
+      Row() {
+        Text(!this.isExpanded ? '备忘录' : '')
+          .fontSize(18)
+        Blank()
+        // 菜单图标...
+      }
+      .translate(this.getMenuTranslateOptions())
+      .animation({ duration: this.duration, curve: Curve.FastOutLinearIn })
+
+      // 展开后的大标题
+      Column() {
+        Text('备忘录').fontSize(28)
+        Text('共 12 条笔记').fontSize(14).fontColor(Color.Grey)
+      }
+      .translate(this.getTitleTranslateOptions())
+      .scale(this.getTitleScaleOptions())
+      .animation({ duration: this.duration, curve: Curve.FastOutLinearIn })
+      .visibility(this.isExpanded ? Visibility.Visible : Visibility.Hidden)
+    }
+
+    // 列表区域
+    Column() {
+      List() { /* 列表内容 */ }
+        .onReachStart(() => { this.atStart = true; })
+    }
+    .height(this.heightValue)
+    .animation({ duration: this.duration, curve: Curve.FastOutLinearIn })
+    .onTouch((event) => this.handleTouchEvent(event))
+  }
+}
+```
+
+**使用要点**：
+- 使用 `@Watch` 监听多个状态变化，统一触发判断逻辑
+- `Math.min()` 限制最大位移/缩放值，避免过度变形
+- 节流函数防止动画频繁触发
+- `Curve.FastOutLinearIn` 曲线提供自然的交互感
+- 列表 `onReachStart` 检测是否在顶部，控制下拉触发条件
+
+### 4.9 状态栏显隐切换动画
+
+> 通过 Scroll 组件的滚动事件实现状态栏的渐变显隐效果，常用于首页、个人中心等页面。
+
+**效果说明**：
+1. 初始状态：状态栏透明，显示背景内容
+2. 向上滚动：状态栏逐渐显现，背景色渐变为不透明
+3. 滚动到阈值：状态栏完全显示
+4. 向下滚动：状态栏逐渐隐藏，恢复透明
+
+**核心原理**：
+- 使用两层 Stack 叠加的状态栏（透明层 + 背景层）
+- 通过 Scroll 的 `onDidScroll` 获取滚动偏移量
+- 根据偏移量计算透明度，实现渐变效果
+
+**核心状态变量**：
+
+```typescript
+@Component
+struct PageStatusBarChange {
+  @State scrollOffset: number = 0;        // 滚动偏移量
+  @State headOpacity: number = 0;         // 状态栏透明度 (0-1)
+  
+  private opacityDefaultValue: number = 1;      // 默认透明度
+  private opacityComputeRadix: number = 35;     // 透明度计算基数（滚动多少像素完全显示）
+  private scroller: Scroller = new Scroller();
+}
+```
+
+**透明度计算逻辑**：
+
+```typescript
+Scroll(this.scroller) {
+  // 滚动内容...
+}
+.onDidScroll(() => {
+  // 获取当前滚动偏移量
+  this.scrollOffset = this.scroller.currentOffset().yOffset;
+  
+  // 计算透明度：滚动距离 / 基数
+  if (this.scrollOffset <= this.opacityComputeRadix) {
+    // 未达到阈值：透明度 = 滚动距离 / 35
+    this.headOpacity = this.scrollOffset / this.opacityComputeRadix;
+  } else {
+    // 超过阈值：完全不透明
+    this.headOpacity = this.opacityDefaultValue;
+  }
+})
+```
+
+**双层状态栏实现**：
+
+```typescript
+build() {
+  Stack() {
+    // 滚动内容区域
+    Scroll(this.scroller) {
+      Column() { /* 页面内容 */ }
+    }
+    .onDidScroll(() => { /* 透明度计算 */ })
+
+    // 底层状态栏：带背景色，透明度随滚动变化
+    Header({
+      headOpacity: this.headOpacity,
+      titleBackgroundColor: $r('app.color.start_window_background'),
+      isTop: false  // 显示标题文字
+    })
+
+    // 顶层状态栏：透明背景，始终显示图标
+    Header({
+      headOpacity: 1,  // 始终可见
+      titleBackgroundColor: $r('app.color.transparent_color'),
+      isTop: true  // 隐藏标题文字
+    })
+  }
+  .alignContent(Alignment.Top)
+}
+```
+
+**状态栏组件**：
+
+```typescript
+@Component
+struct Header {
+  @Prop headOpacity: number;
+  @Prop titleBackgroundColor: Resource;
+  @Prop isTop: Boolean;
+
+  build() {
+    Row() {
+      // 左侧图标
+      Row() {
+        Image($r('app.media.ic_settings')).width(35).height(35)
+        Image($r('app.media.ic_scan')).width(30).height(30)
+      }
+      .width('30%')
+
+      // 中间标题（顶层隐藏，底层显示）
+      Text('我的')
+        .fontSize(22)
+        .opacity(this.isTop ? 0 : 1)
+
+      // 右侧图标
+      Row() {
+        Image($r('app.media.ic_service')).width(30).height(30)
+      }
+      .width('30%')
+    }
+    .opacity(this.headOpacity)  // 整体透明度
+    .height(60)
+    .backgroundColor(this.titleBackgroundColor)
+    .justifyContent(FlexAlign.SpaceAround)
+  }
+}
+```
+
+**使用要点**：
+- 双层 Stack 实现：底层带背景渐变，顶层透明保持图标可见
+- `opacityComputeRadix` 控制渐变速度（值越小，渐变越快）
+- `isTop` 属性区分两层状态栏的标题显示逻辑
+- 适用于"我的"、"首页"等需要沉浸式状态栏的页面
+
+### 4.10 弹簧曲线抖动动画 + 手机振动
+
+> 使用 `keyframeAnimateTo` 关键帧动画实现抖动效果，配合 `vibrator` 实现手机振动反馈，常用于表单验证失败提示。
+
+**效果说明**：
+1. 用户未勾选协议时点击登录按钮
+2. 触发手机振动反馈
+3. 提示文本左右抖动 2 次
+4. 抖动结束后恢复原位
+
+**权限配置**：
+
+```json5
+// module.json5
+{
+  "requestPermissions": [
+    {
+      "name": "ohos.permission.VIBRATE",
+      "reason": "$string:vibrate_permission_reason",
+      "usedScene": {
+        "abilities": ["EntryAbility"],
+        "when": "inuse"
+      }
+    }
+  ]
+}
+```
+
+**常量定义**：
+
+```typescript
+const CONFIGURATION: Record<string, number> = {
+  'VIBRATION_TIME': 600,       // 振动时长（毫秒）
+  'ANIMATION_TIME': 100,       // 单次抖动时长（毫秒）
+  'PLAYBACK_COUNT': 2,         // 抖动次数
+  'TRANSLATE_OFFSET_X': 5,     // 抖动偏移量（像素）
+  'POSITION_ZERO': 0           // 初始位置
+}
+```
+
+**核心状态变量**：
+
+```typescript
+import { vibrator } from '@kit.SensorServiceKit';
+
+@Component
+struct PageVibrateEffect {
+  @State translateX: number = 0;      // X轴偏移量
+  @State confirm: boolean = false;    // 是否已勾选协议
+  uiContext: UIContext | undefined = undefined;
+
+  aboutToAppear() {
+    this.uiContext = this.getUIContext?.();
+  }
+}
+```
+
+**手机振动实现**：
+
+```typescript
+startVibrate() {
+  try {
+    vibrator.startVibration({
+      type: 'time',
+      duration: 600,  // 振动 600 毫秒
+    }, {
+      id: 0,
+      usage: 'alarm',  // 振动用途：闹钟/提醒
+    }, (error) => {
+      if (error) {
+        console.error(`振动失败: ${error.message}`);
+      }
+    });
+  } catch (err) {
+    console.error(`振动异常: ${err.message}`);
+  }
+}
+```
+
+**关键帧抖动动画**：
+
+```typescript
+startAnimation() {
+  if (!this.uiContext) return;
+  
+  // 重置位置
+  this.translateX = 0;
+  
+  // 使用 keyframeAnimateTo 实现关键帧动画
+  this.uiContext.keyframeAnimateTo(
+    { iterations: 2 },  // 播放 2 次
+    [
+      {
+        duration: 100,  // 第一帧：100ms 内移动到右侧
+        event: () => {
+          this.translateX = 5;  // 向右偏移 5px
+        }
+      },
+      {
+        duration: 100,  // 第二帧：100ms 内移动回原位
+        event: () => {
+          this.translateX = 0;  // 回到原位
+        }
+      }
+    ]
+  );
+}
+```
+
+**UI 结构**：
+
+```typescript
+build() {
+  Column() {
+    // 协议勾选区域
+    Row() {
+      Button() {
+        Image(this.confirm ? $r('app.media.ic_ok') : $r('app.media.ic_default'))
+      }
+      .onClick(() => { this.confirm = !this.confirm; })
+      
+      Text() {
+        Span('已阅读并同意')
+        Span('《服务协议》').fontColor('#007AFF')
+      }
+    }
+
+    // 提示文本（抖动目标）
+    Stack() {
+      if (!this.confirm) {
+        Column() {
+          Text('请先阅读并勾选协议')
+            .backgroundColor('#333')
+            .fontColor('#fff')
+            .borderRadius(8)
+        }
+        .position({ x: this.translateX, y: 0 })  // 绑定偏移量
+      }
+    }
+
+    // 登录按钮
+    Button('一键登录')
+      .onClick(() => {
+        if (!this.confirm) {
+          this.startVibrate();    // 触发振动
+          this.startAnimation();  // 触发抖动
+        } else {
+          // 正常登录逻辑
+        }
+      })
+  }
+}
+```
+
+**keyframeAnimateTo 参数说明**：
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `iterations` | number | 动画播放次数 |
+| `duration` | number | 当前关键帧持续时间（毫秒） |
+| `event` | () => void | 关键帧触发时执行的状态变更 |
+
+**使用要点**：
+- `keyframeAnimateTo` 适合多阶段动画，每个阶段可设置不同时长
+- 振动需要 `ohos.permission.VIBRATE` 权限
+- `iterations` 控制整个关键帧序列的重复次数
+- 抖动幅度（`TRANSLATE_OFFSET_X`）建议 3-8px，过大会显得突兀
+- 振动时长建议 300-800ms，配合动画时长
+
+### 4.11 长列表滑动到指定位置动画
+
+> 在长列表场景中，当用户浏览被打断后需要返回上次位置时，使用 `scrollTo` 配合 `currentOffset` 实现流畅的滑动动画，避免 `scrollToIndex` 的性能问题。
+
+**效果说明**：
+1. 用户向下滑动列表浏览内容
+2. 点击"回到顶部"按钮，列表滑动到顶部，同时记录当前位置
+3. 点击"跳转到还没看的位置"，列表流畅滑动到上次浏览位置
+
+**核心原理**：
+- 使用 `ListScroller.currentOffset()` 获取当前滚动偏移量
+- 使用 `ListScroller.scrollTo()` 配合 `animation` 参数实现平滑滚动
+- 避免使用 `scrollToIndex` + `smooth`，因为会对经过的所有 item 进行加载和布局计算
+
+**为什么不用 scrollToIndex**：
+当使用 `scrollToIndex` 并开启 `smooth` 动效时，会对经过的所有 item 进行加载和布局计算，在大量数据时会导致性能问题。而 `scrollTo` 直接跳转到指定偏移量，不会触发中间 item 的加载。
+
+**数据模型**：
+
+```typescript
+// 朋友圈动态数据模型
+export class FriendMoment {
+  id: string;
+  userName: string;
+  avatar: string;
+  text: string;
+  image?: string;
+
+  constructor(id: string, userName: string, avatar: string, text: string, image?: string) {
+    this.id = id;
+    this.userName = userName;
+    this.avatar = avatar;
+    this.text = text;
+    if (image !== undefined) {
+      this.image = image;
+    }
+  }
+}
+
+// 懒加载数据源基类
+export abstract class BasicDataSource<T> implements IDataSource {
+  private listeners: DataChangeListener[] = [];
+
+  public abstract totalCount(): number;
+  public abstract getData(index: number): T | void;
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) < 0) {
+      this.listeners.push(listener);
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const pos = this.listeners.indexOf(listener);
+    if (pos >= 0) {
+      this.listeners.splice(pos, 1);
+    }
+  }
+
+  notifyDataAdd(index: number): void {
+    this.listeners.forEach((listener: DataChangeListener) => {
+      listener.onDataAdd(index);
+    });
+  }
+
+  // 其他通知方法：notifyDataReload, notifyDataChange, notifyDataDelete, notifyDataMove
+}
+```
+
+**核心状态变量**：
+
+```typescript
+@Component
+export struct PageListSlideToHistory {
+  @State cachedCountNumber: number = 3;      // 列表缓存数量
+  @State firstIndex: number = 0;             // 当前可见的第一个索引
+  listScroller: ListScroller = new ListScroller();
+  historyOffset: number = 0;                 // 记录的历史偏移量
+  isHistoricalRecord: boolean = false;       // 是否有历史记录
+  isJump: boolean = true;                    // 是否显示跳转按钮
+  
+  readonly DEFAULT_OFFSET: number = 1000;    // 默认偏移量
+  readonly ANIMATION_DURATION: number = 500; // 动画时长
+  readonly SWITCH_BUTTON: number = 3;        // 显示按钮的阈值索引
+}
+```
+
+**回到顶部并记录位置**：
+
+```typescript
+// 点击"回到顶部"按钮
+Row() {
+  Image($r('app.media.ic_public_backtotop'))
+    .width(24)
+    .height(24)
+}
+.onClick(() => {
+  if (this.firstIndex >= this.SWITCH_BUTTON) {
+    // 1. 记录当前偏移量
+    this.historyOffset = this.listScroller.currentOffset().yOffset;
+    
+    // 2. 滑动到顶部
+    this.listScroller.scrollTo({
+      xOffset: 0,
+      yOffset: 0,
+      animation: { 
+        duration: this.ANIMATION_DURATION, 
+        curve: Curve.LinearOutSlowIn 
+      }
+    });
+    
+    // 3. 标记有历史记录
+    this.isHistoricalRecord = true;
+  }
+})
+.visibility(this.firstIndex >= this.SWITCH_BUTTON ? Visibility.Visible : Visibility.None)
+```
+
+**跳转到历史位置**：
+
+```typescript
+// 在列表顶部显示"跳转到还没看的位置"
+if (index === 0 && this.isHistoricalRecord && this.isJump) {
+  Text('跳转到还没看的位置')
+    .fontColor($r("app.color.ohos_id_color_emphasize"))
+    .fontSize(14)
+    .margin({ top: 8, bottom: 8 })
+    .onClick(() => {
+      if (this.firstIndex < this.SWITCH_BUTTON) {
+        // 滑动到记录的历史位置
+        this.listScroller.scrollTo({
+          xOffset: 0,
+          yOffset: this.historyOffset === 0 ? this.DEFAULT_OFFSET : this.historyOffset,
+          animation: { 
+            duration: this.ANIMATION_DURATION, 
+            curve: Curve.LinearOutSlowIn 
+          }
+        });
+        // 清除历史记录标记
+        this.isHistoricalRecord = false;
+        this.isJump = true;
+      }
+    })
+}
+```
+
+**完整 UI 结构**：
+
+```typescript
+build() {
+  Stack({ alignContent: Alignment.BottomEnd }) {
+    Column() {
+      // 标题栏
+      Row() {
+        Text('附近动态')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+      }
+      .height(56)
+      .width('100%')
+
+      // 列表
+      List({ space: 8, scroller: this.listScroller }) {
+        LazyForEach(momentData, (moment: FriendMoment, index: number) => {
+          ListItem() {
+            Column() {
+              // 跳转提示（仅在顶部且有历史记录时显示）
+              if (index === 0 && this.isHistoricalRecord && this.isJump) {
+                Text('跳转到还没看的位置')
+                  .fontColor('#007AFF')
+                  .onClick(() => { /* 跳转逻辑 */ })
+              }
+              // 列表项内容
+              OneMoment({ moment: moment })
+            }
+          }
+        }, (moment: FriendMoment) => moment.id)
+      }
+      .cachedCount(this.cachedCountNumber)
+      .width('100%')
+      .height('100%')
+      .onScrollIndex((first: number) => {
+        this.firstIndex = first;  // 监听滚动位置
+      })
+    }
+
+    // 回到顶部按钮（滑动超过阈值时显示）
+    Row() {
+      Image($r('app.media.ic_public_backtotop'))
+        .width(24)
+        .height(24)
+    }
+    .onClick(() => { /* 回到顶部逻辑 */ })
+    .visibility(this.firstIndex >= this.SWITCH_BUTTON ? Visibility.Visible : Visibility.None)
+    .width(48)
+    .height(48)
+    .backgroundColor('#007AFF')
+    .borderRadius(24)
+    .justifyContent(FlexAlign.Center)
+  }
+}
+```
+
+**列表项组件（可复用）**：
+
+```typescript
+@Reusable
+@Component
+export struct OneMoment {
+  @Prop moment: FriendMoment;
+
+  build() {
+    Column() {
+      // 用户信息行
+      Row() {
+        Image($r(this.moment.avatar))
+          .width(48)
+          .height(48)
+          .borderRadius(24)
+        Column() {
+          Text(this.moment.userName)
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+          Text(this.moment.text)
+            .fontSize(14)
+            .opacity(0.6)
+        }
+        .margin({ left: 12 })
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+      }
+      .width('100%')
+      .padding(12)
+
+      // 图片（可选）
+      if (this.moment.image) {
+        Image($r(this.moment.image))
+          .width(200)
+          .height(150)
+          .borderRadius(8)
+          .margin({ left: 12 })
+      }
+
+      // 操作栏
+      Row() {
+        ImageText({ imageStr: $r('app.media.ic_share'), text: '分享' })
+        ImageText({ imageStr: $r('app.media.ic_thumbSup'), text: '点赞' })
+        ImageText({ imageStr: $r('app.media.ic_message'), text: '评论' })
+      }
+      .justifyContent(FlexAlign.SpaceBetween)
+      .width('100%')
+      .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+    }
+  }
+}
+```
+
+**scrollTo vs scrollToIndex 对比**：
+
+| 方法 | 参数 | 性能 | 适用场景 |
+|------|------|------|----------|
+| `scrollTo` | 偏移量 (xOffset, yOffset) | 高 | 已知偏移量，跳转到历史位置 |
+| `scrollToIndex` | 索引 (index) | 低（smooth 模式） | 跳转到指定索引项 |
+
+**scrollTo 参数说明**：
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `xOffset` | number | X轴偏移量（像素） |
+| `yOffset` | number | Y轴偏移量（像素） |
+| `animation` | ScrollAnimationOptions | 动画配置 |
+| `animation.duration` | number | 动画时长（毫秒） |
+| `animation.curve` | Curve | 动画曲线 |
+
+**使用要点**：
+- 使用 `currentOffset().yOffset` 获取当前滚动位置，而非索引
+- `scrollTo` 直接跳转到偏移量，不会加载中间 item，性能更优
+- `Curve.LinearOutSlowIn` 曲线提供自然的减速效果
+- `@Reusable` 装饰器优化列表项复用，提升滚动性能
+- `cachedCount` 控制预加载数量，平衡内存和流畅度
+- `onScrollIndex` 监听可见索引变化，控制按钮显隐
+
 ### 动画常用曲线
 | 曲线 | 效果 | 适用场景 |
 |------|------|----------|
 | `Curve.Friction` | 摩擦减速 | 入场动画 |
 | `Curve.EaseIn` | 缓入 | 退出/消失 |
 | `Curve.EaseOut` | 缓出 | 进入/出现 |
+| `Curve.FastOutLinearIn` | 快出线性入 | 下拉交互 |
 | `curves.springMotion()` | 弹性 | 回弹效果 |
+| `keyframeAnimateTo` | 关键帧 | 多阶段动画、抖动效果 |
 
 ---
 
@@ -1711,6 +2495,691 @@ export const widgetDataService = new WidgetDataService();
       "supportDimensions": ["2*4"]
     }
   ]
+}
+```
+
+### 9.5 卡片与应用通信机制（MusicCard 方案）
+
+> 以下内容来自 MusicCard 音乐服务卡片项目，展示了更完整的卡片通信机制。
+
+#### 9.5.1 通信架构
+
+```
+┌─────────────────┐     call事件      ┌──────────────────┐
+│  卡片 (Widget)   │ ───────────────► │  EntryAbility    │
+│  PlayControlCard │                  │  (应用入口)       │
+│  DynamicLyrics   │ ◄─────────────── │                  │
+└─────────────────┘   updateForm      └────────┬─────────┘
+                                               │
+                                               ▼
+┌─────────────────┐                  ┌──────────────────┐
+│ EntryFormAbility │                  │  MediaService    │
+│ (卡片生命周期)    │                  │  (音频播放服务)   │
+└─────────────────┘                  └──────────────────┘
+```
+
+#### 9.5.2 卡片发送事件 (postCardAction)
+
+卡片通过 `postCardAction` 向应用发送 call 或 router 事件：
+
+```typescript
+// entry/src/main/ets/widget/model/ActionUtils.ets
+import { CallMethod, ENTRY_ABILITY, FormCarAction, PlayActionType, RouterType } from './FormCardConstant';
+
+class ActionUtils {
+  // 播放控制事件（call 事件，不拉起应用）
+  public playByAction(component: Object, type: PlayActionType, formId: string) {
+    postCardAction(component, {
+      action: FormCarAction.CALL,
+      abilityName: ENTRY_ABILITY,
+      params: {
+        method: CallMethod.PLAY_BY_ACTION,
+        playActionType: type,          // PLAY/PAUSE/PREVIOUS/NEXT
+        formId: formId,
+      },
+    });
+  }
+
+  // 请求更新卡片数据
+  public updateControlCardAction(component: Object, formId: string) {
+    postCardAction(component, {
+      action: FormCarAction.CALL,
+      abilityName: ENTRY_ABILITY,
+      params: {
+        method: CallMethod.REQUEST_UPDATE_CARD,
+        formId: formId,
+      },
+    });
+  }
+
+  // 收藏操作
+  collectAction(component: Object, type: string, formId: string, songId: string) {
+    postCardAction(component, {
+      action: FormCarAction.CALL,
+      abilityName: ENTRY_ABILITY,
+      params: {
+        method: CallMethod.COLLECT_ACTION,
+        collectActionType: type,
+        formId: formId,
+        songId: songId,
+      },
+    });
+  }
+
+  // 跳转应用页面（router 事件，拉起应用）
+  jumpPlayPage(component: Object) {
+    postCardAction(component, {
+      action: FormCarAction.ROUTER,
+      abilityName: ENTRY_ABILITY,
+      params: {
+        type: RouterType.PLAYER,
+      },
+    });
+  }
+}
+
+export default new ActionUtils();
+```
+
+#### 9.5.3 应用接收事件 (callee.on)
+
+应用通过 `callee.on` 注册回调函数接收卡片事件：
+
+```typescript
+// entry/src/main/ets/entryability/EntryAbility.ets
+import { rpc } from '@kit.IPCKit';
+
+export default class EntryAbility extends UIAbility {
+  // 播放控制回调
+  playByActionCall = (data: rpc.MessageSequence) => {
+    try {
+      let params: Record<string, string> = JSON.parse(data.readString());
+      let playActionType: PlayActionType = params.playActionType as PlayActionType;
+      MediaService.getInstance().playByAction(playActionType);
+    } catch (err) {
+      Logger.error(TAG, `playByActionCall err: ${(err as BusinessError).message}`);
+    }
+    return null;
+  };
+
+  // 收藏操作回调
+  collectActionCall = (data: rpc.MessageSequence) => {
+    try {
+      let params: Record<string, string> = JSON.parse(data.readString());
+      if (params.collectActionType === CollectAction.COLLECTED) {
+        songRdbHelper.updateCollected(params.songId, CollectAction.COLLECTED);
+        FormUtils.updateCardCollectStatus(context, true);
+      } else {
+        songRdbHelper.updateCollected(params.songId, CollectAction.UNCOLLECTED);
+        FormUtils.updateCardCollectStatus(context, false);
+      }
+    } catch (err) {
+      Logger.error(TAG, `collectActionCall err: ${(err as BusinessError).message}`);
+    }
+    return null;
+  };
+
+  // 请求更新卡片数据回调
+  requestUpdatePlayCard = (data: rpc.MessageSequence) => {
+    try {
+      let params: Record<string, string> = JSON.parse(data.readString());
+      let formId = params.formId;
+      if (formId) {
+        FormUtils.updateMusicControlSingle(context, formId);
+      }
+    } catch (err) {
+      Logger.error(TAG, `requestUpdatePlayCard err: ${(err as BusinessError).message}`);
+    }
+    return null;
+  };
+
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam) {
+    // 注册回调
+    try {
+      this.callee.on('playByAction', this.playByActionCall);
+      this.callee.on('collectAction', this.collectActionCall);
+      this.callee.on('requestUpdatePlayCard', this.requestUpdatePlayCard);
+    } catch (error) {
+      Logger.error(TAG, `callee register failed: ${JSON.stringify(error)}`);
+    }
+  }
+
+  onDestroy() {
+    // 注销回调
+    try {
+      this.callee.off('playByAction');
+      this.callee.off('collectAction');
+      this.callee.off('requestUpdatePlayCard');
+    } catch (err) {
+      Logger.error(TAG, `callee off err: ${(err as BusinessError).message}`);
+    }
+  }
+}
+```
+
+#### 9.5.4 应用主动更新卡片 (FormUtils)
+
+```typescript
+// entry/src/main/ets/utils/FormUtils.ets
+import { formBindingData, formProvider } from '@kit.FormKit';
+
+class FormUtils {
+  // 更新所有播控卡片
+  public async updateMusicControlCards(context: Context, songItem: SongItem, isPlay: boolean) {
+    let isCollected = await SongRdbHelper.getInstance(context).isCollected(songItem.id);
+    let imageDealData = await ImageUtils.getImageDealData(context, songItem.label);
+    
+    // 查询所有播控卡片
+    let formList: Array<FormInfo> = await FormRdbHelper.getInstance(context)
+      .queryFormByName('PlayControlCard');
+    
+    // 构建更新数据
+    let formData = new FormControlData();
+    formData.isPlay = isPlay;
+    formData.singer = songItem.singer;
+    formData.title = songItem.title;
+    formData.songId = songItem.id;
+    formData.musicCover = songItem.label;
+    formData.isCollected = isCollected;
+    formData.imageColorHex = imageDealData.imageColorHex;
+    
+    // 更新每个卡片
+    formList.forEach((formInfo) => {
+      this.updateForm(formInfo.formId, formData);
+    });
+  }
+
+  // 更新单个卡片
+  private updateForm(formId: string, updateData: object) {
+    let formMsg = formBindingData.createFormBindingData(updateData);
+    formProvider.updateForm(formId, formMsg)
+      .then(() => Logger.info(TAG, `updateForm success`))
+      .catch((error: BusinessError) => Logger.error(TAG, `updateForm failed`));
+  }
+
+  // 更新卡片播放状态
+  public async updateCardPlayStatus(context: Context, isPlay: boolean) {
+    class CardUpdateData {
+      isPlay: boolean = isPlay;
+    }
+    let data = new CardUpdateData();
+    let formList = await FormRdbHelper.getInstance(context).queryFormByName('PlayControlCard');
+    formList.forEach((formInfo) => {
+      this.updateForm(formInfo.formId, data);
+    });
+  }
+}
+
+export default new FormUtils();
+```
+
+#### 9.5.5 播控卡片 UI 实现
+
+```typescript
+// entry/src/main/ets/widget/pages/PlayControlCard2x4.ets
+let storageUpdateCall = new LocalStorage();
+
+@Entry(storageUpdateCall)
+@Component
+struct PlayControlCard2x4 {
+  @LocalStorageProp('formId') formId: string = '';
+  @LocalStorageProp('isPlay') isPlay: boolean = false;
+  @LocalStorageProp('title') title: string = 'SongName';
+  @LocalStorageProp('singer') singer: string = 'Singer';
+  @LocalStorageProp('musicCover') musicCover: Resource = $r('app.media.ic_dream');
+  @LocalStorageProp('isCollected') isCollected: boolean = false;
+  @LocalStorageProp('imageColorHex') imageColorHex: string = '18191d';
+  @LocalStorageProp('isNeedRequestUpdate') @Watch('requestData') isNeedRequestUpdate: boolean = false;
+
+  // 卡片首次显示时请求数据
+  requestData() {
+    ActionUtils.updateControlCardAction(this, this.formId);
+  }
+
+  build() {
+    RelativeContainer() {
+      // 封面图
+      Image(this.musicCover)
+        .height('100%')
+        .borderRadius(10)
+        .aspectRatio(1)
+        .onClick(() => ActionUtils.jumpPlayPage(this))
+
+      // 收藏按钮
+      SymbolGlyph(this.isCollected ? $r('sys.symbol.heart_fill') : $r('sys.symbol.heart'))
+        .fontSize(24)
+        .fontColor(['#E5FFFFFF'])
+        .onClick(() => {
+          ActionUtils.collectAction(this,
+            this.isCollected ? CollectAction.UNCOLLECTED : CollectAction.COLLECTED,
+            this.formId, this.songId);
+        })
+
+      // 歌曲信息
+      Text($r(this.title)).fontSize(16).fontWeight(700).fontColor(Color.White)
+      Text($r(this.singer)).fontSize(14).fontColor(Color.White).opacity(0.6)
+
+      // 播放控制按钮
+      Row() {
+        SymbolGlyph($r('sys.symbol.backward_end_fill'))
+          .fontSize(24).fontColor(['#E5FFFFFF'])
+          .onClick(() => ActionUtils.playByAction(this, PlayActionType.PREVIOUS, this.formId))
+
+        SymbolGlyph(this.isPlay ? $r('sys.symbol.pause') : $r('sys.symbol.play_fill'))
+          .fontSize(24).fontColor(['#E5FFFFFF'])
+          .onClick(() => {
+            ActionUtils.playByAction(this,
+              this.isPlay ? PlayActionType.PAUSE : PlayActionType.PLAY,
+              this.formId);
+          })
+
+        SymbolGlyph($r('sys.symbol.forward_end_fill'))
+          .fontSize(24).fontColor(['#E5FFFFFF'])
+          .onClick(() => ActionUtils.playByAction(this, PlayActionType.NEXT, this.formId))
+      }
+    }
+    .linearGradient({
+      direction: GradientDirection.Bottom,
+      colors: [
+        [`#ff${this.imageColorHex}`, 0.0],
+        [`#cc${this.imageColorHex}`, 0.5],
+        [`#ff${this.imageColorHex}`, 1.0]
+      ]
+    })
+  }
+}
+```
+
+### 9.6 音频播放服务 (AVPlayer + AVSession)
+
+> MusicCard 项目中的完整音频播放服务实现。
+
+```typescript
+// entry/src/main/ets/utils/MediaService.ets
+import { media } from '@kit.MediaKit';
+import { avSession } from '@kit.AVSessionKit';
+import { wantAgent } from '@kit.AbilityKit';
+
+export class MediaService {
+  private static instance: MediaService;
+  private avPlayer?: media.AVPlayer;
+  private session?: avSession.AVSession;
+  private isPrepared: boolean = false;
+  private musicIndex: number = 0;
+  private songList: SongItem[] = [];
+
+  public static getInstance(): MediaService {
+    if (!MediaService.instance) {
+      MediaService.instance = new MediaService();
+    }
+    return MediaService.instance;
+  }
+
+  // 初始化播放器
+  public initAudioPlayer(songList: Array<SongItem>, currentSong: SongItem): void {
+    this.songList = songList;
+    media.createAVPlayer().then(async (avPlayer) => {
+      if (avPlayer) {
+        this.avPlayer = avPlayer;
+        this.loadAsset(currentSong);
+        this.setAVPlayerCallback();
+        this.createSession();
+      }
+    });
+  }
+
+  // 设置播放器回调
+  private setAVPlayerCallback(): void {
+    if (!this.avPlayer) return;
+
+    this.avPlayer.on('stateChange', async (state: string) => {
+      switch (state) {
+        case 'idle':
+          this.isPrepared = false;
+          this.loadAsset();
+          break;
+        case 'initialized':
+          this.prepare();
+          break;
+        case 'prepared':
+          this.isPrepared = true;
+          if (!this.isFirstLoadAsset) {
+            this.play();
+            this.setAVMetadata();
+          }
+          break;
+        case 'playing':
+          this.setCallBackData(true);
+          this.updateSessionPlayState(true);
+          break;
+        case 'paused':
+          this.setCallBackData(false);
+          this.updateSessionPlayState(false);
+          break;
+        case 'completed':
+          this.playCompleteAuto();
+          break;
+      }
+    });
+
+    this.avPlayer.on('timeUpdate', (updateTime: number) => {
+      if (this.timeUpdateCallBack) {
+        this.timeUpdateCallBack(updateTime, MediaTools.msToCountdownTime(updateTime));
+      }
+    });
+  }
+
+  // 创建媒体会话（用于系统播控中心）
+  private async createSession(): Promise<void> {
+    try {
+      this.session = await avSession.createAVSession(this.context, 'SESSION_NAME', 'audio');
+      this.session.activate();
+
+      // 设置启动 Ability
+      let wantAgentInfo: wantAgent.WantAgentInfo = {
+        wants: [{
+          bundleName: this.context.abilityInfo.bundleName,
+          abilityName: this.context.abilityInfo.name,
+        }],
+        operationType: wantAgent.OperationType.START_ABILITIES,
+        requestCode: 0,
+      };
+      const agent = await wantAgent.getWantAgent(wantAgentInfo);
+      this.session.setLaunchAbility(agent);
+
+      // 监听系统播控中心事件
+      this.session.on('play', () => this.play());
+      this.session.on('pause', () => this.pause());
+      this.session.on('playNext', () => this.playNext());
+      this.session.on('playPrevious', () => this.playPrevious());
+    } catch (err) {
+      Logger.error(TAG, `createSession err: ${(err as BusinessError).message}`);
+    }
+  }
+
+  // 播放控制
+  public playByAction(action: PlayActionType): void {
+    switch (action) {
+      case PlayActionType.PAUSE:
+        this.pause();
+        break;
+      case PlayActionType.PLAY:
+        this.isFirstLoadAsset = false;
+        this.play();
+        break;
+      case PlayActionType.PREVIOUS:
+        this.playPrevious();
+        break;
+      case PlayActionType.NEXT:
+        this.playNext();
+        break;
+    }
+  }
+
+  public play(): void {
+    if (!this.isPrepared) {
+      this.prepare();
+    } else {
+      this.avPlayer?.play();
+    }
+  }
+
+  public pause(): void {
+    if (this.isPrepared && this.avPlayer) {
+      this.avPlayer.pause();
+    }
+  }
+
+  public playNext(): void {
+    this.isFirstLoadAsset = false;
+    if (this.musicIndex === this.songList.length - 1) {
+      this.playByIndex(0);
+    } else {
+      this.playByIndex(this.musicIndex + 1);
+    }
+  }
+
+  public playPrevious(): void {
+    this.isFirstLoadAsset = false;
+    if (this.musicIndex === 0) {
+      this.playByIndex(this.songList.length - 1);
+    } else {
+      this.playByIndex(this.musicIndex - 1);
+    }
+  }
+
+  public seek(ms: number): void {
+    if (this.isPrepared && this.avPlayer) {
+      let seekMode = this.avPlayer.currentTime < ms ? 0 : 1;
+      this.avPlayer.seek(ms, seekMode);
+    }
+  }
+}
+```
+
+### 9.7 动态歌词同步算法
+
+> 使用二分查找算法实现歌词与播放进度的实时同步。
+
+```typescript
+// entry/src/main/ets/entryability/EntryAbility.ets
+
+/**
+ * 查找当前播放进度对应的歌词索引
+ * @param progress 当前播放进度（毫秒）
+ * @param lrcList 歌词列表
+ * @returns 歌词索引，未找到返回 -1
+ */
+findCurrentLyricIndex(progress: number, lrcList: Array<LrcEntry>): number {
+  let low = 0;
+  let high = lrcList.length - 1;
+  let result = -1;
+  const ANIMATION_TIME = 200;  // 动画提前量（毫秒）
+
+  // 提前 200ms 匹配，用于歌词切换动画
+  const adjustedProgress = progress + ANIMATION_TIME;
+
+  while (low <= high) {
+    const mid = (low + high) >> 1;  // 位运算比 Math.floor 更快
+    const currentLine = lrcList[mid];
+
+    if (currentLine.lineStartTime <= adjustedProgress) {
+      // 计算有效结束时间（兼容最后一行）
+      const endTime = mid === lrcList.length - 1
+        ? currentLine.lineStartTime + currentLine.lineDuration
+        : Math.min(currentLine.lineStartTime + currentLine.lineDuration,
+                   lrcList[mid + 1].lineStartTime);
+
+      // 双重验证：调整后的进度在显示范围内，且真实进度不超过行时长
+      if (adjustedProgress < endTime &&
+          progress <= currentLine.lineStartTime + currentLine.lineDuration) {
+        result = mid;
+      }
+      low = mid + 1;  // 继续向右搜索更接近的匹配
+    } else {
+      high = mid - 1;
+    }
+  }
+  return result;
+}
+
+// 在播放进度回调中使用
+MediaService.getInstance().setTimeUpdateCall(async (progress: number) => {
+  const currentIndex = this.findCurrentLyricIndex(progress, this.mLrcEntryList);
+  if (currentIndex !== -1) {
+    await FormUtils.updateControlWithLyrics(context, this.mLrcEntryList, currentIndex);
+  }
+});
+```
+
+### 9.8 封面主色提取
+
+> 使用 Effect Kit 从封面图提取主色，用于卡片背景渐变。
+
+```typescript
+// entry/src/main/ets/utils/ImageUtils.ets
+import { effectKit } from '@kit.ArkGraphics2D';
+import { image } from '@kit.ImageKit';
+
+class ImageUtils {
+  /**
+   * 获取图片处理数据（主色、模糊图等）
+   */
+  async getImageDealData(context: Context, resource: Resource): Promise<ImageDealData> {
+    // 1. 加载图片为 PixelMap
+    let pixelMap = await this.getPixelMapFromResource(context, resource);
+
+    // 2. 创建颜色提取器
+    let colorPicker = await effectKit.createColorPicker(pixelMap);
+
+    // 3. 获取主色
+    let mainColor = await colorPicker.getMainColor();
+
+    return {
+      imageColor: `rgba(${mainColor.red}, ${mainColor.green}, ${mainColor.blue}, 1)`,
+      imageColorHex: this.rgbToHex(mainColor.red, mainColor.green, mainColor.blue),
+      blurPixelMap: pixelMap
+    };
+  }
+
+  /**
+   * RGB 转 Hex
+   */
+  private rgbToHex(r: number, g: number, b: number): string {
+    return ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+  }
+
+  /**
+   * 从资源加载 PixelMap
+   */
+  private async getPixelMapFromResource(context: Context, resource: Resource): Promise<image.PixelMap> {
+    const resourceManager = context.resourceManager;
+    const mediaContent = await resourceManager.getMediaContent(resource);
+    const imageSource = image.createImageSource(mediaContent.buffer);
+    return await imageSource.createPixelMap();
+  }
+}
+
+export default new ImageUtils();
+```
+
+### 9.9 卡片数据持久化 (RDB)
+
+> 使用关系型数据库存储卡片信息，支持按名称查询。
+
+```typescript
+// entry/src/main/ets/database/FormRdbHelper.ets
+import { relationalStore } from '@kit.ArkData';
+
+export class FormRdbHelper {
+  private static instance: FormRdbHelper;
+  private rdbStore: relationalStore.RdbStore | null = null;
+
+  private readonly CREATE_TABLE_SQL = `
+    CREATE TABLE IF NOT EXISTS form_info (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      form_id TEXT NOT NULL,
+      form_name TEXT,
+      form_dimension TEXT
+    )
+  `;
+
+  public static getInstance(context: Context): FormRdbHelper {
+    if (!FormRdbHelper.instance) {
+      FormRdbHelper.instance = new FormRdbHelper();
+      FormRdbHelper.instance.init(context);
+    }
+    return FormRdbHelper.instance;
+  }
+
+  // 插入卡片信息
+  async insertForm(formInfo: FormInfo): Promise<number> {
+    const valueBucket: relationalStore.ValuesBucket = {
+      'form_id': formInfo.formId,
+      'form_name': formInfo.formName,
+      'form_dimension': formInfo.formDimension
+    };
+    return await this.rdbStore!.insert('form_info', valueBucket);
+  }
+
+  // 按名称查询卡片（支持模糊匹配）
+  async queryFormByName(formName: string): Promise<Array<FormInfo>> {
+    let predicates = new relationalStore.RdbPredicates('form_info');
+    predicates.contains('form_name', formName);
+    let resultSet = await this.rdbStore!.query(predicates);
+
+    let formList: Array<FormInfo> = [];
+    while (resultSet.goToNextRow()) {
+      let formInfo = new FormInfo();
+      formInfo.formId = resultSet.getString(resultSet.getColumnIndex('form_id'));
+      formInfo.formName = resultSet.getString(resultSet.getColumnIndex('form_name'));
+      formInfo.formDimension = resultSet.getString(resultSet.getColumnIndex('form_dimension'));
+      formList.push(formInfo);
+    }
+    resultSet.close();
+    return formList;
+  }
+
+  // 删除卡片
+  async deleteForm(formId: string): Promise<number> {
+    let predicates = new relationalStore.RdbPredicates('form_info');
+    predicates.equalTo('form_id', formId);
+    return await this.rdbStore!.delete(predicates);
+  }
+}
+```
+
+### 9.10 Form Kit 技术对比
+
+| 功能 | 基础方案 (HydroQuiz) | 进阶方案 (MusicCard) |
+|------|---------------------|---------------------|
+| 卡片通信 | `postCardAction` router | `postCardAction` call + `callee.on` |
+| 数据更新 | `formProvider.updateForm` | 同左 + 批量更新 |
+| 数据存储 | Preferences | RDB 关系型数据库 |
+| 音频播放 | - | AVPlayer + AVSession |
+| 实时同步 | 定时刷新 | 播放进度回调 + 二分查找 |
+| 背景色 | 固定渐变 | 封面主色提取 |
+| 后台播放 | - | KEEP_BACKGROUND_RUNNING |
+
+### 9.11 Form Kit 权限配置
+
+```json5
+// module.json5
+{
+  "module": {
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.KEEP_BACKGROUND_RUNNING",
+        "reason": "$string:reason_background",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "always"
+        }
+      },
+      {
+        "name": "ohos.permission.INTERNET"
+      }
+    ],
+    "abilities": [
+      {
+        "name": "EntryAbility",
+        "backgroundModes": ["audioPlayback"]
+      }
+    ],
+    "extensionAbilities": [
+      {
+        "name": "PhoneFormAbility",
+        "srcEntry": "./ets/entryformability/EntryFormAbility.ets",
+        "type": "form",
+        "metadata": [
+          {
+            "name": "ohos.extension.form",
+            "resource": "$profile:form_config"
+          }
+        ]
+      }
+    ]
+  }
 }
 ```
 
@@ -4436,9 +5905,429 @@ export const bleManager = BleManager.getInstance()
 
 ---
 
-> 文档版本: 1.6  
-> 更新日期: 2025-12-23  
-> 整理自 HydroQuiz、养鱼宝、工程狮考证助手项目开发实践 + 高德/华为地图 HarmonyOS SDK 教程
+> 文档版本: 1.9  
+> 更新日期: 2025-12-24  
+> 整理自 HydroQuiz、养鱼宝、工程狮考证助手、MusicCard、list-item-edit、animation-collection 项目开发实践 + 高德/华为地图 HarmonyOS SDK 教程
+
+---
+
+## 21. 列表编辑效果 (List Item Edit)
+
+> 本节整理了基于 List 组件实现待办事项列表编辑效果，适用于待办事项管理、文件管理、备忘录等场景。
+
+### 21.1 效果概述
+
+**核心功能**：
+- 左滑列表项显示操作按钮（设置、详情、删除）
+- 点击 Checkbox 切换待办/已完成状态（带动画）
+- 行内编辑待办事项名称
+- 添加/删除列表项，数据驱动 UI 更新
+
+**适用场景**：
+- 待办事项管理
+- 文件管理列表
+- 备忘录应用
+- 任务清单
+
+### 21.2 数据模型
+
+```typescript
+import { util } from '@kit.ArkTS'
+
+/**
+ * 待办事项数据类
+ * 使用 @Observed 装饰器实现单项状态追踪
+ */
+@Observed
+export class ToDo {
+  key: string = util.generateRandomUUID(true);  // 唯一标识
+  name: string;                                  // 待办名称
+  isCompleted: boolean = false;                  // 是否已完成
+
+  constructor(name: string) {
+    this.name = name;
+  }
+}
+```
+
+### 21.3 样式常量配置
+
+```typescript
+export const STYLE_CONFIG: Record<string, number> = {
+  'IMAGE_SIZE': 32,              // 操作图标大小
+  'IMAGE_MARGIN': 4,             // 图标边距
+  'ICON_GUTTER': 4,              // 图标间距
+  'OPERATION_BUTTON_PADDING': 4, // 操作按钮内边距
+  'MENU_IMAGE_SIZE': 24,         // 菜单图标大小
+  'MENU_HEIGHT': 56,             // 菜单高度
+  'LIST_ITEM_GUTTER': 12,        // 列表项间距
+  'TODO_ITEM_HEIGHT': 80,        // 待办项高度
+  'TODO_ITEM_PADDING_VERTICAL': 4,
+  'CUSTOM_CHECKBOX_SIZE': 20,    // 自定义复选框大小
+  'IMAGE_ICON_OK_SIZE': 15,      // 完成图标大小
+  'ANIMATION_DURATION': 600      // 动画时长(ms)
+}
+
+export class Constant {
+  static readonly PERCENT_12: string = '12%';
+  static readonly PERCENT_FULL: string = '100%';
+}
+```
+
+### 21.4 主页面实现
+
+```typescript
+import { ToDo } from '../model/ToDo';
+import { ToDoListItem } from '../view/TodoListItem';
+import { STYLE_CONFIG, Constant } from '../common/Constants';
+import { BusinessError } from '@kit.BasicServicesKit';
+
+// 图标样式扩展
+@Extend(Image)
+function ImageStyle() {
+  .width(STYLE_CONFIG.IMAGE_SIZE)
+  .aspectRatio(1)
+  .margin(STYLE_CONFIG.IMAGE_MARGIN)
+}
+
+@Entry
+@Component
+struct ToDoList {
+  @State toDoData: ToDo[] = [];      // 待办列表
+  @State achieveData: ToDo[] = [];   // 已完成列表
+
+  /**
+   * 删除待办/已完成项
+   */
+  deleteTodoItem(item: ToDo) {
+    if (item.isCompleted) {
+      this.achieveData = this.achieveData.filter(todoItem => item.key !== todoItem.key);
+    } else {
+      this.toDoData = this.toDoData.filter(todoItem => item.key !== todoItem.key);
+    }
+    this.getUIContext().getPromptAction().showToast({ message: $r('app.string.deleted') });
+  }
+
+  /**
+   * 左滑显示的操作按钮
+   */
+  @Builder
+  itemEnd(item: ToDo) {
+    Row({ space: STYLE_CONFIG.ICON_GUTTER }) {
+      Image($r('app.media.ic_public_settings_filled')).ImageStyle()
+        .onClick(() => {
+          this.getUIContext().getPromptAction().showToast({ message: '设置功能' });
+        })
+      Image($r('app.media.ic_public_detail_filled')).ImageStyle()
+        .onClick(() => {
+          this.getUIContext().getPromptAction().showToast({ message: '详情功能' });
+        })
+      Image($r('app.media.ic_public_delete_filled')).ImageStyle()
+        .onClick(() => {
+          this.deleteTodoItem(item);
+        })
+    }
+    .padding(STYLE_CONFIG.OPERATION_BUTTON_PADDING)
+    .justifyContent(FlexAlign.SpaceEvenly)
+  }
+
+  build() {
+    Column() {
+      // 顶部标题栏
+      Row({ space: STYLE_CONFIG.LIST_ITEM_GUTTER }) {
+        Text($r('app.string.todo'))
+          .fontSize($r('sys.float.ohos_id_text_size_headline7'))
+        Blank()
+        // 添加按钮
+        Image($r('app.media.ic_public_add_filled'))
+          .width(STYLE_CONFIG.MENU_IMAGE_SIZE)
+          .aspectRatio(1)
+          .onClick(() => {
+            // 显示文本选择器添加待办
+            this.getUIContext().showTextPickerDialog({
+              range: this.getUIContext().getHostContext()?.resourceManager
+                .getStringArrayValueSync($r('app.strarray.available_things').id),
+              onAccept: (value: TextPickerResult) => {
+                const items = this.getUIContext().getHostContext()?.resourceManager
+                  .getStringArrayValueSync($r('app.strarray.available_things').id);
+                this.toDoData.unshift(new ToDo(items[Number(value.index)]));
+              },
+            });
+          })
+      }
+      .height(Constant.PERCENT_12)
+      .width(Constant.PERCENT_FULL)
+      .padding({
+        left: $r('sys.float.ohos_id_max_padding_start'),
+        right: $r('sys.float.ohos_id_max_padding_end'),
+      })
+      .backgroundColor(Color.White)
+
+      // 待办列表
+      List({ initialIndex: 0, space: STYLE_CONFIG.LIST_ITEM_GUTTER }) {
+        // 待办分组标题
+        if (this.toDoData.length !== 0) {
+          ListItem() {
+            Text($r('app.string.undo'))
+              .fontSize($r('sys.float.ohos_id_text_size_headline8'))
+          }
+        }
+        // 待办列表项
+        ForEach(this.toDoData, (toDoItem: ToDo) => {
+          ListItem() {
+            ToDoListItem({
+              toDoItem: toDoItem,
+              achieveData: this.achieveData,
+              toDoData: this.toDoData
+            })
+          }
+          // 关键：设置左滑操作
+          .swipeAction({ 
+            end: this.itemEnd(toDoItem), 
+            edgeEffect: SwipeEdgeEffect.Spring  // 弹性边缘效果
+          })
+        }, (toDoItem: ToDo) => toDoItem.key)
+
+        // 已完成分组标题
+        if (this.achieveData.length !== 0) {
+          ListItem() {
+            Text($r('app.string.done'))
+              .fontSize($r('sys.float.ohos_id_text_size_headline8'))
+          }
+        }
+        // 已完成列表项
+        ForEach(this.achieveData, (toDoItem: ToDo) => {
+          ListItem() {
+            ToDoListItem({
+              toDoItem: toDoItem,
+              achieveData: this.achieveData,
+              toDoData: this.toDoData
+            })
+          }
+          .swipeAction({ end: this.itemEnd(toDoItem), edgeEffect: SwipeEdgeEffect.Spring })
+        }, (toDoItem: ToDo) => toDoItem.key)
+      }
+      .layoutWeight(1)
+      .listDirection(Axis.Vertical)
+      .edgeEffect(EdgeEffect.Spring)
+      .padding({
+        top: $r('sys.float.ohos_id_default_padding_top'),
+        left: $r('sys.float.ohos_id_default_padding_start'),
+        right: $r('sys.float.ohos_id_default_padding_end'),
+      })
+    }
+    .backgroundColor($r('app.color.background_color'))
+    .height(Constant.PERCENT_FULL)
+    .width(Constant.PERCENT_FULL)
+  }
+}
+```
+
+### 21.5 列表项组件实现
+
+```typescript
+import { STYLE_CONFIG, Constant } from '../common/Constants';
+import { ToDo } from '../model/ToDo';
+
+@Component
+export struct ToDoListItem {
+  UIContext = this.getUIContext()
+  @Link achieveData: ToDo[];      // 已完成列表引用
+  @Link toDoData: ToDo[];         // 待办列表引用
+  @ObjectLink toDoItem: ToDo;     // 当前待办项（@Observed 类）
+  @State isEdited: boolean = false;  // 是否处于编辑状态
+
+  /**
+   * 切换待办/已完成状态（带动画）
+   */
+  addAchieveData() {
+    this.toDoItem.isCompleted = !this.toDoItem.isCompleted;
+    
+    // 使用 animateTo 实现平滑过渡动画
+    this.UIContext.animateTo({ duration: STYLE_CONFIG.ANIMATION_DURATION }, () => {
+      if (this.toDoItem.isCompleted) {
+        // 从待办移到已完成
+        let tempData = this.toDoData.filter(item => item.key !== this.toDoItem.key);
+        this.toDoData = tempData;
+        this.achieveData.push(this.toDoItem);
+      } else {
+        // 从已完成移回待办
+        let tempData = this.achieveData.filter(item => item.key !== this.toDoItem.key);
+        this.achieveData = tempData;
+        this.toDoData.push(this.toDoItem);
+      }
+    });
+  }
+
+  build() {
+    Flex({ justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+      Row({ space: STYLE_CONFIG.ICON_GUTTER }) {
+        if (!this.isEdited) {
+          // 自定义复选框
+          Row() {
+            if (this.toDoItem.isCompleted) {
+              Image($r('app.media.ic_public_ok_filled'))
+                .width(STYLE_CONFIG.IMAGE_ICON_OK_SIZE)
+                .aspectRatio(1)
+                .borderRadius(STYLE_CONFIG.IMAGE_ICON_OK_SIZE)
+                .fillColor(Color.White)
+                .transition(TransitionEffect.IDENTITY)
+            }
+          }
+          .width(STYLE_CONFIG.CUSTOM_CHECKBOX_SIZE)
+          .justifyContent(FlexAlign.Center)
+          .aspectRatio(1)
+          .borderRadius(STYLE_CONFIG.CUSTOM_CHECKBOX_SIZE)
+          .backgroundColor(this.toDoItem.isCompleted 
+            ? $r('sys.color.ohos_id_color_floating_button_bg_normal') 
+            : Color.Transparent)
+          .borderWidth(1)
+          .borderColor($r('sys.color.ohos_id_color_focused_content_tertiary'))
+          .onClick(() => {
+            this.addAchieveData();
+          })
+
+          // 待办名称（已完成显示删除线）
+          Text(`${this.toDoItem.name}`)
+            .maxLines(1)
+            .fontSize($r('sys.float.ohos_id_text_size_headline9'))
+            .layoutWeight(1)
+            .decoration({ 
+              type: this.toDoItem.isCompleted 
+                ? TextDecorationType.LineThrough 
+                : TextDecorationType.None 
+            })
+        } else {
+          // 编辑模式：显示输入框
+          TextInput({ text: `${this.toDoItem.name}` })
+            .maxLines(1)
+            .fontSize($r('sys.float.ohos_id_text_size_headline9'))
+            .layoutWeight(1)
+            .backgroundColor(Color.Transparent)
+            .id('textEdit')
+            .onChange((value: string) => {
+              this.toDoItem.name = value;
+            })
+            .onAppear(() => {
+              // 自动获取焦点
+              focusControl.requestFocus('textEdit');
+            })
+        }
+        
+        Blank()
+        
+        // 编辑/确认按钮
+        if (this.isEdited) {
+          Image($r('app.media.ic_public_ok_filled'))
+            .width(STYLE_CONFIG.MENU_IMAGE_SIZE)
+            .aspectRatio(1)
+            .onClick(() => {
+              this.isEdited = false;
+            })
+        } else {
+          Text($r('app.string.edit'))
+            .fontColor($r('sys.color.ohos_id_color_text_secondary'))
+            .onClick(() => {
+              this.isEdited = true;
+            })
+        }
+      }
+      .width(Constant.PERCENT_FULL)
+    }
+    .width(Constant.PERCENT_FULL)
+    .height(STYLE_CONFIG.TODO_ITEM_HEIGHT)
+    .padding({
+      left: $r('sys.float.ohos_id_default_padding_start'),
+      right: $r('sys.float.ohos_id_default_padding_end'),
+      top: STYLE_CONFIG.TODO_ITEM_PADDING_VERTICAL,
+      bottom: STYLE_CONFIG.TODO_ITEM_PADDING_VERTICAL
+    })
+    .borderRadius($r('sys.float.ohos_id_corner_radius_default_m'))
+    .backgroundColor(Color.White)
+  }
+}
+```
+
+### 21.6 核心技术点
+
+#### swipeAction 左滑操作
+
+```typescript
+ListItem() {
+  // 列表项内容
+}
+.swipeAction({ 
+  end: this.itemEnd(item),           // 左滑显示的 Builder
+  edgeEffect: SwipeEdgeEffect.Spring // 弹性边缘效果
+})
+```
+
+**swipeAction 参数**：
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `start` | CustomBuilder | 右滑显示的内容 |
+| `end` | CustomBuilder | 左滑显示的内容 |
+| `edgeEffect` | SwipeEdgeEffect | 边缘效果：`Spring`(弹性) / `None` |
+
+#### @Observed + @ObjectLink 状态追踪
+
+```typescript
+// 数据类使用 @Observed
+@Observed
+export class ToDo {
+  key: string;
+  name: string;
+  isCompleted: boolean = false;
+}
+
+// 子组件使用 @ObjectLink 接收
+@Component
+struct ToDoListItem {
+  @ObjectLink toDoItem: ToDo;  // 自动追踪属性变化
+}
+```
+
+#### animateTo 状态切换动画
+
+```typescript
+this.UIContext.animateTo({ 
+  duration: 600  // 动画时长
+}, () => {
+  // 在动画闭包中修改状态
+  this.toDoData = this.toDoData.filter(item => item.key !== this.toDoItem.key);
+  this.achieveData.push(this.toDoItem);
+});
+```
+
+#### focusControl 自动聚焦
+
+```typescript
+TextInput({ text: this.toDoItem.name })
+  .id('textEdit')
+  .onAppear(() => {
+    focusControl.requestFocus('textEdit');  // 自动获取焦点
+  })
+```
+
+### 21.7 使用要点
+
+1. **数据模型必须使用 @Observed** - 确保单项属性变化能触发 UI 更新
+2. **ForEach 必须提供唯一 key** - 使用 `item.key` 而非 index，避免列表错乱
+3. **swipeAction 的 Builder 需要传入 item** - 确保操作的是正确的数据项
+4. **状态切换使用 animateTo** - 提供平滑的过渡动画效果
+5. **编辑模式使用 focusControl** - 自动聚焦输入框，提升用户体验
+
+### 21.8 列表编辑 API 速查表
+
+| 功能 | API | 说明 |
+|------|-----|------|
+| 左滑操作 | `ListItem.swipeAction()` | 设置滑动显示的操作按钮 |
+| 弹性边缘 | `SwipeEdgeEffect.Spring` | 滑动到边缘时的弹性效果 |
+| 状态追踪 | `@Observed` + `@ObjectLink` | 单项数据变化追踪 |
+| 过渡动画 | `animateTo()` | 状态切换时的平滑动画 |
+| 自动聚焦 | `focusControl.requestFocus()` | 输入框自动获取焦点 |
+| 删除线 | `TextDecorationType.LineThrough` | 已完成项的文字样式 |
+| 唯一标识 | `util.generateRandomUUID()` | 生成列表项唯一 key |
 
 ---
 
@@ -4451,10 +6340,16 @@ export const bleManager = BleManager.getInstance()
 | 图片转文字 | CoreVisionKit | `textRecognition.recognizeText()` |
 | 文档扫描 | VisionKit | `DocumentScanner` |
 | 卡片开发 | FormKit | `FormExtensionAbility` |
+| 卡片通信 | FormKit | `postCardAction()` + `callee.on()` |
+| 音频播放 | MediaKit | `media.createAVPlayer()` |
+| 媒体会话 | AVSessionKit | `avSession.createAVSession()` |
+| 图片主色提取 | ArkGraphics2D | `effectKit.createColorPicker()` |
 | 图片选择 | MediaLibraryKit | `PhotoViewPicker` |
 | 数据存储 | ArkData | `preferences` |
+| 关系型数据库 | ArkData | `relationalStore.getRdbStore()` |
 | 动画 | ArkUI | `animateTo()`, `transition()` |
 | 手势 | ArkUI | `GestureGroup`, `PanGesture` |
+| 列表左滑操作 | ArkUI | `ListItem.swipeAction()` |
 | 网页组件 | ArkWeb | `Web`, `webview.WebviewController` |
 | 图表(Web) | ECharts (JS) | `echarts.init()`, `setOption()` |
 | 图表(原生) | @ohos/mpchart | `LineChart`, `LineChartModel` |
@@ -4484,5 +6379,7 @@ export const bleManager = BleManager.getInstance()
 | 语音识别没声音 | 麦克风权限未授权 | 检查 `ohos.permission.MICROPHONE` |
 | TTS 朗读失败 | 文本过长或含特殊符号 | 限制10000字，过滤特殊符号 |
 | 卡片数据不更新 | formId 未保存 | 使用 `formProvider.updateForm()` |
+| 卡片 call 事件无响应 | callee 未注册 | 在 onCreate 中调用 `callee.on()` |
+| 音频播放无声音 | AVPlayer 状态错误 | 确保 prepared 后再调用 play() |
 | 拖拽动画不流畅 | 整个列表重渲染 | 使用 `@Observed` + `@ObjectLink` |
 | Map/Set 状态不刷新 | 直接修改不触发更新 | 创建新实例 `new Set(this.set)` |

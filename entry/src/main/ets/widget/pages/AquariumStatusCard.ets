@@ -4,36 +4,41 @@ let storageAquarium = new LocalStorage()
 @Entry(storageAquarium)
 @Component
 struct AquariumStatusCard {
+  // 卡片 ID（由 EntryFormAbility 传入）
+  @LocalStorageProp('formId') formId: string = ''
+  // 鱼缸数据 - 使用空字符串作为默认值，避免显示旧数据
   @LocalStorageProp('aquariumId') aquariumId: number = 0
-  @LocalStorageProp('aquariumName') aquariumName: string = '我的鱼缸'
-  @LocalStorageProp('aquariumType') aquariumType: string = '淡水缸'
-  @LocalStorageProp('volume') volume: string = '120L'
+  @LocalStorageProp('aquariumName') aquariumName: string = ''
+  @LocalStorageProp('aquariumType') aquariumType: string = ''
+  @LocalStorageProp('volume') volume: string = ''
   @LocalStorageProp('fishCount') fishCount: number = 0
-  @LocalStorageProp('temperature') temperature: string = '--'
-  @LocalStorageProp('status') status: string = '良好'
+  @LocalStorageProp('temperature') temperature: string = ''
+  @LocalStorageProp('status') status: string = ''
+  @LocalStorageProp('currentIndex') currentIndex: number = 1
+  @LocalStorageProp('totalAquariums') totalAquariums: number = 1
+  @LocalStorageProp('coverImage') coverImage: string = 'OIP'
 
   build() {
     Stack() {
-      // 背景图片层
+      // 背景图片层 - 使用默认图片
       Image($r('app.media.OIP'))
         .width('100%')
         .height('100%')
         .objectFit(ImageFit.Cover)
         .borderRadius(24)
 
-      // 半透明遮罩层
+      // 半透明遮罩层 - 根据鱼缸类型使用不同颜色
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor('#00000066')
+        .backgroundColor(this.getOverlayColor())
         .borderRadius(24)
 
       // 内容层
       Column() {
-        // 顶部区域
+        // 顶部区域：鱼缸名称 + 状态
         Row() {
-          // 左侧：鱼缸名称
-          Text(this.aquariumName)
+          Text(this.aquariumName || '加载中...')
             .fontSize(22)
             .fontWeight(FontWeight.Bold)
             .fontColor(Color.White)
@@ -41,13 +46,13 @@ struct AquariumStatusCard {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
 
-          // 右侧：状态标签
+          // 状态标签
           Row() {
             Circle()
               .width(8)
               .height(8)
               .fill(this.getStatusColor())
-            Text(this.status)
+            Text(this.status || '--')
               .fontSize(12)
               .fontColor(Color.White)
               .margin({ left: 6 })
@@ -59,22 +64,40 @@ struct AquariumStatusCard {
         .width('100%')
         .alignItems(VerticalAlign.Center)
 
-        // 鱼缸类型
-        Text(this.aquariumType)
-          .fontSize(12)
-          .fontColor('#ffffffcc')
-          .margin({ top: 4 })
+        // 鱼缸类型 + 切换按钮
+        Row() {
+          Text(this.aquariumType || '--')
+            .fontSize(12)
+            .fontColor('#ffffffcc')
+            .layoutWeight(1)
+
+          // 切换按钮区域 - 使用 Button 确保点击事件正常工作
+          if (this.totalAquariums > 1) {
+            Button(`切换 ${this.currentIndex}/${this.totalAquariums}`)
+              .fontSize(11)
+              .fontColor(Color.White)
+              .backgroundColor('#36e27b')
+              .borderRadius(12)
+              .height(24)
+              .padding({ left: 12, right: 12 })
+              .onClick(() => {
+                this.switchAquarium()
+              })
+          }
+        }
+        .width('100%')
+        .margin({ top: 4 })
 
         Blank()
 
-        // 底部数据栏
+        // 底部数据栏 - 直接内联，不使用 @Builder
         Row() {
           // 容量
           Column() {
             Text('容量')
               .fontSize(10)
               .fontColor('#ffffffcc')
-            Text(this.volume)
+            Text(this.volume || '--')
               .fontSize(16)
               .fontWeight(FontWeight.Bold)
               .fontColor(Color.White)
@@ -82,7 +105,6 @@ struct AquariumStatusCard {
           }
           .layoutWeight(1)
 
-          // 分隔线
           Column()
             .width(1)
             .height(32)
@@ -101,7 +123,6 @@ struct AquariumStatusCard {
           }
           .layoutWeight(1)
 
-          // 分隔线
           Column()
             .width(1)
             .height(32)
@@ -112,7 +133,7 @@ struct AquariumStatusCard {
             Text('水温')
               .fontSize(10)
               .fontColor('#ffffffcc')
-            Text(`${this.temperature}°C`)
+            Text(this.temperature ? `${this.temperature}°C` : '--')
               .fontSize(16)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.getTempColor())
@@ -135,16 +156,48 @@ struct AquariumStatusCard {
     .width('100%')
     .height('100%')
     .borderRadius(24)
-    .onClick(() => {
-      postCardAction(this, {
-        action: 'message',
-        params: { action: 'switchAquarium' }
-      })
+  }
+
+  /**
+   * 切换鱼缸
+   * 使用 message action 触发 EntryFormAbility.onFormEvent
+   * 这种方式不需要应用在后台运行
+   */
+  switchAquarium(): void {
+    console.info(`[AquariumStatusCard] switchAquarium clicked, formId=${this.formId}`)
+    postCardAction(this, {
+      action: 'message',
+      abilityName: 'EntryFormAbility',
+      params: {
+        action: 'switchAquarium'
+      }
     })
   }
 
+  /**
+   * 根据鱼缸类型获取遮罩层颜色
+   * 不同类型的鱼缸使用不同的主题色
+   */
+  getOverlayColor(): string {
+    switch (this.aquariumType) {
+      case '草缸':
+        return '#00000066'  // 默认黑色遮罩
+      case '海水缸':
+        return '#0066aa88'  // 蓝色调
+      case '淡水缸':
+      case '淡水':  // 兼容简写
+        return '#00664488'  // 绿色调
+      case '原生缸':
+        return '#44330088'  // 棕色调
+      case '虾缸':
+        return '#aa220088'  // 红色调
+      default:
+        return '#00000066'  // 默认黑色遮罩
+    }
+  }
+
   getStatusColor(): ResourceColor {
-    if (this.status === '优秀' || this.status === '良好') {
+    if (this.status === '优秀' || this.status === '良好' || this.status.includes('良好')) {
       return '#36e27b'
     } else if (this.status === '一般') {
       return '#eab308'

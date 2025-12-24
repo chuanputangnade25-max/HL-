@@ -35,10 +35,13 @@ struct AquariumReportPage {
   @State stabilityScore: StabilityScore | null = null
   // 活动日志
   @State activityLogs: ActivityLog[] = []
+  // 保存当前鱼缸ID，用于页面返回时刷新
+  private currentAquariumId: number = 0
 
   aboutToAppear() {
     const params = router.getParams() as Record<string, number>
     if (params && params.aquariumId) {
+      this.currentAquariumId = params.aquariumId
       this.aquarium = aquariumStore.getAquariumById(params.aquariumId) || null
     }
     // 如果没有传参，使用第一个鱼缸
@@ -46,7 +49,16 @@ struct AquariumReportPage {
       const aquariums = aquariumStore.getAquariums()
       if (aquariums.length > 0) {
         this.aquarium = aquariums[0]
+        this.currentAquariumId = this.aquarium.id
       }
+    }
+    // 从鱼缸数据加载温度和pH初始值
+    if (this.aquarium) {
+      // 解析温度值（去掉°C后缀）
+      const tempStr = this.aquarium.temperature.replace('°C', '').trim()
+      this.manualTemperature = tempStr || '26'
+      // 加载pH值
+      this.manualPH = this.aquarium.ph || '7.0'
     }
     // 初始化水质图表数据
     this.loadWaterQualityData()
@@ -56,14 +68,20 @@ struct AquariumReportPage {
     this.loadActivityLogs()
   }
 
+  // 页面显示时刷新数据（从其他页面返回时触发）
+  onPageShow() {
+    // 重新加载鱼缸数据，确保鱼种数量等信息实时同步
+    if (this.currentAquariumId > 0) {
+      this.aquarium = aquariumStore.getAquariumById(this.currentAquariumId) || null
+      // 重新计算稳定性评分
+      this.calculateStabilityScore()
+    }
+  }
+
   // 加载水质数据
   private loadWaterQualityData(): void {
-    // 样品鱼缸(id=1)使用固定展示数据
-    if (this.aquarium && this.aquarium.id === 1) {
-      this.waterQualityData = this.getSampleAquariumData(this.chartTimeRange)
-    } else if (this.aquarium) {
-      // 非样品鱼缸：使用当前手动输入的数据生成图表
-      // 由于没有历史记录，显示当前值作为最新一天的数据
+    if (this.aquarium) {
+      // 使用当前手动输入的数据生成图表
       this.waterQualityData = this.generateCurrentDataChart(this.chartTimeRange)
     } else {
       this.waterQualityData = []
@@ -112,66 +130,6 @@ struct AquariumReportPage {
     return data
   }
 
-  // 样品鱼缸的固定展示数据
-  private getSampleAquariumData(range: TimeRange): WaterQualityDataPoint[] {
-    const data: WaterQualityDataPoint[] = []
-    const now = Date.now()
-
-    if (range === 'week') {
-      const weekLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-      // 固定的一周数据
-      const tempTrend = [25.5, 25.2, 25.0, 26.5, 27.8, 27.2, 26.8]
-      const phTrend = [7.0, 6.9, 6.8, 6.9, 7.1, 7.0, 7.0]
-
-      for (let i = 0; i < 7; i++) {
-        data.push({
-          timestamp: now - (6 - i) * 24 * 60 * 60 * 1000,
-          temperature: tempTrend[i],
-          ph: phTrend[i],
-          label: weekLabels[i]
-        })
-      }
-    } else if (range === 'month') {
-      // 固定的30天数据
-      const tempTrend = [
-        25.0, 25.2, 25.5, 25.8, 26.0, 26.2, 26.5, 26.8, 27.0, 26.8,
-        26.5, 26.2, 26.0, 25.8, 25.5, 25.2, 25.0, 25.2, 25.5, 25.8,
-        26.0, 26.3, 26.5, 26.8, 27.0, 27.2, 27.0, 26.8, 26.5, 26.2
-      ]
-      const phTrend = [
-        7.0, 7.0, 6.9, 6.9, 6.8, 6.8, 6.9, 6.9, 7.0, 7.0,
-        7.1, 7.1, 7.0, 7.0, 6.9, 6.9, 6.8, 6.8, 6.9, 6.9,
-        7.0, 7.0, 7.1, 7.1, 7.2, 7.1, 7.0, 7.0, 6.9, 6.9
-      ]
-
-      for (let i = 0; i < 30; i++) {
-        const day = i + 1
-        data.push({
-          timestamp: now - (29 - i) * 24 * 60 * 60 * 1000,
-          temperature: tempTrend[i],
-          ph: phTrend[i],
-          label: i % 5 === 0 ? `${day}日` : ''
-        })
-      }
-    } else {
-      // 固定的12个月数据
-      const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
-      const tempTrend = [24.0, 24.5, 25.0, 26.0, 27.0, 28.0, 28.5, 28.0, 27.0, 26.0, 25.0, 24.5]
-      const phTrend = [7.0, 7.0, 6.9, 6.8, 6.8, 6.9, 7.0, 7.1, 7.1, 7.0, 7.0, 7.0]
-
-      for (let i = 0; i < 12; i++) {
-        data.push({
-          timestamp: now - (11 - i) * 30 * 24 * 60 * 60 * 1000,
-          temperature: tempTrend[i],
-          ph: phTrend[i],
-          label: months[i]
-        })
-      }
-    }
-
-    return data
-  }
-
   // 切换时间范围
   private onTimeRangeChange(index: number): void {
     this.selectedTab = index
@@ -184,12 +142,6 @@ struct AquariumReportPage {
   private calculateStabilityScore(): void {
     if (!this.aquarium) {
       this.stabilityScore = null
-      return
-    }
-
-    // 样品鱼缸使用固定评分
-    if (this.aquarium.id === 1) {
-      this.stabilityScore = stabilityScoreService.getSampleScore()
       return
     }
 
@@ -207,6 +159,41 @@ struct AquariumReportPage {
       currentPh,
       records
     )
+
+    // 同步评分状态到鱼缸数据，以便首页显示
+    this.syncStatusToAquarium()
+  }
+
+  // 同步稳定性评分状态到鱼缸数据
+  private syncStatusToAquarium(): void {
+    if (!this.aquarium || !this.stabilityScore) {
+      return
+    }
+
+    const previousStatus = this.aquarium.status
+    const currentStatus = this.stabilityScore.levelText
+
+    // 检查状态是否有变化，避免不必要的更新
+    if (this.aquarium.status !== this.stabilityScore.levelText ||
+        this.aquarium.statusColor !== this.stabilityScore.levelColor) {
+      this.aquarium.status = this.stabilityScore.levelText
+      this.aquarium.statusColor = this.stabilityScore.levelColor
+      // 持久化更新
+      aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+
+      // 触发成绩检测
+      this.checkStabilityAchievements(this.stabilityScore.totalScore, previousStatus, currentStatus)
+    }
+  }
+
+  // 检测稳定性相关成绩
+  private async checkStabilityAchievements(score: number, previousStatus: string, currentStatus: string): Promise<void> {
+    try {
+      const achievementServiceModule = await import('../../services/AchievementService')
+      await achievementServiceModule.achievementService.onStabilityScoreUpdated(score, previousStatus, currentStatus)
+    } catch (err) {
+      console.error('AquariumReportPage: checkStabilityAchievements error', JSON.stringify(err))
+    }
   }
 
   // 加载活动日志
@@ -817,6 +804,11 @@ struct AquariumReportPage {
           .onClick(() => {
             if (this.tempInputValue.trim()) {
               this.manualTemperature = this.tempInputValue.trim()
+              // 保存到鱼缸数据并持久化
+              if (this.aquarium) {
+                this.aquarium.temperature = `${this.manualTemperature}°C`
+                aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+              }
               // 更新图表数据
               this.loadWaterQualityData()
               // 重新计算稳定性评分
@@ -885,6 +877,11 @@ struct AquariumReportPage {
           .onClick(() => {
             if (this.phInputValue.trim()) {
               this.manualPH = this.phInputValue.trim()
+              // 保存到鱼缸数据并持久化
+              if (this.aquarium) {
+                this.aquarium.ph = this.manualPH
+                aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+              }
               // 更新图表数据
               this.loadWaterQualityData()
               // 重新计算稳定性评分
@@ -925,7 +922,7 @@ struct AquariumReportPage {
       if (this.aquarium && this.aquarium.fishes.length > 0) {
         Scroll() {
           Column() {
-            ForEach(this.aquarium.fishes, (fish: AquariumFish) => {
+            ForEach(this.aquarium.fishes, (fish: AquariumFish, index: number) => {
               Row() {
                 // 鱼种图片或图标
                 if (fish.imageUrl && fish.imageUrl.length > 0) {
@@ -962,10 +959,64 @@ struct AquariumReportPage {
                 .layoutWeight(1)
                 .margin({ left: 12 })
 
-                Text(`× ${fish.count}`)
-                  .fontSize(16)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor($r('app.color.primary'))
+                // 加减按钮
+                Row() {
+                  // 减少按钮
+                  Column() {
+                    Text('−')
+                      .fontSize(18)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(fish.count > 1 ? $r('app.color.text_primary') : $r('app.color.text_secondary'))
+                  }
+                  .width(32)
+                  .height(32)
+                  .backgroundColor($r('app.color.card_highlight'))
+                  .borderRadius(16)
+                  .justifyContent(FlexAlign.Center)
+                  .onClick(() => {
+                    if (this.aquarium && fish.count > 1) {
+                      this.aquarium.fishes[index].count -= 1
+                      aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+                      // 触发UI刷新
+                      this.aquarium = aquariumStore.getAquariumById(this.aquarium.id) || null
+                    } else if (this.aquarium && fish.count === 1) {
+                      // 数量为1时，移除该鱼种
+                      this.aquarium.fishes.splice(index, 1)
+                      aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+                      this.aquarium = aquariumStore.getAquariumById(this.aquarium.id) || null
+                    }
+                  })
+
+                  // 数量显示
+                  Text(`${fish.count}`)
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor($r('app.color.primary'))
+                    .margin({ left: 12, right: 12 })
+                    .width(32)
+                    .textAlign(TextAlign.Center)
+
+                  // 增加按钮
+                  Column() {
+                    Text('+')
+                      .fontSize(18)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor($r('app.color.text_primary'))
+                  }
+                  .width(32)
+                  .height(32)
+                  .backgroundColor($r('app.color.card_highlight'))
+                  .borderRadius(16)
+                  .justifyContent(FlexAlign.Center)
+                  .onClick(() => {
+                    if (this.aquarium) {
+                      this.aquarium.fishes[index].count += 1
+                      aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+                      // 触发UI刷新
+                      this.aquarium = aquariumStore.getAquariumById(this.aquarium.id) || null
+                    }
+                  })
+                }
               }
               .width('100%')
               .padding(12)
@@ -1011,7 +1062,7 @@ struct AquariumReportPage {
 
         Blank()
 
-        Button('编辑鱼种')
+        Button('选择鱼种')
           .fontSize(14)
           .fontColor(Color.White)
           .backgroundColor($r('app.color.primary'))
@@ -1021,7 +1072,7 @@ struct AquariumReportPage {
             this.showFishListDialog = false
             if (this.aquarium) {
               router.pushUrl({
-                url: 'pages/aquarium/AquariumEditPage',
+                url: 'pages/fish/FishListPage',
                 params: { aquariumId: this.aquarium.id }
               })
             }
@@ -1318,8 +1369,9 @@ struct AquariumReportPage {
           .height(28)
           .onClick(() => {
             if (this.aquarium) {
+              // 跳转到鱼种列表页面，传入当前鱼缸ID用于添加/管理鱼种
               router.pushUrl({
-                url: 'pages/aquarium/AquariumEditPage',
+                url: 'pages/fish/FishListPage',
                 params: { aquariumId: this.aquarium.id }
               })
             }

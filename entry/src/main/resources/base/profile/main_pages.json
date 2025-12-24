@@ -17,6 +17,7 @@
     "pages/profile/HistoryLogPage",
     "pages/profile/SettingsPage",
     "pages/profile/AboutPage",
-    "pages/profile/FAQPage"
+    "pages/profile/FAQPage",
+    "pages/profile/AchievementPage"
   ]
 }

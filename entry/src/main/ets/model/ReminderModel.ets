@@ -7,6 +7,7 @@ import { common } from '@kit.AbilityKit'
 import { FrequencyRule, TaskInstance, ClassifiedTasks, TaskCompletionData } from './ReminderTypes'
 import { taskGenerator } from '../services/TaskGenerator'
 import { taskClassifier } from '../services/TaskClassifier'
+import { achievementStore } from './AchievementModel'
 
 // 数据版本号
 const DATA_VERSION = 2
@@ -1160,13 +1161,37 @@ class ReminderStore {
     const todayTasks: ReminderTask[] = []
     for (let i = 0; i < allTasks.length; i++) {
       const task = allTasks[i]
-      // 任务时间在1小时后，或者已完成
-      if (task.dueTime > laterTimeStr || task.isCompleted) {
+      // 任务时间在1小时后，且未完成
+      if (task.dueTime > laterTimeStr && !task.isCompleted) {
         todayTasks.push(task)
       }
     }
 
     return todayTasks
+  }
+
+  // 获取今日已完成的任务
+  public getTodayCompletedTasks(): ReminderTask[] {
+    const now = new Date()
+    // 获取今日所有任务
+    const allTasks = this.generateTasksForDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
+
+    // 筛选出已完成的任务
+    const completedTasks: ReminderTask[] = []
+    for (let i = 0; i < allTasks.length; i++) {
+      const task = allTasks[i]
+      if (task.isCompleted) {
+        task.description = `${task.dueTime} · ${task.aquariumName}`
+        completedTasks.push(task)
+      }
+    }
+
+    // 按完成时间排序（最近完成的在前）
+    completedTasks.sort((a: ReminderTask, b: ReminderTask): number => {
+      return b.dueTime.localeCompare(a.dueTime)
+    })
+
+    return completedTasks
   }
 
   public getTomorrowTasks(): ReminderTask[] {
@@ -1257,6 +1282,10 @@ class ReminderStore {
 
     const record = new TaskCompletionRecord(taskKey, completedAt, reminderId, date, time, aquariumId)
     this.completedTasks.set(taskKey, record)
+
+    // 更新成就进度
+    this.updateAchievementProgress(reminderId)
+
     this.saveToStorage()
     this.notifyListeners()
   }
@@ -1276,9 +1305,30 @@ class ReminderStore {
       const now = new Date()
       const record = new TaskCompletionRecord(taskKey, now.toISOString(), 0, task.dueDate, task.dueTime, task.aquariumId)
       this.completedTasks.set(taskKey, record)
+
+      // 根据任务标题尝试更新成就
+      this.updateAchievementByTaskTitle(task.title)
+
       this.saveToStorage()
       this.notifyListeners()
     }
+  }
+
+  // 根据任务标题更新成就（用于找不到 reminder 的情况）
+  private updateAchievementByTaskTitle(title: string): void {
+    // 根据标题关键词判断任务类型
+    if (title.includes('喂食')) {
+      this.updateFeedingAchievement()
+    } else if (title.includes('换水')) {
+      this.updateWaterChangeAchievement()
+    } else if (title.includes('水质') || title.includes('测试')) {
+      this.updateWaterQualityAchievement()
+    }
+
+    // 通用成就更新
+    this.updateMaintenanceAchievement()
+    this.updateReminderAchievement()
+    this.updateFirstRecordAchievement()
   }
 
   // 取消完成任务
@@ -1311,6 +1361,178 @@ class ReminderStore {
       records.push(value)
     })
     return records
+  }
+
+  // 更新成就进度 - 根据完成的任务类型
+  private updateAchievementProgress(reminderId: number): void {
+    // 找到对应的提醒
+    const reminder = this.userReminders.find((r: UserReminder) => r.id === reminderId)
+    if (!reminder) return
+
+    const typeId = reminder.typeId
+
+    // 根据任务类型更新对应成就
+    // 喂食相关
+    if (typeId === 'feeding') {
+      this.updateFeedingAchievement()
+    }
+    // 换水相关
+    else if (typeId === 'water_change') {
+      this.updateWaterChangeAchievement()
+    }
+    // 水质测试相关
+    else if (typeId === 'water_test') {
+      this.updateWaterQualityAchievement()
+    }
+
+    // 更新通用维护成就
+    this.updateMaintenanceAchievement()
+
+    // 更新提醒完成成就
+    this.updateReminderAchievement()
+
+    // 首次记录成就
+    this.updateFirstRecordAchievement()
+  }
+
+  // 更新喂食成就 - feeding_14: 连续14天完成喂食
+  private updateFeedingAchievement(): void {
+    const consecutiveDays = this.getConsecutiveDaysForType('feeding')
+    achievementStore.updateProgress('feeding_14', consecutiveDays)
+  }
+
+  // 更新换水成就 - water_change_10: 累计10次换水
+  private updateWaterChangeAchievement(): void {
+    const totalCount = this.getTotalCompletedCountForType('water_change')
+    achievementStore.updateProgress('water_change_10', totalCount)
+  }
+
+  // 更新水质记录成就 - water_quality_7: 连续7天记录水质
+  private updateWaterQualityAchievement(): void {
+    const consecutiveDays = this.getConsecutiveDaysForType('water_test')
+    achievementStore.updateProgress('water_quality_7', consecutiveDays)
+  }
+
+  // 更新维护成就 - maintenance_7/30: 连续维护天数
+  private updateMaintenanceAchievement(): void {
+    const consecutiveDays = this.getConsecutiveMaintenanceDays()
+    achievementStore.updateProgress('maintenance_7', consecutiveDays)
+    achievementStore.updateProgress('maintenance_30', consecutiveDays)
+  }
+
+  // 更新提醒完成成就 - reminder_10: 连续10个提醒按时完成
+  private updateReminderAchievement(): void {
+    const consecutiveCount = this.getConsecutiveOnTimeCompletions()
+    achievementStore.updateProgress('reminder_10', consecutiveCount)
+  }
+
+  // 更新首次记录成就
+  private updateFirstRecordAchievement(): void {
+    achievementStore.updateProgress('first_record', 1)
+  }
+
+  // 获取某类型任务的连续完成天数
+  private getConsecutiveDaysForType(typeId: string): number {
+    const remindersOfType = this.userReminders.filter((r: UserReminder) => r.typeId === typeId)
+    if (remindersOfType.length === 0) return 0
+
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    let consecutiveDays = 0
+
+    for (let i = 0; i < 365; i++) {
+      const checkDate = new Date(today)
+      checkDate.setDate(checkDate.getDate() - i)
+      const dateStr = `${checkDate.getFullYear()}-${String(checkDate.getMonth() + 1).padStart(2, '0')}-${String(checkDate.getDate()).padStart(2, '0')}`
+
+      let hasCompletedOnDate = false
+      for (let j = 0; j < remindersOfType.length; j++) {
+        const reminder = remindersOfType[j]
+        // 检查该日期是否有该提醒的已完成任务
+        let found = false
+        this.completedTasks.forEach((record: TaskCompletionRecord) => {
+          if (record.reminderId === reminder.id && record.date === dateStr) {
+            found = true
+          }
+        })
+        if (found) {
+          hasCompletedOnDate = true
+          break
+        }
+      }
+
+      if (hasCompletedOnDate) {
+        consecutiveDays++
+      } else if (i > 0) {
+        // 如果不是今天且没有完成，中断连续
+        break
+      }
+    }
+
+    return consecutiveDays
+  }
+
+  // 获取某类型任务的累计完成次数
+  private getTotalCompletedCountForType(typeId: string): number {
+    const remindersOfType = this.userReminders.filter((r: UserReminder) => r.typeId === typeId)
+    if (remindersOfType.length === 0) return 0
+
+    let count = 0
+    this.completedTasks.forEach((record: TaskCompletionRecord) => {
+      for (let i = 0; i < remindersOfType.length; i++) {
+        if (record.reminderId === remindersOfType[i].id) {
+          count++
+          break
+        }
+      }
+    })
+
+    return count
+  }
+
+  // 获取连续维护天数（任意维护任务）
+  private getConsecutiveMaintenanceDays(): number {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    let consecutiveDays = 0
+
+    for (let i = 0; i < 365; i++) {
+      const checkDate = new Date(today)
+      checkDate.setDate(checkDate.getDate() - i)
+      const dateStr = `${checkDate.getFullYear()}-${String(checkDate.getMonth() + 1).padStart(2, '0')}-${String(checkDate.getDate()).padStart(2, '0')}`
+
+      let hasCompletedOnDate = false
+      this.completedTasks.forEach((record: TaskCompletionRecord) => {
+        if (record.date === dateStr) {
+          hasCompletedOnDate = true
+        }
+      })
+
+      if (hasCompletedOnDate) {
+        consecutiveDays++
+      } else if (i > 0) {
+        break
+      }
+    }
+
+    return consecutiveDays
+  }
+
+  // 获取连续按时完成的提醒数量
+  private getConsecutiveOnTimeCompletions(): number {
+    // 简化实现：统计最近完成的任务数量
+    const records: TaskCompletionRecord[] = []
+    this.completedTasks.forEach((record: TaskCompletionRecord) => {
+      records.push(record)
+    })
+
+    // 按完成时间排序
+    records.sort((a: TaskCompletionRecord, b: TaskCompletionRecord) => {
+      return new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime()
+    })
+
+    // 统计连续按时完成的数量（简化：只要完成就算按时）
+    return Math.min(records.length, 10)
   }
 
   // 根据频率字符串获取天数间隔

@@ -8,10 +8,12 @@ import { BluetoothIcon } from '../../components/BluetoothIcon'
 import { ActivityLog, activityLogStore } from '../../model/ActivityLogModel'
 import { stabilityScoreService, StabilityScore } from '../../services/StabilityScoreService'
 import { waterQualityStore } from '../../model/WaterQualityModel'
+import { SkeletonLoader } from '../../components/SkeletonLoader'
 
 @Component
 export struct HomePage {
   @State aquariums: AquariumData[] = []
+  @State isLoading: boolean = true  // 加载状态
   @Prop @Watch('onRefresh') refreshKey: number = 0
   @Prop @Watch('onTabChange') currentTabIndex: number = 0
   @State actionScales: number[] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
@@ -87,12 +89,17 @@ export struct HomePage {
   }
 
   loadData() {
+    this.isLoading = true
     this.aquariums = [...aquariumStore.getAquariums()]
     this.upcomingTasks = reminderStore.getUpcomingTasks()
     this.upcomingTempTasks = reminderStore.getUpcomingTempTasks()
     this.recentActivityLogs = activityLogStore.getRecentLogs(3)
     // 计算今日概览数据
     this.calculateOverviewData()
+    // 短暂延迟后关闭加载状态，让骨架屏有展示时间
+    setTimeout(() => {
+      this.isLoading = false
+    }, 300)
   }
 
   // 计算今日概览数据
@@ -138,11 +145,22 @@ export struct HomePage {
         if (tempMatch) {
           currentTemp = parseFloat(tempMatch[1])
         }
+        // 获取pH值
+        if (aquarium.ph) {
+          currentPh = parseFloat(aquarium.ph) || 7.0
+        }
       }
 
       const score = stabilityScoreService.calculateScore(aquarium, currentTemp, currentPh, records)
       totalScore += score.totalScore
       validCount++
+
+      // 实时同步状态到鱼缸数据
+      if (aquarium.status !== score.levelText || aquarium.statusColor !== score.levelColor) {
+        aquarium.status = score.levelText
+        aquarium.statusColor = score.levelColor
+        aquariumStore.updateAquarium(aquarium.id, aquarium)
+      }
 
       if (score.level === 'danger') {
         hasDanger = true
@@ -226,29 +244,34 @@ export struct HomePage {
 
   build() {
     Stack() {
-      Column() {
-        // 顶部Header
-        this.HeaderSection()
+      if (this.isLoading) {
+        // 骨架屏
+        SkeletonLoader({ type: 'home' })
+      } else {
+        Column() {
+          // 顶部Header
+          this.HeaderSection()
 
-        // 可滚动内容区
-        Scroll() {
-          Column() {
-            this.OverviewSection()
-            this.ToolboxSection()
-            this.AquariumsSection()
-            this.RecentActivitySection()
+          // 可滚动内容区
+          Scroll() {
+            Column() {
+              this.OverviewSection()
+              this.ToolboxSection()
+              this.AquariumsSection()
+              this.RecentActivitySection()
+            }
+            .width('100%')
+            .padding({ bottom: 20 })
+            .alignItems(HorizontalAlign.Start)
           }
-          .width('100%')
-          .padding({ bottom: 20 })
-          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
+          .align(Alignment.Top)
         }
-        .layoutWeight(1)
-        .scrollBar(BarState.Off)
-        .align(Alignment.Top)
+        .width('100%')
+        .height('100%')
+        .backgroundColor($r('app.color.background'))
       }
-      .width('100%')
-      .height('100%')
-      .backgroundColor($r('app.color.background'))
 
       // 通知面板遮罩和内容
       if (this.showNotificationPanel) {
@@ -257,6 +280,7 @@ export struct HomePage {
     }
     .width('100%')
     .height('100%')
+    .backgroundColor($r('app.color.background'))
   }
 
   @Builder
@@ -613,20 +637,20 @@ export struct HomePage {
 
       // 第一行工具
       Row() {
-        this.ToolButton('🧪', '水质检测', '#3b82f6', 0)
-        this.ToolButton('🌡️', '温度控制', '#f97316', 1)
-        this.ToolButton('🧹', '清洁维护', '#14b8a6', 2)
-        this.ToolButton('💊', '疾病防治', '#ef4444', 3)
+        this.ToolButtonIcon($r('app.media.ic_water_test'), '水质检测', '#3b82f6', 0)
+        this.ToolButtonIcon($r('app.media.ic_temperature'), '温度控制', '#f97316', 1)
+        this.ToolButtonIcon($r('app.media.ic_cleaning'), '清洁维护', '#14b8a6', 2)
+        this.ToolButtonIcon($r('app.media.ic_medicine'), '疾病防治', '#ef4444', 3)
       }
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
 
       // 第二行工具
       Row() {
-        this.ToolButton('🍽️', '喂食管理', '#eab308', 4)
-        this.ToolButton('💨', '增氧设备', '#06b6d4', 5)
-        this.ToolButton('🔄', '过滤系统', '#6366f1', 6)
-        this.ToolButton('📱', '更多工具', '#6b7280', 7)
+        this.ToolButtonIcon($r('app.media.ic_feeding'), '喂食管理', '#eab308', 4)
+        this.ToolButtonIcon($r('app.media.ic_oxygen'), '增氧设备', '#06b6d4', 5)
+        this.ToolButtonIcon($r('app.media.ic_filter'), '过滤系统', '#6366f1', 6)
+        this.ToolButtonIcon($r('app.media.gear'), '更多工具', '#6b7280', 7)
       }
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
@@ -634,6 +658,61 @@ export struct HomePage {
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 32 })
+  }
+
+  @Builder
+  ToolButtonIcon(icon: Resource, label: string, bgColor: string, index: number) {
+    Column() {
+      // 工具图标 - 圆形
+      Column() {
+        Image(icon)
+          .width(28)
+          .height(28)
+          .fillColor(bgColor)
+      }
+      .width(56)
+      .height(56)
+      .backgroundColor(bgColor + '20')
+      .borderRadius(28)
+      .justifyContent(FlexAlign.Center)
+      .scale({ x: this.actionScales[index], y: this.actionScales[index] })
+      .animation({ curve: curves.springMotion(0.35, 0.7) })
+
+      Text(label)
+        .fontSize(10)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.text_secondary'))
+        .margin({ top: 8 })
+        .textAlign(TextAlign.Center)
+    }
+    .width('22%')
+    .onClick(() => {
+      this.actionScales[index] = 0.85
+      setTimeout(() => {
+        this.actionScales[index] = 1.1
+        setTimeout(() => {
+          this.actionScales[index] = 1.0
+          // 根据工具类型跳转到对应详情页
+          const toolIdMap: Record<string, string> = {
+            '水质检测': 'water_test',
+            '温度控制': 'temperature',
+            '清洁维护': 'cleaning',
+            '疾病防治': 'disease',
+            '喂食管理': 'feeding',
+            '增氧设备': 'aeration',
+            '过滤系统': 'filtration',
+            '更多工具': ''
+          }
+          const toolId = toolIdMap[label]
+          if (toolId) {
+            router.pushUrl({
+              url: 'pages/tools/ToolDetailPage',
+              params: { toolId: toolId }
+            })
+          }
+        }, 150)
+      }, 80)
+    })
   }
 
   @Builder

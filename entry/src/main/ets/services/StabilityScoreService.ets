@@ -664,23 +664,6 @@ class StabilityScoreServiceClass {
     if (score >= 40) return 'poor'
     return 'danger'
   }
-
-  // 生成样品鱼缸的固定评分数据
-  public getSampleScore(): StabilityScore {
-    const result = new StabilityScore()
-    result.totalScore = 92
-    result.level = 'excellent'
-    result.levelText = '优秀'
-    result.levelColor = '#36e27b'
-    result.dimensions.waterQuality = new DimensionScore(38, 40, 95, '温度25°C在适宜范围内；pH值7.0在适宜范围内')
-    result.dimensions.compatibility = new DimensionScore(25, 25, 100, '水层分布均匀')
-    result.dimensions.density = new DimensionScore(15, 15, 100, '密度理想')
-    result.dimensions.dataCompleteness = new DimensionScore(8, 10, 80, '过去7天有6天记录')
-    result.dimensions.maintenance = new DimensionScore(8, 10, 80, '维护规律良好')
-    result.alerts = [new StabilityAlert('info', 'ℹ️', '轻微pH波动', '周二晚间pH略有下降', '建议检查CO2注入速率')]
-    result.calculatedAt = Date.now()
-    return result
-  }
 }
 
 export const stabilityScoreService = StabilityScoreServiceClass.getInstance()

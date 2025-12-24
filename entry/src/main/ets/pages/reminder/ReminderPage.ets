@@ -5,6 +5,39 @@ import { AquariumData, aquariumStore } from '../../model/AquariumModel'
 import { systemReminderService } from '../../service/SystemReminderService'
 import { reminderAgentManager } from '@kit.BackgroundTasksKit'
 import { notificationManager } from '@kit.NotificationKit'
+import { ReminderSkeleton } from '../../components/SkeletonLoader'
+import { FrequencyRule } from '../../model/ReminderTypes'
+
+// ==================== 胶囊样式常量 - 匹配 FishCardItem ====================
+const TASK_ITEM_BORDER_RADIUS: number = 28      // 胶囊圆角
+const TASK_ITEM_PADDING_H: number = 12          // 水平内边距
+const TASK_ITEM_PADDING_V: number = 10          // 垂直内边距
+const TASK_ITEM_MARGIN_BOTTOM: number = 8       // 底部间距
+const ICON_CONTAINER_SIZE: number = 48          // 图标容器尺寸
+const ICON_CONTAINER_RADIUS: number = 24        // 图标容器圆角（圆形）
+const ICON_BG_OPACITY: string = '20'            // 图标背景透明度后缀
+
+// ==================== 动画配置常量 ====================
+// 回弹动画
+const PRESS_SCALE: number = 0.97                // 按下时缩放值
+const SPRING_RESPONSE: number = 0.4             // 弹簧响应
+const SPRING_DAMPING: number = 0.8              // 弹簧阻尼
+
+// 状态切换动画
+const CHECKBOX_BOUNCE_SCALE: number = 1.2       // Checkbox弹跳缩放
+const COMPLETED_OPACITY: number = 0.6           // 完成状态透明度
+const FADE_DURATION: number = 200               // 淡入淡出时长(ms)
+
+// Tab标签数据类
+class TabLabelData {
+  label: string
+  index: number
+
+  constructor(label: string, index: number) {
+    this.label = label
+    this.index = index
+  }
+}
 
 // 计划项数据类
 class PlanItem {
@@ -69,6 +102,7 @@ export struct ReminderPage {
   @State overdueTasks: ReminderTask[] = []
   @State upcomingTasks: ReminderTask[] = []  // 即将待办（1小时内）
   @State todayTasks: ReminderTask[] = []
+  @State completedTasks: ReminderTask[] = []  // 今日已完成任务
   @State enabledReminders: UserReminder[] = []
   @State allReminders: UserReminder[] = []
   @State reminderTypes: ReminderType[] = []
@@ -77,6 +111,7 @@ export struct ReminderPage {
   // 今日待办折叠状态
   @State isTodayTasksExpanded: boolean = false
   @State expandButtonScale: number = 1.0
+  @State todaySectionOpacity: number = 0  // 今日待办内容透明度（用于淡入淡出动画）
   // 快速添加按钮动画
   @State quickAddButtonScale: number = 1.0
   // 计划页日历状态
@@ -98,6 +133,8 @@ export struct ReminderPage {
   @State showQuickAddSheet: boolean = false
   @State tempTasks: TempTask[] = []  // 今日待办的临时任务（不包括即将待办和逾期）
   @State upcomingTempTasks: TempTask[] = []  // 即将待办的临时任务（1小时内）
+  // Tab切换动画状态
+  @State tabIndicatorOffset: number = 0  // 指示器偏移百分比 (0, 33.33, 66.66)
   @State overdueTempTasks: TempTask[] = []  // 逾期的临时任务
   @State isMultiSelectMode: boolean = false // 多选模式
   @State selectedTaskTypes: string[] = [] // 多选时选中的任务类型
@@ -105,10 +142,17 @@ export struct ReminderPage {
   // 单选模式状态
   @State quickAddSelectedType: string = ''
   @State quickAddSelectedTime: string = ''
+  // 加载状态
+  @State isLoading: boolean = true
   @State quickAddSelectedAquarium: number = -1
   // 权限状态 (Requirements: 6.2)
   @State reminderPermissionGranted: boolean = true
   @State showPermissionWarning: boolean = false
+  // 任务项点击回弹动画状态
+  @State pressedTaskId: number = -1  // 当前按下的任务ID（用于回弹动画，-1表示无）
+  // 任务完成状态动画
+  @State taskOpacities: Map<number, number> = new Map()  // 任务透明度映射（用于完成动画）
+  @State checkboxScales: Map<number, number> = new Map()  // Checkbox缩放映射（用于弹跳动画）
   // 定时刷新器ID
   private refreshTimerId: number = -1
   // 当前时间（用于实时倒计时显示）
@@ -154,7 +198,8 @@ export struct ReminderPage {
       console.info(`[ReminderPage] aboutToAppear: default selectedAquariumId=${this.selectedAquariumId}`)
     }
     console.info(`[ReminderPage] aboutToAppear: final selectedAquariumId=${this.selectedAquariumId}, aquariums.length=${this.aquariums.length}`)
-    reminderStore.addListener((): void => this.loadData())
+    // 监听数据变化时只刷新任务列表，不显示骨架屏（避免闪烁）
+    reminderStore.addListener((): void => this.refreshTaskLists())
     aquariumStore.addListener((): void => {
       this.aquariums = aquariumStore.getAquariums()
       // 如果当前选中的水族箱被删除，选择第一个
@@ -192,6 +237,83 @@ export struct ReminderPage {
     this.overdueTasks = reminderStore.getOverdueTasks()
     this.upcomingTasks = reminderStore.getUpcomingTasks()
     this.todayTasks = reminderStore.getTodayTasks()
+    this.completedTasks = reminderStore.getTodayCompletedTasks()
+  }
+
+  // ==================== 任务完成状态动画辅助方法 ====================
+
+  // 获取任务透明度（用于完成状态动画）
+  getTaskOpacity(taskId: number, isCompleted: boolean): number {
+    const customOpacity = this.taskOpacities.get(taskId)
+    if (customOpacity !== undefined) {
+      return customOpacity
+    }
+    return isCompleted ? COMPLETED_OPACITY : 1.0
+  }
+
+  // 获取Checkbox缩放值（用于弹跳动画）
+  getCheckboxScale(taskId: number): number {
+    const scale = this.checkboxScales.get(taskId)
+    return scale !== undefined ? scale : 1.0
+  }
+
+  // 执行Checkbox弹跳动画
+  animateCheckboxBounce(taskId: number): void {
+    // 先放大到 1.2
+    this.checkboxScales.set(taskId, CHECKBOX_BOUNCE_SCALE)
+    this.checkboxScales = new Map(this.checkboxScales)
+
+    // 150ms 后恢复到 1.0
+    setTimeout(() => {
+      this.checkboxScales.set(taskId, 1.0)
+      this.checkboxScales = new Map(this.checkboxScales)
+    }, 150)
+  }
+
+  // 执行任务完成透明度动画
+  animateTaskOpacity(taskId: number, toCompleted: boolean): void {
+    // 设置目标透明度
+    const targetOpacity = toCompleted ? COMPLETED_OPACITY : 1.0
+    this.taskOpacities.set(taskId, targetOpacity)
+    this.taskOpacities = new Map(this.taskOpacities)
+  }
+
+  // 处理常规任务完成状态切换（带动画）
+  handleTaskCompletion(task: ReminderTask, isChecked: boolean): void {
+    // 1. 触发 Checkbox 弹跳动画
+    this.animateCheckboxBounce(task.id)
+
+    // 2. 触发透明度动画
+    this.animateTaskOpacity(task.id, isChecked)
+
+    // 3. 更新任务状态
+    if (isChecked) {
+      reminderStore.completeTask(task)
+    } else {
+      reminderStore.uncompleteTask(task)
+    }
+
+    // 4. 只刷新任务列表，不显示加载状态（避免闪烁）
+    this.refreshTaskLists()
+  }
+
+  // 处理临时任务完成状态切换（带动画）
+  handleTempTaskCompletion(task: TempTask, isChecked: boolean): void {
+    // 1. 触发 Checkbox 弹跳动画
+    this.animateCheckboxBounce(task.id)
+
+    // 2. 触发透明度动画
+    this.animateTaskOpacity(task.id, isChecked)
+
+    // 3. 更新任务状态
+    if (isChecked) {
+      reminderStore.completeTempTask(task.id)
+    } else {
+      reminderStore.uncompleteTempTask(task.id)
+    }
+
+    // 4. 只刷新任务列表，不显示加载状态（避免闪烁）
+    this.refreshTaskLists()
   }
 
   // 计算任务剩余时间文本
@@ -235,9 +357,11 @@ export struct ReminderPage {
   }
 
   loadData(): void {
+    this.isLoading = true
     this.overdueTasks = reminderStore.getOverdueTasks()
     this.upcomingTasks = reminderStore.getUpcomingTasks()
     this.todayTasks = reminderStore.getTodayTasks()
+    this.completedTasks = reminderStore.getTodayCompletedTasks()
     // 分类临时任务
     this.upcomingTempTasks = reminderStore.getUpcomingTempTasks()
     this.tempTasks = reminderStore.getTodayLaterTempTasks()
@@ -255,6 +379,10 @@ export struct ReminderPage {
     } else {
       console.info(`[ReminderPage] loadData: skipping initPendingReminders to preserve pending changes, pendingReminders.length=${this.pendingReminders.length}`)
     }
+    // 短暂延迟后关闭加载状态
+    setTimeout(() => {
+      this.isLoading = false
+    }, 300)
   }
 
   // 初始化临时提醒状态（深拷贝）
@@ -270,6 +398,8 @@ export struct ReminderPage {
       copy.repeatCount = r.repeatCount
       copy.repeatInterval = r.repeatInterval
       copy.notes = r.notes
+      // 深拷贝 frequencyRule，保留原始的 startDate
+      copy.frequencyRule = r.frequencyRule.clone()
       return copy
     })
     this.hasUnsavedChanges = false
@@ -312,23 +442,29 @@ export struct ReminderPage {
       Column() {
         this.HeaderSection()
         this.TabSection()
-        Scroll() {
-          Column() {
-            if (this.currentTab === 0) {
-              this.TodayContent()
-            } else if (this.currentTab === 1) {
-              this.PlanContent()
-            } else {
-              this.SettingsContent()
+
+        if (this.isLoading) {
+          // 骨架屏
+          ReminderSkeleton()
+        } else {
+          Scroll() {
+            Column() {
+              if (this.currentTab === 0) {
+                this.TodayContent()
+              } else if (this.currentTab === 1) {
+                this.PlanContent()
+              } else {
+                this.SettingsContent()
+              }
             }
+            .width('100%')
+            .padding({ bottom: 100 })
+            .alignItems(HorizontalAlign.Start)
           }
-          .width('100%')
-          .padding({ bottom: 100 })
-          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
+          .align(Alignment.Top)
         }
-        .layoutWeight(1)
-        .scrollBar(BarState.Off)
-        .align(Alignment.Top)
       }
       .width('100%')
       .height('100%')
@@ -354,16 +490,64 @@ export struct ReminderPage {
 
   @Builder
   TabSection() {
-    Row() {
-      this.TabItem('今日', 0)
-      this.TabItem('计划', 1)
-      this.TabItem('设置', 2)
+    Stack() {
+      // 滑动背景指示器
+      Row() {
+        Row()
+          .width('31%')
+          .height(40)
+          .backgroundColor($r('app.color.primary'))
+          .borderRadius(20)
+      }
+      .width('100%')
+      .height('100%')
+      .padding(4)
+      .justifyContent(FlexAlign.Start)
+      .offset({ x: `${this.tabIndicatorOffset}%` })
+      .animation({
+        duration: 280,
+        curve: curves.springMotion(0.4, 0.85)
+      })
+
+      // Tab文字层
+      Row() {
+        ForEach([
+          new TabLabelData('今日', 0),
+          new TabLabelData('计划', 1),
+          new TabLabelData('设置', 2)
+        ], (item: TabLabelData) => {
+          Text(item.label)
+            .fontSize(14)
+            .fontWeight(this.currentTab === item.index ? FontWeight.Bold : FontWeight.Medium)
+            .fontColor(this.currentTab === item.index ? $r('app.color.background') : $r('app.color.text_secondary'))
+            .layoutWeight(1)
+            .height('100%')
+            .textAlign(TextAlign.Center)
+            .animation({ duration: 200 })
+            .onClick(() => {
+              // 如果从设置页切换到其他页面，且有未保存的更改，重置临时状态
+              if (this.currentTab === 2 && item.index !== 2 && this.hasUnsavedChanges) {
+                this.initPendingReminders()
+                console.info('[ReminderPage] Discarded unsaved changes when leaving settings tab')
+              }
+              // 更新指示器位置
+              animateTo({
+                duration: 280,
+                curve: curves.springMotion(0.4, 0.85)
+              }, () => {
+                this.tabIndicatorOffset = item.index * 33.33
+              })
+              this.currentTab = item.index
+            })
+        })
+      }
+      .width('100%')
+      .height('100%')
     }
     .width('100%')
     .height(48)
     .backgroundColor($r('app.color.surface'))
     .borderRadius(24)
-    .padding(4)
     .margin({ left: 16, right: 16, top: 16 })
   }
 
@@ -373,7 +557,6 @@ export struct ReminderPage {
       .fontSize(14)
       .fontWeight(this.currentTab === index ? FontWeight.Bold : FontWeight.Medium)
       .fontColor(this.currentTab === index ? $r('app.color.background') : $r('app.color.text_secondary'))
-      .backgroundColor(this.currentTab === index ? $r('app.color.primary') : Color.Transparent)
       .layoutWeight(1)
       .height('100%')
       .textAlign(TextAlign.Center)
@@ -406,6 +589,10 @@ export struct ReminderPage {
       }
       // 3. 今日待办（包含临时任务，可折叠）
       this.TodaySection()
+      // 4. 已完成任务
+      if (this.completedTasks.length > 0) {
+        this.CompletedSection()
+      }
       // 快速添加
       this.QuickAddSection()
     }
@@ -461,20 +648,22 @@ export struct ReminderPage {
     })
   }
 
-  // TempTaskItem 用于在今日待办中显示临时任务
+  // TempTaskItem 用于在今日待办中显示临时任务（胶囊样式 + 回弹动画）
 
   @Builder
   TempTaskItem(task: TempTask) {
     Row() {
+      // 左侧圆形图标容器
       Column() {
         Text(task.icon).fontSize(20)
       }
-      .width(48)
-      .height(48)
-      .backgroundColor(task.iconColor + '20')
-      .borderRadius(24)
+      .width(ICON_CONTAINER_SIZE)
+      .height(ICON_CONTAINER_SIZE)
+      .backgroundColor(task.iconColor + ICON_BG_OPACITY)
+      .borderRadius(ICON_CONTAINER_RADIUS)
       .justifyContent(FlexAlign.Center)
 
+      // 中间信息区
       Column() {
         Row() {
           Text(task.title)
@@ -482,6 +671,7 @@ export struct ReminderPage {
             .fontWeight(FontWeight.Medium)
             .fontColor(task.isCompleted ? $r('app.color.text_secondary') : $r('app.color.text_primary'))
             .decoration({ type: task.isCompleted ? TextDecorationType.LineThrough : TextDecorationType.None })
+          // 临时标签
           Text('临时')
             .fontSize(10)
             .fontColor($r('app.color.primary'))
@@ -498,49 +688,72 @@ export struct ReminderPage {
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
-      .margin({ left: 16 })
+      .margin({ left: 12 })
 
+      // 右侧 Checkbox（带弹跳动画）
       Checkbox()
         .select(task.isCompleted)
         .width(24)
         .height(24)
         .selectedColor($r('app.color.primary'))
+        .scale({
+          x: this.getCheckboxScale(task.id),
+          y: this.getCheckboxScale(task.id)
+        })
+        .animation({ duration: 150, curve: Curve.EaseOut })
         .onChange((isChecked: boolean) => {
-          if (isChecked) {
-            reminderStore.completeTempTask(task.id)
-          } else {
-            reminderStore.uncompleteTempTask(task.id)
-          }
-          this.loadData()
+          this.handleTempTaskCompletion(task, isChecked)
         })
     }
     .width('100%')
-    .padding(16)
+    .padding({
+      left: TASK_ITEM_PADDING_H,
+      right: TASK_ITEM_PADDING_H,
+      top: TASK_ITEM_PADDING_V,
+      bottom: TASK_ITEM_PADDING_V
+    })
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(16)
-    .margin({ bottom: 12 })
-    .opacity(task.isCompleted ? 0.6 : 1)
+    .borderRadius(TASK_ITEM_BORDER_RADIUS)
+    .margin({ bottom: TASK_ITEM_MARGIN_BOTTOM })
+    .opacity(this.getTaskOpacity(task.id, task.isCompleted))
+    .animation({ duration: FADE_DURATION, curve: Curve.EaseInOut })
+    .scale({
+      x: this.pressedTaskId === task.id ? PRESS_SCALE : 1,
+      y: this.pressedTaskId === task.id ? PRESS_SCALE : 1
+    })
+    .animation({ curve: curves.springMotion(SPRING_RESPONSE, SPRING_DAMPING) })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.pressedTaskId = task.id
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.pressedTaskId = -1
+      }
+    })
   }
 
-  // 即将待办的临时任务项
+  // 即将待办的临时任务项（胶囊样式 + 回弹动画）
   @Builder
   UpcomingTempTaskItem(task: TempTask) {
     Row() {
+      // 左侧圆形图标容器
       Column() {
         Text(task.icon).fontSize(20)
       }
-      .width(48)
-      .height(48)
-      .backgroundColor(task.iconColor + '20')
-      .borderRadius(24)
+      .width(ICON_CONTAINER_SIZE)
+      .height(ICON_CONTAINER_SIZE)
+      .backgroundColor(task.iconColor + ICON_BG_OPACITY)
+      .borderRadius(ICON_CONTAINER_RADIUS)
       .justifyContent(FlexAlign.Center)
 
+      // 中间信息区
       Column() {
         Row() {
           Text(task.title)
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.text_primary'))
+            .fontColor(task.isCompleted ? $r('app.color.text_secondary') : $r('app.color.text_primary'))
+            .decoration({ type: task.isCompleted ? TextDecorationType.LineThrough : TextDecorationType.None })
+          // 临时标签
           Text('临时')
             .fontSize(10)
             .fontColor($r('app.color.primary'))
@@ -557,48 +770,72 @@ export struct ReminderPage {
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
-      .margin({ left: 16 })
+      .margin({ left: 12 })
 
+      // 右侧 Checkbox（带弹跳动画）
       Checkbox()
         .select(task.isCompleted)
         .width(24)
         .height(24)
         .selectedColor($r('app.color.primary'))
+        .scale({
+          x: this.getCheckboxScale(task.id),
+          y: this.getCheckboxScale(task.id)
+        })
+        .animation({ duration: 150, curve: Curve.EaseOut })
         .onChange((isChecked: boolean) => {
-          if (isChecked) {
-            reminderStore.completeTempTask(task.id)
-          } else {
-            reminderStore.uncompleteTempTask(task.id)
-          }
-          this.loadData()
+          this.handleTempTaskCompletion(task, isChecked)
         })
     }
     .width('100%')
-    .padding(16)
+    .padding({
+      left: TASK_ITEM_PADDING_H,
+      right: TASK_ITEM_PADDING_H,
+      top: TASK_ITEM_PADDING_V,
+      bottom: TASK_ITEM_PADDING_V
+    })
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(16)
-    .margin({ bottom: 12 })
+    .borderRadius(TASK_ITEM_BORDER_RADIUS)
+    .margin({ bottom: TASK_ITEM_MARGIN_BOTTOM })
+    .opacity(this.getTaskOpacity(task.id, task.isCompleted))
+    .animation({ duration: FADE_DURATION, curve: Curve.EaseInOut })
+    .scale({
+      x: this.pressedTaskId === task.id ? PRESS_SCALE : 1,
+      y: this.pressedTaskId === task.id ? PRESS_SCALE : 1
+    })
+    .animation({ curve: curves.springMotion(SPRING_RESPONSE, SPRING_DAMPING) })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.pressedTaskId = task.id
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.pressedTaskId = -1
+      }
+    })
   }
 
-  // 逾期的临时任务项
+  // 逾期的临时任务项（胶囊样式 + 红色边框 + 回弹动画）
   @Builder
   OverdueTempTaskItem(task: TempTask) {
     Row() {
+      // 左侧圆形图标容器
       Column() {
         Text(task.icon).fontSize(20)
       }
-      .width(48)
-      .height(48)
-      .backgroundColor(task.iconColor + '20')
-      .borderRadius(24)
+      .width(ICON_CONTAINER_SIZE)
+      .height(ICON_CONTAINER_SIZE)
+      .backgroundColor(task.iconColor + ICON_BG_OPACITY)
+      .borderRadius(ICON_CONTAINER_RADIUS)
       .justifyContent(FlexAlign.Center)
 
+      // 中间信息区
       Column() {
         Row() {
           Text(task.title)
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.text_primary'))
+            .fontColor(task.isCompleted ? $r('app.color.text_secondary') : $r('app.color.text_primary'))
+            .decoration({ type: task.isCompleted ? TextDecorationType.LineThrough : TextDecorationType.None })
+          // 临时标签
           Text('临时')
             .fontSize(10)
             .fontColor($r('app.color.primary'))
@@ -615,29 +852,49 @@ export struct ReminderPage {
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
-      .margin({ left: 16 })
+      .margin({ left: 12 })
 
+      // 右侧 Checkbox（带弹跳动画）
       Checkbox()
         .select(task.isCompleted)
         .width(24)
         .height(24)
         .selectedColor($r('app.color.primary'))
+        .scale({
+          x: this.getCheckboxScale(task.id),
+          y: this.getCheckboxScale(task.id)
+        })
+        .animation({ duration: 150, curve: Curve.EaseOut })
         .onChange((isChecked: boolean) => {
-          if (isChecked) {
-            reminderStore.completeTempTask(task.id)
-          } else {
-            reminderStore.uncompleteTempTask(task.id)
-          }
-          this.loadData()
+          this.handleTempTaskCompletion(task, isChecked)
         })
     }
     .width('100%')
-    .padding(16)
+    .padding({
+      left: TASK_ITEM_PADDING_H,
+      right: TASK_ITEM_PADDING_H,
+      top: TASK_ITEM_PADDING_V,
+      bottom: TASK_ITEM_PADDING_V
+    })
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(16)
+    .borderRadius(TASK_ITEM_BORDER_RADIUS)
     .borderWidth(1)
     .borderColor('#ef444430')
-    .margin({ bottom: 12 })
+    .margin({ bottom: TASK_ITEM_MARGIN_BOTTOM })
+    .opacity(this.getTaskOpacity(task.id, task.isCompleted))
+    .animation({ duration: FADE_DURATION, curve: Curve.EaseInOut })
+    .scale({
+      x: this.pressedTaskId === task.id ? PRESS_SCALE : 1,
+      y: this.pressedTaskId === task.id ? PRESS_SCALE : 1
+    })
+    .animation({ curve: curves.springMotion(SPRING_RESPONSE, SPRING_DAMPING) })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.pressedTaskId = task.id
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.pressedTaskId = -1
+      }
+    })
   }
 
   // 获取即将待办临时任务的描述（实时更新）
@@ -781,7 +1038,30 @@ export struct ReminderPage {
           .onClick(() => {
             this.expandButtonScale = 0.85
             setTimeout(() => {
-              this.isTodayTasksExpanded = !this.isTodayTasksExpanded
+              if (this.isTodayTasksExpanded) {
+                // 收起：先淡出，再隐藏
+                animateTo({
+                  duration: 150,
+                  curve: Curve.EaseOut
+                }, () => {
+                  this.todaySectionOpacity = 0
+                })
+                setTimeout(() => {
+                  this.isTodayTasksExpanded = false
+                }, 150)
+              } else {
+                // 展开：先显示，再淡入
+                this.isTodayTasksExpanded = true
+                this.todaySectionOpacity = 0
+                setTimeout(() => {
+                  animateTo({
+                    duration: 200,
+                    curve: Curve.EaseIn
+                  }, () => {
+                    this.todaySectionOpacity = 1
+                  })
+                }, 16)  // 等待一帧让组件渲染
+              }
               this.expandButtonScale = 1.1
               setTimeout(() => {
                 this.expandButtonScale = 1.0
@@ -795,14 +1075,18 @@ export struct ReminderPage {
 
       if (this.getTodayTotalCount() > 0) {
         if (this.isTodayTasksExpanded) {
-          // 临时任务（带标签）
-          ForEach(this.tempTasks, (task: TempTask) => {
-            this.TempTaskItem(task)
-          })
-          // 常规任务
-          ForEach(this.todayTasks, (task: ReminderTask) => {
-            this.TaskItem(task, false)
-          })
+          // 展开状态：显示任务列表（带淡入淡出动画）
+          Column() {
+            // 临时任务（带标签）
+            ForEach(this.tempTasks, (task: TempTask) => {
+              this.TempTaskItem(task)
+            })
+            // 常规任务
+            ForEach(this.todayTasks, (task: ReminderTask) => {
+              this.TaskItem(task, false)
+            })
+          }
+          .opacity(this.todaySectionOpacity)
         } else {
           // 折叠状态显示摘要
           Row() {
@@ -837,20 +1121,23 @@ export struct ReminderPage {
   @Builder
   TaskItem(task: ReminderTask, isOverdue: boolean) {
     Row() {
+      // 左侧圆形图标容器
       Column() {
         Text(task.icon).fontSize(20)
       }
-      .width(48)
-      .height(48)
-      .backgroundColor(task.iconColor + '20')
-      .borderRadius(24)
+      .width(ICON_CONTAINER_SIZE)
+      .height(ICON_CONTAINER_SIZE)
+      .backgroundColor(task.iconColor + ICON_BG_OPACITY)
+      .borderRadius(ICON_CONTAINER_RADIUS)
       .justifyContent(FlexAlign.Center)
 
+      // 中间信息区域
       Column() {
         Text(task.title)
           .fontSize(16)
           .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.text_primary'))
+          .fontColor(task.isCompleted ? $r('app.color.text_secondary') : $r('app.color.text_primary'))
+          .decoration({ type: task.isCompleted ? TextDecorationType.LineThrough : TextDecorationType.None })
         Text(task.description)
           .fontSize(14)
           .fontColor(isOverdue ? $r('app.color.error') : $r('app.color.text_secondary'))
@@ -858,29 +1145,139 @@ export struct ReminderPage {
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
-      .margin({ left: 16 })
+      .margin({ left: 12 })
 
+      // 右侧 Checkbox（带弹跳动画）
       Checkbox()
         .select(task.isCompleted)
         .width(24)
         .height(24)
         .selectedColor($r('app.color.primary'))
+        .scale({
+          x: this.getCheckboxScale(task.id),
+          y: this.getCheckboxScale(task.id)
+        })
+        .animation({ duration: 150, curve: Curve.EaseOut })
         .onChange((isChecked: boolean) => {
-          if (isChecked) {
-            reminderStore.completeTask(task)
-          } else {
-            reminderStore.uncompleteTask(task)
-          }
-          this.loadData()
+          this.handleTaskCompletion(task, isChecked)
         })
     }
     .width('100%')
-    .padding(16)
+    .padding({
+      left: TASK_ITEM_PADDING_H,
+      right: TASK_ITEM_PADDING_H,
+      top: TASK_ITEM_PADDING_V,
+      bottom: TASK_ITEM_PADDING_V
+    })
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(16)
+    .borderRadius(TASK_ITEM_BORDER_RADIUS)
     .borderWidth(isOverdue ? 1 : 0)
     .borderColor(isOverdue ? '#ef444430' : Color.Transparent)
-    .margin({ bottom: 12 })
+    .margin({ bottom: TASK_ITEM_MARGIN_BOTTOM })
+    .opacity(this.getTaskOpacity(task.id, task.isCompleted))
+    .animation({ duration: FADE_DURATION, curve: Curve.EaseInOut })
+    .scale({
+      x: this.pressedTaskId === task.id ? PRESS_SCALE : 1,
+      y: this.pressedTaskId === task.id ? PRESS_SCALE : 1
+    })
+    .animation({ curve: curves.springMotion(SPRING_RESPONSE, SPRING_DAMPING) })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.pressedTaskId = task.id
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.pressedTaskId = -1
+      }
+    })
+  }
+
+  // ==================== 已完成任务区域 ====================
+  @Builder
+  CompletedSection() {
+    Column() {
+      // 标题行
+      Row() {
+        Text('✅')
+          .fontSize(16)
+          .margin({ right: 8 })
+        Text('已完成')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Text(`${this.completedTasks.length}`)
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ left: 8 })
+      }
+      .width('100%')
+      .margin({ bottom: 12 })
+
+      // 已完成任务列表
+      Column() {
+        ForEach(this.completedTasks, (task: ReminderTask) => {
+          this.CompletedTaskItem(task)
+        })
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 16 })
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  // 已完成任务项（不可操作）
+  @Builder
+  CompletedTaskItem(task: ReminderTask) {
+    Row() {
+      // 左侧圆形图标容器
+      Column() {
+        Text(task.icon).fontSize(20)
+      }
+      .width(ICON_CONTAINER_SIZE)
+      .height(ICON_CONTAINER_SIZE)
+      .backgroundColor(task.iconColor + ICON_BG_OPACITY)
+      .borderRadius(ICON_CONTAINER_RADIUS)
+      .justifyContent(FlexAlign.Center)
+
+      // 中间信息区
+      Column() {
+        Text(task.title)
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text_secondary'))
+          .decoration({ type: TextDecorationType.LineThrough })
+
+        Text(task.description)
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 4 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 })
+
+      // 右侧已完成图标（不可点击）
+      Column() {
+        Text('✓')
+          .fontSize(16)
+          .fontColor($r('app.color.primary'))
+      }
+      .width(24)
+      .height(24)
+      .backgroundColor('#36e27b20')
+      .borderRadius(12)
+      .justifyContent(FlexAlign.Center)
+    }
+    .width('100%')
+    .padding({
+      left: TASK_ITEM_PADDING_H,
+      right: TASK_ITEM_PADDING_H,
+      top: TASK_ITEM_PADDING_V,
+      bottom: TASK_ITEM_PADDING_V
+    })
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(TASK_ITEM_BORDER_RADIUS)
+    .margin({ bottom: TASK_ITEM_MARGIN_BOTTOM })
+    .opacity(COMPLETED_OPACITY)
   }
 
   @Builder
@@ -2049,6 +2446,8 @@ export struct ReminderPage {
     const reminder = this.pendingReminders.find((r: UserReminder): boolean => r.id === this.editingReminderId)
     if (reminder) {
       reminder.frequency = frequency
+      // 同步更新 frequencyRule（关键！否则计划页面会显示错误的频率）
+      reminder.frequencyRule = FrequencyRule.fromLegacyString(frequency, reminder.frequencyRule.startDate)
       this.hasUnsavedChanges = true
       // 触发UI更新
       this.pendingReminders = [...this.pendingReminders]

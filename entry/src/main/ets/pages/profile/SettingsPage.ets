@@ -9,7 +9,6 @@ const REMINDER_PERMISSION: Permissions = 'ohos.permission.PUBLISH_AGENT_REMINDER
 @Entry
 @Component
 struct SettingsPage {
-  @State darkModeEnabled: boolean = true
   @State reminderPermissionGranted: boolean = false
   @State showPermissionDialog: boolean = false
 
@@ -62,7 +61,6 @@ struct SettingsPage {
           this.NotificationSection()
           this.PreferencesSection()
           this.HelpSection()
-          this.DeveloperSection()
           this.VersionSection()
         }
         .width('100%')
@@ -82,9 +80,10 @@ struct SettingsPage {
   HeaderSection() {
     Row() {
       Row() {
-        Text('←')
-          .fontSize(24)
-          .fontColor($r('app.color.text_primary'))
+        Image($r('app.media.arrow_left'))
+          .width(24)
+          .height(24)
+          .fillColor($r('app.color.text_primary'))
       }
       .width(40)
       .height(40)
@@ -119,7 +118,10 @@ struct SettingsPage {
       Column() {
         Row() {
           Column() {
-            Text('🔔').fontSize(18)
+            Image($r('app.media.bell'))
+              .width(20)
+              .height(20)
+              .fillColor('#f97316')
           }
           .width(40)
           .height(40)
@@ -142,9 +144,10 @@ struct SettingsPage {
           .margin({ left: 16 })
 
           if (this.reminderPermissionGranted) {
-            Text('✓')
-              .fontSize(16)
-              .fontColor($r('app.color.primary'))
+            Image($r('app.media.check'))
+              .width(16)
+              .height(16)
+              .fillColor($r('app.color.primary'))
           } else {
             Text('去设置')
               .fontSize(12)
@@ -184,7 +187,10 @@ struct SettingsPage {
     Column() {
       // 图标
       Column() {
-        Text('🔔').fontSize(48)
+        Image($r('app.media.bell'))
+          .width(40)
+          .height(40)
+          .fillColor('#f97316')
       }
       .width(80)
       .height(80)
@@ -208,9 +214,9 @@ struct SettingsPage {
         .margin({ bottom: 12 })
 
       Column() {
-        this.PermissionReasonItem('⏰', '在设定时间推送喂食、换水等提醒')
-        this.PermissionReasonItem('📱', '即使 App 关闭也能收到提醒')
-        this.PermissionReasonItem('✅', '帮助您按时完成养鱼任务')
+        this.PermissionReasonItem($r('app.media.bell'), '在设定时间推送喂食、换水等提醒')
+        this.PermissionReasonItem($r('app.media.ic_bell'), '即使 App 关闭也能收到提醒')
+        this.PermissionReasonItem($r('app.media.check_circle_fill'), '帮助您按时完成养鱼任务')
       }
       .width('100%')
       .padding(16)
@@ -247,10 +253,12 @@ struct SettingsPage {
   }
 
   @Builder
-  PermissionReasonItem(icon: string, text: string) {
+  PermissionReasonItem(icon: Resource, text: string) {
     Row() {
-      Text(icon)
-        .fontSize(16)
+      Image(icon)
+        .width(16)
+        .height(16)
+        .fillColor($r('app.color.primary'))
         .margin({ right: 12 })
       Text(text)
         .fontSize(14)
@@ -272,11 +280,7 @@ struct SettingsPage {
         .margin({ bottom: 12, left: 4 })
 
       Column() {
-        this.SettingItemWithValue('📏', '单位', '公制 (L, °C)', '#a855f7')
-        Divider().color($r('app.color.divider'))
-        this.SettingItemWithToggle('🌙', '深色模式', '#a855f7', this.darkModeEnabled, (isOn: boolean) => {
-          this.darkModeEnabled = isOn
-        })
+        this.SettingItemWithValueIcon($r('app.media.gear'), '单位', '公制 (L, °C)', '#a855f7')
       }
       .width('100%')
       .backgroundColor($r('app.color.surface'))
@@ -299,41 +303,16 @@ struct SettingsPage {
         .margin({ bottom: 12, left: 4 })
 
       Column() {
-        this.SettingItemClickable('❓', '常见问题', '#14b8a6', () => {
+        this.SettingItemClickableIcon($r('app.media.document'), '常见问题', '#14b8a6', () => {
           router.pushUrl({ url: 'pages/profile/FAQPage' })
         })
         Divider().color($r('app.color.divider'))
-        this.SettingItemClickable('🔒', '隐私政策', '#14b8a6', () => {
+        this.SettingItemClickableIcon($r('app.media.locking'), '隐私政策', '#14b8a6', () => {
           this.openPrivacyPolicy()
         })
         Divider().color($r('app.color.divider'))
-        this.SettingItemClickable('ℹ️', '关于我们', '#14b8a6', () => {
+        this.SettingItemClickableIcon($r('app.media.info'), '关于我们', '#14b8a6', () => {
           router.pushUrl({ url: 'pages/profile/AboutPage' })
-        })
-      }
-      .width('100%')
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(16)
-      .alignItems(HorizontalAlign.Start)
-    }
-    .width('100%')
-    .margin({ top: 24 })
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
-  DeveloperSection() {
-    Column() {
-      Text('开发者选项')
-        .fontSize(12)
-        .fontWeight(FontWeight.Bold)
-        .fontColor($r('app.color.text_secondary'))
-        .width('100%')
-        .margin({ bottom: 12, left: 4 })
-
-      Column() {
-        this.SettingItemClickable('📶', '蓝牙测试', '#3b82f6', () => {
-          router.pushUrl({ url: 'pages/tools/BluetoothTestPage' })
         })
       }
       .width('100%')
@@ -516,12 +495,83 @@ struct SettingsPage {
         .layoutWeight(1)
         .margin({ left: 16 })
 
-      Text('›')
-        .fontSize(18)
-        .fontColor($r('app.color.text_secondary'))
+      Image($r('app.media.arrow_right'))
+        .width(16)
+        .height(16)
+        .fillColor($r('app.color.text_secondary'))
     }
     .width('100%')
     .padding(16)
     .onClick(onClick)
+  }
+
+  @Builder
+  SettingItemClickableIcon(icon: Resource, title: string, iconBgColor: string, onClick: () => void) {
+    Row() {
+      Column() {
+        Image(icon)
+          .width(20)
+          .height(20)
+          .fillColor(iconBgColor)
+      }
+      .width(40)
+      .height(40)
+      .backgroundColor(iconBgColor + '20')
+      .borderRadius(20)
+      .justifyContent(FlexAlign.Center)
+
+      Text(title)
+        .fontSize(14)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+        .layoutWeight(1)
+        .margin({ left: 16 })
+
+      Image($r('app.media.arrow_right'))
+        .width(16)
+        .height(16)
+        .fillColor($r('app.color.text_secondary'))
+    }
+    .width('100%')
+    .padding(16)
+    .onClick(onClick)
+  }
+
+  @Builder
+  SettingItemWithValueIcon(icon: Resource, title: string, value: string, iconBgColor: string) {
+    Row() {
+      Column() {
+        Image(icon)
+          .width(20)
+          .height(20)
+          .fillColor(iconBgColor)
+      }
+      .width(40)
+      .height(40)
+      .backgroundColor(iconBgColor + '20')
+      .borderRadius(20)
+      .justifyContent(FlexAlign.Center)
+
+      Column() {
+        Text(title)
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Text(value)
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 2 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 16 })
+
+      Image($r('app.media.arrow_right'))
+        .width(16)
+        .height(16)
+        .fillColor($r('app.color.text_secondary'))
+    }
+    .width('100%')
+    .padding(16)
   }
 }

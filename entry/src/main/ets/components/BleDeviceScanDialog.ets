@@ -4,6 +4,8 @@
  */
 
 import { bleManager, ScanResult, ConnectionState } from '../services/BleManager'
+import { abilityAccessCtrl, Permissions, common } from '@kit.AbilityKit'
+import { access } from '@kit.ConnectivityKit'
 
 @CustomDialog
 export struct BleDeviceScanDialog {
@@ -16,9 +18,51 @@ export struct BleDeviceScanDialog {
   @State selectedDevice: ScanResult | null = null
   @State isConnecting: boolean = false
   @State errorMessage: string = ''
+  @State hasPermission: boolean = false
 
   aboutToAppear(): void {
-    this.startScan()
+    this.checkPermissionAndScan()
+  }
+
+  // 检查权限并开始扫描
+  private async checkPermissionAndScan(): Promise<void> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const atManager = abilityAccessCtrl.createAtManager()
+
+      // BLE 扫描需要蓝牙权限和位置权限
+      const permissions: Permissions[] = [
+        'ohos.permission.ACCESS_BLUETOOTH',
+        'ohos.permission.APPROXIMATELY_LOCATION'
+      ]
+
+      const result = await atManager.requestPermissionsFromUser(context, permissions)
+
+      // 检查所有权限是否都已授予
+      const allGranted = result.authResults.every(r => r === 0)
+      this.hasPermission = allGranted
+
+      if (allGranted) {
+        // 检查蓝牙是否开启
+        const state = access.getState()
+        if (state === access.BluetoothState.STATE_OFF) {
+          this.errorMessage = '蓝牙未开启，请先开启蓝牙'
+          return
+        }
+        // 权限已授予，开始扫描
+        this.startScan()
+      } else {
+        // 权限被拒绝
+        if (result.authResults[0] !== 0) {
+          this.errorMessage = '蓝牙权限被拒绝，无法扫描设备'
+        } else if (result.authResults[1] !== 0) {
+          this.errorMessage = '位置权限被拒绝，BLE扫描需要位置权限'
+        }
+      }
+    } catch (err) {
+      console.error('BleDeviceScanDialog: Permission check failed', err)
+      this.errorMessage = '权限检查失败，请重试'
+    }
   }
 
   aboutToDisappear(): void {
@@ -93,7 +137,7 @@ export struct BleDeviceScanDialog {
             .fontSize(14)
             .fontColor('#36e27b')
             .backgroundColor('transparent')
-            .onClick(() => this.startScan())
+            .onClick(() => this.checkPermissionAndScan())
         }
       }
       .width('100%')
