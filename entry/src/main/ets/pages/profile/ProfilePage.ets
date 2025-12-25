@@ -187,10 +187,7 @@ export struct ProfilePage {
   }
 
   build() {
-    Column() {
-      // 开放式顶部导航栏
-      this.HeaderSection()
-
+    Stack({ alignContent: Alignment.Top }) {
       if (this.isLoading) {
         // 骨架屏
         SkeletonLoader({ type: 'profile' })
@@ -237,10 +234,14 @@ export struct ProfilePage {
           .width('100%')
           .padding({ bottom: 120 })
         }
-        .layoutWeight(1)
+        .width('100%')
+        .height('100%')
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
       }
+
+      // 顶部标题
+      this.HeaderSection()
     }
     .width('100%')
     .height('100%')
@@ -248,28 +249,36 @@ export struct ProfilePage {
 
   @Builder
   HeaderSection() {
-    Row() {
-      Text('我的空间')
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .fontColor($r('app.color.text_primary'))
-      Blank()
-      // 可以放个设置快捷入口
-      Image($r('app.media.gear'))
-        .width(24)
-        .height(24)
-        .fillColor($r('app.color.text_primary'))
-        .onClick(() => {
-          router.pushUrl({ url: 'pages/profile/SettingsPage' })
-        })
+    Column() {
+      Column().height(44) // 状态栏避让
+      Row() {
+        Text('我的空间')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+        Blank()
+        // 可以放个设置快捷入口
+        Image($r('app.media.gear'))
+          .width(24)
+          .height(24)
+          .fillColor($r('app.color.text_primary'))
+          .onClick(() => {
+            router.pushUrl({ url: 'pages/profile/SettingsPage' })
+          })
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, bottom: 12 })
     }
     .width('100%')
-    .padding({ left: 24, right: 24, top: 56, bottom: 12 })
+    .backgroundBlurStyle(BlurStyle.Thin)
+    .shadow({ radius: 20, color: '#00000005', offsetY: 4 })
   }
 
   @Builder
   ProfileSection() {
     Column() {
+      // 占位
+      Column().height(100)
 
       Stack({ alignContent: Alignment.Bottom }) {
         // 头像装饰环

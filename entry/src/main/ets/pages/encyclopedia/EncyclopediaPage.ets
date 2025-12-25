@@ -21,13 +21,12 @@ export struct EncyclopediaPage {
   }
 
   build() {
-    Column() {
-      // 开放式顶部导航栏
-      this.HeaderSection()
-
-      // 可滚动内容区
+    Stack({ alignContent: Alignment.Top }) {
       Scroll() {
         Column() {
+          // 顶部占位，留给沉浸式 Header
+          Column().height(116)
+
           if (this.showContent) {
             // 诊断工具 - 玻璃拟态
             Column() {
@@ -57,9 +56,13 @@ export struct EncyclopediaPage {
         .width('100%')
         .padding({ bottom: 100 })
       }
-      .layoutWeight(1)
+      .width('100%')
+      .height('100%')
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
+
+      // 沉浸式 Header
+      this.HeaderSection()
     }
     .width('100%')
     .height('100%')
@@ -67,27 +70,44 @@ export struct EncyclopediaPage {
 
   @Builder
   HeaderSection() {
-    Row() {
-      Column() {
-        Text('鱼百科')
-          .fontSize(28)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.text_primary'))
-        Text('探索水下世界的奥秘')
-          .fontSize(13)
-          .fontColor($r('app.color.text_tertiary'))
-          .margin({ top: 4 })
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
+    Column() {
+      // 状态栏避让
+      Column().height(44)
 
-      Image($r('app.media.avatar_yyb'))
-        .width(44)
-        .height(44)
-        .borderRadius(22)
+      Row() {
+        Column() {
+          Text('鱼百科')
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+          Text('探索水下世界的奥秘')
+            .fontSize(13)
+            .fontColor($r('app.color.text_tertiary'))
+            .margin({ top: 4 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        Image($r('app.media.avatar_yyb'))
+          .width(44)
+          .height(44)
+          .borderRadius(22)
+          .shadow({
+            radius: 20,
+            color: '#0EA5E940',
+            offsetY: 8
+          })
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, bottom: 20 })
     }
     .width('100%')
-    .padding({ left: 24, right: 24, top: 56, bottom: 8 })
+    .backgroundBlurStyle(BlurStyle.Thin)
+    .shadow({
+      radius: 30,
+      color: '#0000000A',
+      offsetY: 4
+    })
   }
 
   @Builder
