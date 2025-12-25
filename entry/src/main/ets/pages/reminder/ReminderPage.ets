@@ -2392,15 +2392,284 @@ export struct ReminderPage {
   @Builder
   SettingsContent() {
     Column() {
+      // 水族箱选择器
       this.AquariumSelector()
-      this.DailyRoutineSection()
-      this.MaintenanceSection()
-      this.HealthMonitorSection()
-      this.AddCustomReminderButton()
+
+      // 分类标签页
+      this.SettingsCategoryTabs()
+
+      // 当前分类的提醒列表
+      this.SettingsCategoryList()
+
+      // 确认按钮
       this.ConfirmButton()
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
+  }
+
+  // 分类标签页
+  @Builder
+  SettingsCategoryTabs() {
+    Row() {
+      ForEach(this.settingsCategories, (category: string, index: number) => {
+        Text(category)
+          .fontSize(13)
+          .fontWeight(this.settingsCategoryTab === index ? FontWeight.Bold : FontWeight.Medium)
+          .fontColor(this.settingsCategoryTab === index ? Color.White : $r('app.color.text_secondary'))
+          .backgroundColor(this.settingsCategoryTab === index ? $r('app.color.primary') : $r('app.color.surface'))
+          .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+          .borderRadius(16)
+          .onClick(() => {
+            animateTo({ duration: 200, curve: Curve.EaseOut }, () => {
+              this.settingsCategoryTab = index
+            })
+          })
+      })
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.Start)
+    .padding({ left: 20, right: 20, top: 16 })
+    .gap(8)
+  }
+
+  // 当前分类的提醒列表
+  @Builder
+  SettingsCategoryList() {
+    Column() {
+      // 已添加的提醒
+      if (this.getCurrentCategoryReminders().length > 0) {
+        Column() {
+          ForEach(this.getCurrentCategoryReminders(), (reminder: UserReminder, index: number) => {
+            Column() {
+              if (index > 0) {
+                Divider().color($r('app.color.divider')).opacity(0.3).margin({ left: 52 })
+              }
+              this.CompactReminderItem(reminder)
+            }
+          })
+        }
+        .width('100%')
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(16)
+        .padding({ top: 4, bottom: 4 })
+      }
+
+      // 可添加的提醒类型
+      if (this.getAvailableTypesForCategory().length > 0) {
+        Column() {
+          Text('可添加')
+            .fontSize(12)
+            .fontColor($r('app.color.text_tertiary'))
+            .margin({ bottom: 8 })
+
+          Flex({ wrap: FlexWrap.Wrap }) {
+            ForEach(this.getAvailableTypesForCategory(), (type: ReminderType) => {
+              Row() {
+                Text(type.icon).fontSize(14)
+                Text(type.name)
+                  .fontSize(12)
+                  .fontColor($r('app.color.text_secondary'))
+                  .margin({ left: 4 })
+                Text('+')
+                  .fontSize(12)
+                  .fontColor($r('app.color.primary'))
+                  .margin({ left: 4 })
+              }
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor($r('app.color.surface'))
+              .borderRadius(16)
+              .margin({ right: 8, bottom: 8 })
+              .onClick(() => {
+                this.addPendingReminder(type.id)
+              })
+            })
+          }
+          .width('100%')
+        }
+        .width('100%')
+        .margin({ top: 16 })
+        .alignItems(HorizontalAlign.Start)
+      }
+
+      // 空状态
+      if (this.getCurrentCategoryReminders().length === 0 && this.getAvailableTypesForCategory().length === 0) {
+        Column() {
+          Text('📭').fontSize(32)
+          Text('暂无可用提醒类型')
+            .fontSize(14)
+            .fontColor($r('app.color.text_tertiary'))
+            .margin({ top: 8 })
+        }
+        .width('100%')
+        .padding(40)
+        .justifyContent(FlexAlign.Center)
+      }
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 16 })
+  }
+
+  // 获取当前分类的已添加提醒
+  getCurrentCategoryReminders(): UserReminder[] {
+    const category = this.settingsCategories[this.settingsCategoryTab]
+    return this.getRemindersByCategory(category)
+  }
+
+  // 获取当前分类可添加的提醒类型
+  getAvailableTypesForCategory(): ReminderType[] {
+    const category = this.settingsCategories[this.settingsCategoryTab]
+    const existingTypeIds = this.getCurrentCategoryReminders().map((r: UserReminder) => r.typeId)
+    return this.reminderTypes.filter((t: ReminderType) =>
+      t.category === category && !existingTypeIds.includes(t.id)
+    )
+  }
+
+  // 紧凑型提醒项
+  @Builder
+  CompactReminderItem(reminder: UserReminder) {
+    Row() {
+      // 图标
+      Row() {
+        Text(reminder.icon).fontSize(18)
+      }
+      .width(36)
+      .height(36)
+      .backgroundColor(reminder.iconColor + '20')
+      .borderRadius(18)
+      .justifyContent(FlexAlign.Center)
+
+      // 名称和配置信息
+      Column() {
+        Text(reminder.name)
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(reminder.enabled ? $r('app.color.text_primary') : $r('app.color.text_tertiary'))
+
+        if (reminder.enabled) {
+          Row({ space: 6 }) {
+            Text(reminder.frequency)
+              .fontSize(11)
+              .fontColor($r('app.color.text_tertiary'))
+            Text('·')
+              .fontSize(11)
+              .fontColor($r('app.color.text_tertiary'))
+            Text(reminder.times.join(', '))
+              .fontSize(11)
+              .fontColor($r('app.color.primary'))
+          }
+          .margin({ top: 2 })
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .margin({ left: 10 })
+
+      // 配置按钮（启用时显示）
+      if (reminder.enabled) {
+        Text('⚙')
+          .fontSize(16)
+          .fontColor($r('app.color.text_tertiary'))
+          .padding(8)
+          .onClick(() => {
+            // 切换展开状态
+            this.expandedReminderId = this.expandedReminderId === reminder.id ? -1 : reminder.id
+          })
+      }
+
+      // 开关
+      Toggle({ type: ToggleType.Switch, isOn: reminder.enabled })
+        .selectedColor($r('app.color.primary'))
+        .width(40)
+        .height(22)
+        .onChange((isOn: boolean): void => {
+          this.togglePendingReminderEnabled(reminder.id)
+          if (isOn) {
+            this.expandedReminderId = reminder.id
+          }
+        })
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+
+    // 展开的配置面板
+    if (reminder.enabled && this.expandedReminderId === reminder.id) {
+      this.CompactConfigPanel(reminder)
+    }
+  }
+
+  // 紧凑配置面板
+  @Builder
+  CompactConfigPanel(reminder: UserReminder) {
+    Column() {
+      // 频率和时间配置
+      Row() {
+        // 频率
+        Row() {
+          Text('🔄').fontSize(12)
+          Text(reminder.frequency)
+            .fontSize(12)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ left: 4 })
+          Text('▼')
+            .fontSize(8)
+            .fontColor($r('app.color.text_tertiary'))
+            .margin({ left: 2 })
+        }
+        .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+        .backgroundColor($r('app.color.card_highlight'))
+        .borderRadius(12)
+        .onClick(() => {
+          this.showFrequencyPickerDialog(reminder.id)
+        })
+
+        // 时间列表
+        ForEach(reminder.times, (time: string, idx: number) => {
+          Row() {
+            Text(time)
+              .fontSize(12)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.primary'))
+            if (reminder.times.length > 1) {
+              Text('×')
+                .fontSize(10)
+                .fontColor($r('app.color.text_tertiary'))
+                .margin({ left: 4 })
+                .onClick(() => {
+                  this.removeReminderTimeById(reminder.id, idx)
+                })
+            }
+          }
+          .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+          .backgroundColor('#36e27b15')
+          .borderRadius(12)
+          .onClick(() => {
+            this.showTimePickerDialog(reminder.id, idx)
+          })
+        })
+
+        // 添加时间
+        Row() {
+          Text('+')
+            .fontSize(14)
+            .fontColor($r('app.color.primary'))
+        }
+        .width(28)
+        .height(28)
+        .backgroundColor('#36e27b15')
+        .borderRadius(14)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.editingReminderId = reminder.id
+          this.editingTimeIndex = reminder.times.length
+          this.showAddTimePickerDialog()
+        })
+      }
+      .width('100%')
+      .padding({ left: 48, right: 12, top: 4, bottom: 8 })
+      .gap(6)
+    }
+    .width('100%')
   }
 
   @Builder
