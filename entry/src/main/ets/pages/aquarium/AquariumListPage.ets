@@ -10,9 +10,14 @@ struct AquariumListPage {
   @State totalVolume: number = 0
   @State isEditMode: boolean = false
   @State selectedIds: number[] = []
+  @State showContent: boolean = false  // 入场动画控制
 
   aboutToAppear() {
     this.loadData()
+    // 延迟触发入场动画
+    setTimeout(() => {
+      this.showContent = true
+    }, 50)
   }
 
   loadData() {
@@ -24,19 +29,33 @@ struct AquariumListPage {
   build() {
     Column() {
       this.HeaderSection()
-      this.StatsSection()
-      Scroll() {
+
+      if (this.showContent) {
+        // 统计区域 - 淡入+缩放
         Column() {
-          this.AquariumListSection()
+          this.StatsSection()
         }
-        .width('100%')
-        .padding({ bottom: 100 })
-        .alignItems(HorizontalAlign.Start)
-        .justifyContent(FlexAlign.Start)
+        .transition(TransitionEffect.OPACITY
+          .combine(TransitionEffect.scale({ x: 0.98, y: 0.98 }))
+          .animation({ duration: 500, curve: Curve.EaseOut }))
+
+        // 列表区域 - 淡入+上滑
+        Scroll() {
+          Column() {
+            this.AquariumListSection()
+          }
+          .width('100%')
+          .padding({ bottom: 100 })
+          .alignItems(HorizontalAlign.Start)
+          .justifyContent(FlexAlign.Start)
+        }
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+        .align(Alignment.Top)
+        .transition(TransitionEffect.OPACITY
+          .combine(TransitionEffect.translate({ y: 30 }))
+          .animation({ duration: 500, curve: Curve.EaseOut, delay: 150 }))
       }
-      .layoutWeight(1)
-      .scrollBar(BarState.Off)
-      .align(Alignment.Top)
 
       this.AddButton()
     }

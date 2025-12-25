@@ -1,4 +1,4 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want, abilityAccessCtrl, Permissions } from '@kit.AbilityKit';
+import { AbilityConstant, ConfigurationConstant, UIAbility, Want, abilityAccessCtrl, Permissions, Configuration } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { aquariumStore, AquariumData } from '../model/AquariumModel';
@@ -512,5 +512,46 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     // Ability has back to background
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onBackground');
+  }
+
+  /**
+   * 监听系统配置变化（包括深色模式切换）
+   * 解决深色模式切换时卡顿/崩溃的问题
+   */
+  onConfigurationUpdate(newConfig: Configuration): void {
+    hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onConfigurationUpdate');
+
+    // 检查颜色模式是否变化
+    if (newConfig.colorMode !== undefined) {
+      const isDarkMode = newConfig.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      hilog.info(DOMAIN, 'testTag', `Color mode changed to: ${isDarkMode ? 'dark' : 'light'}`);
+
+      // 异步更新状态栏颜色，避免阻塞主线程
+      this.updateSystemBarColors(isDarkMode);
+    }
+  }
+
+  /**
+   * 更新系统状态栏颜色
+   * @param isDarkMode 是否为深色模式
+   */
+  private updateSystemBarColors(isDarkMode: boolean): void {
+    try {
+      window.getLastWindow(this.context).then((mainWindow) => {
+        const contentColor = isDarkMode ? '#FFFFFF' : '#000000';
+        const systemBarProperties: window.SystemBarProperties = {
+          statusBarColor: '#00000000',
+          navigationBarColor: '#00000000',
+          statusBarContentColor: contentColor,
+          navigationBarContentColor: contentColor
+        };
+        mainWindow.setWindowSystemBarProperties(systemBarProperties);
+        hilog.info(DOMAIN, 'testTag', `System bar colors updated for ${isDarkMode ? 'dark' : 'light'} mode`);
+      }).catch((err: Error) => {
+        hilog.error(DOMAIN, 'testTag', `Failed to update system bar colors: ${err.message}`);
+      });
+    } catch (err) {
+      hilog.error(DOMAIN, 'testTag', `updateSystemBarColors error: ${JSON.stringify(err)}`);
+    }
   }
 }

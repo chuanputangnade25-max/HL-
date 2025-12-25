@@ -2,6 +2,11 @@
  * 动态流线背景效果组件
  * 包含：多层流线波浪 + 气泡上升效果
  * 营造深海水流的沉浸感
+ * 
+ * 性能优化版本：
+ * - 降低更新频率
+ * - 使用稳定的 key 避免重建
+ * - 减少 blur 效果
  */
 
 // 单个气泡数据
@@ -86,7 +91,9 @@ export struct BubbleBackground {
 
   @State private bubbles: BubbleData[] = []
   @State private flowLayers: FlowLayerData[] = []
-  @State private tick: number = 0
+  // 使用独立的位置状态数组，避免整体重建
+  @State private bubblePositions: number[][] = []  // [[x, y], ...]
+  @State private flowYOffsets: number[] = []
 
   private animationId: number = 0
   private lastTime: number = 0
@@ -95,20 +102,24 @@ export struct BubbleBackground {
     if (!this.isActive) return
     this.initFlowLayers()
     for (let i = 0; i < this.bubbleCount; i++) {
-      this.bubbles.push(new BubbleData(i))
+      const bubble = new BubbleData(i)
+      this.bubbles.push(bubble)
+      this.bubblePositions.push([bubble.getCurrentX(), bubble.y])
     }
     this.lastTime = Date.now()
     this.startAnimation()
   }
 
   private initFlowLayers(): void {
-    // 底部流线层 - 从下往上，颜色渐变
-    this.flowLayers.push(new FlowLayerData(0, '#36e27b', 85, 35, 3))   // 最底层主色
-    this.flowLayers.push(new FlowLayerData(1, '#14b8a6', 75, 30, 4))   // 青色层
-    this.flowLayers.push(new FlowLayerData(2, '#36e27b', 65, 28, 3.5)) // 主色层
-    this.flowLayers.push(new FlowLayerData(3, '#3b82f6', 55, 25, 4.5)) // 蓝色层
-    this.flowLayers.push(new FlowLayerData(4, '#2dd4bf', 45, 22, 3))   // 青绿层
-    this.flowLayers.push(new FlowLayerData(5, '#36e27b', 35, 20, 4))   // 主色层
+    // 减少流线层数量，从6层减到3层
+    this.flowLayers.push(new FlowLayerData(0, '#36e27b', 80, 35, 3))   // 底层主色
+    this.flowLayers.push(new FlowLayerData(1, '#14b8a6', 60, 30, 4))   // 中层青色
+    this.flowLayers.push(new FlowLayerData(2, '#36e27b', 40, 25, 3.5)) // 上层主色
+    
+    // 初始化位置数组
+    for (let i = 0; i < this.flowLayers.length; i++) {
+      this.flowYOffsets.push(this.flowLayers[i].getCurrentYOffset())
+    }
   }
 
   aboutToDisappear(): void {
@@ -121,17 +132,26 @@ export struct BubbleBackground {
       const deltaTime = now - this.lastTime
       this.lastTime = now
 
+      // 更新流线层位置
+      const newFlowYOffsets: number[] = []
       for (let i = 0; i < this.flowLayers.length; i++) {
         this.flowLayers[i].update(deltaTime)
+        newFlowYOffsets.push(this.flowLayers[i].getCurrentYOffset())
       }
+      this.flowYOffsets = newFlowYOffsets
+
+      // 更新气泡位置
+      const newPositions: number[][] = []
       for (let i = 0; i < this.bubbles.length; i++) {
         this.bubbles[i].update(deltaTime)
+        newPositions.push([this.bubbles[i].getCurrentX(), this.bubbles[i].y])
       }
-      this.tick++
+      this.bubblePositions = newPositions
 
+      // 更新频率：65ms
       this.animationId = setTimeout(() => {
         animate()
-      }, 50) as number
+      }, 65) as number
     }
     animate()
   }
@@ -148,50 +168,35 @@ export struct BubbleBackground {
       Column()
     } else {
       Stack() {
-        // 流线层 - 斜向渐变条带
-        ForEach(this.flowLayers, (flow: FlowLayerData) => {
+        // 流线层 - 使用稳定的 key
+        ForEach(this.flowLayers, (flow: FlowLayerData, index: number) => {
           Row()
             .width('200%')
             .height(`${flow.height}%`)
             .backgroundColor(flow.color)
             .opacity(flow.baseOpacity)
-            .blur(60)
+            .blur(40)  // 降低模糊程度
             .position({
               x: '-25%',
-              y: `${flow.getCurrentYOffset()}%`
+              y: `${this.flowYOffsets[index] ?? flow.yOffset}%`
             })
             .rotate({ angle: -15 + flow.id * 2 })
-        }, (flow: FlowLayerData) => `flow_${flow.id}_${this.tick}`)
+        }, (flow: FlowLayerData) => `flow_${flow.id}`)  // 稳定的 key
 
-        // 气泡层
-        ForEach(this.bubbles, (bubble: BubbleData) => {
-          Stack() {
-            Circle()
-              .width(bubble.size * 1.3)
-              .height(bubble.size * 1.3)
-              .fill('#36e27b')
-              .opacity(bubble.opacity * 0.3)
-              .blur(bubble.size / 4)
-            Circle()
-              .width(bubble.size)
-              .height(bubble.size)
-              .fill('#36e27b')
-              .opacity(bubble.opacity * 0.6)
-            Circle()
-              .width(bubble.size * 0.3)
-              .height(bubble.size * 0.3)
-              .fill('#36e27b')
-              .opacity(bubble.opacity * 0.9)
-              .position({ x: bubble.size * 0.2, y: bubble.size * 0.15 })
-          }
-          .width(bubble.size * 1.3)
-          .height(bubble.size * 1.3)
-          .opacity(1 - Math.max(0, (10 - bubble.y) / 15))
-          .position({
-            x: `${bubble.getCurrentX()}%`,
-            y: `${bubble.y}%`
-          })
-        }, (bubble: BubbleData) => `bubble_${bubble.id}_${this.tick}`)
+        // 气泡层 - 简化渲染，使用稳定的 key
+        ForEach(this.bubbles, (bubble: BubbleData, index: number) => {
+          // 简化气泡：只用一个圆形 + 轻微模糊
+          Circle()
+            .width(bubble.size)
+            .height(bubble.size)
+            .fill('#36e27b')
+            .opacity(bubble.opacity * 0.5)
+            .blur(8)  // 轻微模糊
+            .position({
+              x: `${this.bubblePositions[index]?.[0] ?? bubble.x}%`,
+              y: `${this.bubblePositions[index]?.[1] ?? bubble.y}%`
+            })
+        }, (bubble: BubbleData) => `bubble_${bubble.id}`)  // 稳定的 key
       }
       .width('100%')
       .height('100%')

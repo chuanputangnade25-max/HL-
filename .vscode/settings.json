@@ -33,5 +33,6 @@
             ],
             "url": "file:///c:/Users/renyu/Documents/kaihong/code/gerrit/KaihongOS_4.0/kh_third_party_application/kh_arkts_tools/templates/schemas/ohos-module-build-profile-schema.json"
         }
-    ]
+    ],
+    "cursor.general.disableHttp1SSE": false
 }

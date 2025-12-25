@@ -19,8 +19,8 @@ struct AboutPage {
           // 功能介绍
           this.FeaturesSection()
 
-          // 版本信息
-          this.VersionSection()
+          // 详细信息
+          this.DetailsSection()
         }
         .width('100%')
         .padding({ left: 16, right: 16, bottom: 40 })
@@ -155,22 +155,37 @@ struct AboutPage {
   }
 
   @Builder
-  VersionSection() {
+  DetailsSection() {
     Column() {
-      Row() {
-        Text('版本号')
-          .fontSize(14)
-          .fontColor($r('app.color.text_secondary'))
-        Blank()
-        Text(`v${this.appVersion}`)
-          .fontSize(14)
-          .fontColor($r('app.color.text_primary'))
-      }
-      .width('100%')
-      .padding(16)
+      // 发布者
+      this.DetailItem('发布者', '黄亮')
+      Divider().color($r('app.color.divider')).opacity(0.5).margin({ left: 16, right: 16 })
+      
+      // 联系方式
+      this.DetailItem('联系方式', '13476141346')
+      Divider().color($r('app.color.divider')).opacity(0.5).margin({ left: 16, right: 16 })
+
+      // 版本号
+      this.DetailItem('版本号', `v${this.appVersion}`)
     }
     .width('100%')
     .backgroundColor($r('app.color.surface'))
     .borderRadius(16)
+  }
+
+  @Builder
+  DetailItem(label: string, value: string) {
+    Row() {
+      Text(label)
+        .fontSize(14)
+        .fontColor($r('app.color.text_secondary'))
+      Blank()
+      Text(value)
+        .fontSize(14)
+        .fontColor($r('app.color.text_primary'))
+        .fontWeight(FontWeight.Medium)
+    }
+    .width('100%')
+    .padding(16)
   }
 }

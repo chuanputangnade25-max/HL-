@@ -474,6 +474,10 @@ struct SettingsPage {
         .margin({ bottom: 12, left: 4 })
 
       Column() {
+        this.SettingItemClickableIcon($r('app.media.document'), '新手引导', '#14b8a6', () => {
+          router.pushUrl({ url: 'pages/Index', params: { tabIndex: 0, showOnboarding: 1 } })
+        })
+        Divider().color($r('app.color.divider'))
         this.SettingItemClickableIcon($r('app.media.document'), '常见问题', '#14b8a6', () => {
           router.pushUrl({ url: 'pages/profile/FAQPage' })
         })

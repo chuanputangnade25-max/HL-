@@ -1,5 +1,6 @@
 // 我的页 - 个人中心
 import { router } from '@kit.ArkUI'
+import curves from '@ohos.curves'
 import { aquariumStore } from '../../model/AquariumModel'
 import { activityLogStore } from '../../model/ActivityLogModel'
 import { achievementStore, AchievementStats } from '../../model/AchievementModel'
@@ -18,6 +19,7 @@ export struct ProfilePage {
   @State survivalRate: number = 100
   @State avatarUri: string = ''
   @State isLoading: boolean = true  // 加载状态
+  @State showContent: boolean = false  // 入场动画控制
   @State achievementStats: AchievementStats = {
     totalCompleted: 0,
     monthlyCompleted: 0,
@@ -103,6 +105,10 @@ export struct ProfilePage {
     // 首次加载完成后关闭骨架屏
     if (isFirstLoad) {
       this.isLoading = false
+      // 延迟触发入场动画
+      setTimeout(() => {
+        this.showContent = true
+      }, 50)
     }
   }
 
@@ -182,6 +188,7 @@ export struct ProfilePage {
 
   build() {
     Column() {
+      // 开放式顶部导航栏
       this.HeaderSection()
 
       if (this.isLoading) {
@@ -190,19 +197,49 @@ export struct ProfilePage {
       } else {
         Scroll() {
           Column() {
-            this.ProfileSection()
-            this.MilestonesSection()
-            this.AchievementEntrySection()
-            this.DataStatsSection()
-            this.MenuSection()
+            if (this.showContent) {
+              // 个人信息卡片 - 采用沉浸式背景
+              Column() {
+                this.ProfileSection()
+              }
+              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 20 }))
+                .animation({ duration: 600, curve: curves.springMotion(0.4, 0.8) }))
+
+              // 数据里程碑 - 玻璃拟态水平滚动
+              Column() {
+                this.MilestonesSection()
+              }
+              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 20 }))
+                .animation({ duration: 600, curve: curves.springMotion(0.4, 0.8), delay: 100 }))
+
+              // 成绩入口 - 精致卡片
+              Column() {
+                this.AchievementEntrySection()
+              }
+              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 20 }))
+                .animation({ duration: 600, curve: curves.springMotion(0.4, 0.8), delay: 200 }))
+
+              // 数据可视化统计
+              Column() {
+                this.DataStatsSection()
+              }
+              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 20 }))
+                .animation({ duration: 600, curve: curves.springMotion(0.4, 0.8), delay: 300 }))
+
+              // 设置与功能菜单
+              Column() {
+                this.MenuSection()
+              }
+              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 20 }))
+                .animation({ duration: 600, curve: curves.springMotion(0.4, 0.8), delay: 400 }))
+            }
           }
           .width('100%')
           .padding({ bottom: 120 })
-          .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)
         .scrollBar(BarState.Off)
-        .align(Alignment.Top)
+        .edgeEffect(EdgeEffect.Spring)
       }
     }
     .width('100%')
@@ -212,91 +249,123 @@ export struct ProfilePage {
   @Builder
   HeaderSection() {
     Row() {
-      Text('我的')
+      Text('我的空间')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
+      Blank()
+      // 可以放个设置快捷入口
+      Image($r('app.media.gear'))
+        .width(24)
+        .height(24)
+        .fillColor($r('app.color.text_primary'))
+        .onClick(() => {
+          router.pushUrl({ url: 'pages/profile/SettingsPage' })
+        })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+    .padding({ left: 24, right: 24, top: 56, bottom: 12 })
   }
 
   @Builder
   ProfileSection() {
     Column() {
-      Stack() {
-        if (this.avatarUri) {
-          Image(this.avatarUri)
-            .width(100)
-            .height(100)
-            .borderRadius(50)
-            .border({ width: 4, color: $r('app.color.background') })
-            .objectFit(ImageFit.Cover)
-        } else {
-          Image($r('app.media.avatar_yyb'))
-            .width(100)
-            .height(100)
-            .borderRadius(50)
-            .border({ width: 4, color: $r('app.color.background') })
+
+      Stack({ alignContent: Alignment.Bottom }) {
+        // 头像装饰环
+        Circle()
+          .width(116)
+          .height(116)
+          .fill(Color.Transparent)
+          .stroke($r('app.color.primary'))
+          .strokeWidth(2)
+          .strokeDashArray([6, 4])
+          .opacity(0.3)
+
+        // 头像
+        Stack({ alignContent: Alignment.BottomEnd }) {
+          if (this.avatarUri) {
+            Image(this.avatarUri)
+              .width(100)
+              .height(100)
+              .borderRadius(50)
+              .objectFit(ImageFit.Cover)
+              .shadow({ radius: 20, color: '#00000010', offsetY: 10 })
+          } else {
+            Image($r('app.media.avatar_yyb'))
+              .width(100)
+              .height(100)
+              .borderRadius(50)
+              .shadow({ radius: 20, color: '#00000010', offsetY: 10 })
+          }
+
+          // 编辑图标
+          Column() {
+            Image($r('app.media.document')) // 借用文档图标作为编辑
+              .width(14)
+              .height(14)
+              .fillColor(Color.White)
+          }
+          .width(30)
+          .height(30)
+          .backgroundColor($r('app.color.primary'))
+          .borderRadius(15)
+          .border({ width: 3, color: $r('app.color.surface') })
+          .justifyContent(FlexAlign.Center)
         }
-        Column() {
-          Text('📷').fontSize(12)
-        }
-        .width(28)
-        .height(28)
-        .backgroundColor($r('app.color.primary'))
-        .borderRadius(14)
-        .justifyContent(FlexAlign.Center)
-        .position({ x: 72, y: 72 })
+        .onClick(() => {
+          this.selectAvatar()
+        })
       }
-      .width(100)
-      .height(100)
-      .onClick(() => {
-        this.selectAvatar()
-      })
+      .width(120)
+      .height(120)
+
       Text('养鱼达人')
-        .fontSize(24)
+        .fontSize(26)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
-        .margin({ top: 16 })
-      Text('2023年加入')
+        .margin({ top: 20 })
+
+      Text('让生命在指尖律动')
         .fontSize(14)
-        .fontColor($r('app.color.text_secondary'))
-        .margin({ top: 4 })
+        .fontColor($r('app.color.text_tertiary'))
+        .margin({ top: 6 })
     }
     .width('100%')
-    .padding({ top: 24, bottom: 32 })
+    .padding({ bottom: 32 })
   }
 
   @Builder
   MilestonesSection() {
-    Row() {
-      this.MilestoneItem(this.fishingDays.toString(), '养鱼天数')
-      this.MilestoneItem(this.aquariumCount.toString(), '鱼缸数')
-      this.MilestoneItem(this.fishCount.toString(), '鱼只数')
+    Row({ space: 12 }) {
+      this.MilestoneItem(this.fishingDays.toString(), '养鱼天数', '🗓️')
+      this.MilestoneItem(this.aquariumCount.toString(), '鱼缸总数', '🐠')
+      this.MilestoneItem(this.fishCount.toString(), '鱼只规模', '🌊')
     }
     .width('100%')
-    .justifyContent(FlexAlign.SpaceEvenly)
-    .padding({ left: 16, right: 16 })
+    .padding({ left: 20, right: 20 })
   }
 
   @Builder
-  MilestoneItem(value: string, label: string) {
+  MilestoneItem(value: string, label: string, emoji: string) {
     Column() {
+      Text(emoji).fontSize(20).margin({ bottom: 8 })
       Text(value)
-        .fontSize(28)
+        .fontSize(24)
         .fontWeight(FontWeight.Bold)
-        .fontColor($r('app.color.primary'))
+        .fontColor($r('app.color.text_primary'))
       Text(label)
         .fontSize(12)
-        .fontColor($r('app.color.text_secondary'))
+        .fontColor($r('app.color.text_tertiary'))
         .margin({ top: 4 })
     }
     .layoutWeight(1)
-    .padding(16)
-    .backgroundColor($r('app.color.surface'))
-    .borderRadius(16)
-    .margin({ left: 6, right: 6 })
+    .padding({ top: 20, bottom: 20 })
+    .backgroundBlurStyle(BlurStyle.Thin)
+    .backgroundColor(Color.Transparent)
+    .borderRadius(24)
+    .borderWidth(1)
+    .borderColor($r('app.color.divider'))
   }
 
   @Builder
@@ -304,199 +373,187 @@ export struct ProfilePage {
     Column() {
       Row() {
         Row() {
-          Column() {
-            Text('🏆').fontSize(24)
+          Stack() {
+            Circle().width(52).height(52).fill($r('app.color.primary')).opacity(0.1)
+            Text('🏆').fontSize(26)
           }
-          .width(48)
-          .height(48)
-          .backgroundColor('#36e27b20')
-          .borderRadius(24)
-          .justifyContent(FlexAlign.Center)
 
           Column() {
-            Text('我的养鱼成绩')
-              .fontSize(16)
+            Text('我的水族成就')
+              .fontSize(17)
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.text_primary'))
-            Row() {
-              Text(`已达成 ${this.achievementStats.totalCompleted} 项`)
-                .fontSize(13)
-                .fontColor($r('app.color.text_secondary'))
-              if (this.achievementStats.inProgress > 0) {
-                Text(' · ')
-                  .fontSize(13)
-                  .fontColor($r('app.color.text_secondary'))
-                Text(`${this.achievementStats.inProgress} 项进行中`)
-                  .fontSize(13)
-                  .fontColor('#eab308')
-              }
-            }
-            .margin({ top: 4 })
+            Text(`已解锁 ${this.achievementStats.totalCompleted} 枚勋章`)
+              .fontSize(13)
+              .fontColor($r('app.color.text_tertiary'))
+              .margin({ top: 4 })
           }
           .alignItems(HorizontalAlign.Start)
-          .margin({ left: 12 })
+          .margin({ left: 16 })
         }
 
         Blank()
 
-        Text('›')
-          .fontSize(20)
-          .fontColor($r('app.color.text_secondary'))
+        Image($r('app.media.arrow_right'))
+          .width(16)
+          .height(16)
+          .fillColor($r('app.color.text_tertiary'))
       }
       .width('100%')
-      .padding(16)
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(16)
+      .padding(20)
+      .backgroundBlurStyle(BlurStyle.Thin)
+      .backgroundColor(Color.Transparent)
+      .borderRadius(28)
+      .borderWidth(1)
+      .borderColor($r('app.color.divider'))
       .onClick(() => {
         router.pushUrl({ url: 'pages/profile/AchievementPage' })
       })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 24 })
+    .padding({ left: 20, right: 20, top: 28 })
   }
 
   @Builder
   DataStatsSection() {
     Column() {
-      Text('数据统计')
+      Text('生命体征统计')
         .fontSize(18)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
         .width('100%')
-        .margin({ bottom: 16 })
-      Row() {
-        this.StatCard('🍽️', '喂食次数', this.formatNumber(this.feedingCount), '#36e27b')
-        this.StatCard('💧', '换水次数', this.formatNumber(this.waterChangeCount), '#3b82f6')
+        .margin({ bottom: 18 })
+
+      Row({ space: 12 }) {
+        this.StatCard('🍽️', '累计喂食', this.formatNumber(this.feedingCount), $r('app.color.primary_orange'))
+        this.StatCard('💧', '定期换水', this.formatNumber(this.waterChangeCount), $r('app.color.primary_blue'))
       }
       .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween)
       .margin({ bottom: 12 })
+
+      // 存活率大卡片
       Row() {
         Column() {
-          Text('鱼只存活率')
+          Text('整体存活率')
             .fontSize(14)
             .fontColor($r('app.color.text_secondary'))
           Text(`${this.survivalRate}%`)
-            .fontSize(36)
+            .fontSize(38)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.text_primary'))
-            .margin({ top: 4 })
+            .margin({ top: 6 })
+          
           Row() {
-            Text(this.survivalRate >= 80 ? '📈' : (this.survivalRate >= 60 ? '📊' : '📉')).fontSize(12)
+            Circle().width(8).height(8).fill(this.getSurvivalRateColor())
             Text(this.getSurvivalRateStatus())
-              .fontSize(12)
+              .fontSize(13)
               .fontColor(this.getSurvivalRateColor())
-              .margin({ left: 4 })
+              .margin({ left: 6 })
           }
-          .margin({ top: 8 })
+          .margin({ top: 10 })
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
+
         Stack() {
-          Progress({ value: this.survivalRate, total: 100, type: ProgressType.Ring })
-            .width(72)
-            .height(72)
-            .color(this.getSurvivalRateColor())
-            .backgroundColor($r('app.color.icon_bg'))
-            .style({ strokeWidth: 8 })
-          Text(this.survivalRate >= 80 ? '💚' : (this.survivalRate >= 60 ? '💛' : '❤️')).fontSize(24)
+          DataPanel({ values: [this.survivalRate], max: 100, type: DataPanelType.Circle })
+            .width(90)
+            .height(90)
+          Text('🌱').fontSize(28)
         }
       }
       .width('100%')
-      .padding(20)
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(16)
+      .padding(24)
+      .backgroundBlurStyle(BlurStyle.Thin)
+      .backgroundColor(Color.Transparent)
+      .borderRadius(32)
+      .borderWidth(1)
+      .borderColor($r('app.color.divider'))
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 32 })
+    .padding({ left: 20, right: 20, top: 32 })
   }
 
   @Builder
-  StatCard(icon: string, label: string, value: string, iconColor: string) {
+  StatCard(icon: string, label: string, value: string, iconColor: Resource) {
     Column() {
       Row() {
-        Column() {
-          Text(icon).fontSize(16)
-        }
-        .width(32)
-        .height(32)
-        .backgroundColor(iconColor + '20')
-        .borderRadius(16)
-        .justifyContent(FlexAlign.Center)
+        Text(icon).fontSize(18)
         Text(label)
-          .fontSize(14)
-          .fontColor($r('app.color.text_secondary'))
+          .fontSize(13)
+          .fontColor($r('app.color.text_tertiary'))
           .margin({ left: 8 })
       }
       Text(value)
-        .fontSize(28)
+        .fontSize(24)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
         .margin({ top: 12 })
     }
-    .width('48%')
-    .height(120)
+    .layoutWeight(1)
     .padding(20)
-    .backgroundColor($r('app.color.surface'))
-    .borderRadius(16)
+    .backgroundBlurStyle(BlurStyle.Thin)
+    .backgroundColor(Color.Transparent)
+    .borderRadius(24)
+    .borderWidth(1)
+    .borderColor($r('app.color.divider'))
     .alignItems(HorizontalAlign.Start)
-    .justifyContent(FlexAlign.SpaceBetween)
   }
 
   @Builder
   MenuSection() {
     Column() {
-      Text('菜单')
+      Text('常规功能')
         .fontSize(18)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
         .width('100%')
-        .margin({ bottom: 16 })
+        .margin({ bottom: 18 })
+
       Column() {
-        this.MenuItem('📝', '历史日志', true, 'pages/profile/HistoryLogPage')
-        this.MenuItem('⚙️', '设置', true, 'pages/profile/SettingsPage')
-        this.MenuItem('ℹ️', '关于', false, 'pages/profile/AboutPage')
+        this.MenuItem('📝', '水族历史日志', true, 'pages/profile/HistoryLogPage')
+        this.MenuItem('⚙️', '偏好设置', true, 'pages/profile/SettingsPage')
+        this.MenuItem('ℹ️', '关于养鱼宝', false, 'pages/profile/AboutPage')
       }
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(16)
-      .alignItems(HorizontalAlign.Start)
+      .width('100%')
+      .backgroundBlurStyle(BlurStyle.Thin)
+      .backgroundColor(Color.Transparent)
+      .borderRadius(28)
+      .borderWidth(1)
+      .borderColor($r('app.color.divider'))
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 32 })
-    .alignItems(HorizontalAlign.Start)
+    .padding({ left: 20, right: 20, top: 32 })
   }
 
   @Builder
   MenuItem(icon: string, title: string, showDivider: boolean, route?: string) {
     Column() {
       Row() {
-        Column() {
+        Stack() {
+          Circle().width(36).height(36).fill($r('app.color.surface')).opacity(0.5)
           Text(icon).fontSize(18)
         }
-        .width(40)
-        .height(40)
-        .backgroundColor($r('app.color.icon_bg'))
-        .borderRadius(20)
-        .justifyContent(FlexAlign.Center)
         Text(title)
           .fontSize(16)
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.text_primary'))
           .layoutWeight(1)
           .margin({ left: 16 })
-        Text('›')
-          .fontSize(20)
-          .fontColor($r('app.color.text_secondary'))
+        Image($r('app.media.arrow_right'))
+          .width(14)
+          .height(14)
+          .fillColor($r('app.color.text_tertiary'))
       }
       .width('100%')
-      .padding(16)
+      .padding({ left: 20, right: 20, top: 18, bottom: 18 })
       .onClick(() => {
         if (route) {
           router.pushUrl({ url: route })
         }
       })
       if (showDivider) {
-        Divider().color($r('app.color.divider')).margin({ left: 72 })
+        Divider().color($r('app.color.divider')).opacity(0.5).margin({ left: 72, right: 20 })
       }
     }
   }

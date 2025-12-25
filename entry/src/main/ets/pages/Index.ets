@@ -4,8 +4,11 @@ import { EncyclopediaPage } from './encyclopedia/EncyclopediaPage'
 import { ReminderPage } from './reminder/ReminderPage'
 import { ProfilePage } from './profile/ProfilePage'
 import { curves, router } from '@kit.ArkUI'
+import { common } from '@kit.AbilityKit'
 import { achievementStore, AchievementDefinition, AchievementTypeColors } from '../model/AchievementModel'
 import { BubbleBackground } from '../components/BubbleBackground'
+import { OnboardingModal } from '../components/OnboardingModal'
+import { OnboardingStore } from '../utils/OnboardingStore'
 
 // Tab项数据类
 class TabItemData {
@@ -43,6 +46,9 @@ struct Index {
   @State achievementToShow: AchievementDefinition | null = null
   @State toastProgress: number = 0
 
+  // 新手引导
+  @State showOnboarding: boolean = false
+
   // Tab配置
   private tabItems: TabItemData[] = [
     new TabItemData('首页', $r('app.media.ic_home'), 0),
@@ -72,6 +78,15 @@ struct Index {
       if (params.aquariumId !== undefined) {
         this.reminderAquariumId = params.aquariumId
       }
+      if (params.showOnboarding !== undefined && params.showOnboarding === 1) {
+        // 强制打开（设置页入口）
+        this.showOnboarding = true
+      }
+    }
+
+    // 首次启动自动弹出（若未看过且当前没有强制打开）
+    if (!this.showOnboarding) {
+      this.checkAndShowOnboarding()
     }
 
     // 注册成就达成监听器
@@ -124,6 +139,28 @@ struct Index {
   onPageShow() {
     this.refreshKey++
   }
+
+  private async checkAndShowOnboarding(): Promise<void> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const seen = await OnboardingStore.getSeen(context)
+      if (!seen) {
+        this.showOnboarding = true
+      }
+    } catch (err) {
+      console.error('[Index] checkAndShowOnboarding failed:', err)
+    }
+  }
+
+  private async markOnboardingSeen(): Promise<void> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      await OnboardingStore.markSeen(context)
+    } catch (err) {
+      console.error('[Index] markOnboardingSeen failed:', err)
+    }
+  }
+
 
   // 更新动画状态
   private updateAnimationState(newIndex: number, animate: boolean): void {
@@ -211,9 +248,9 @@ struct Index {
         // 滑动指示器背景
         Row()
           .width('25%')
-          .height(44)
+          .height(52)
           .backgroundColor($r('app.color.primary'))
-          .borderRadius(22)
+          .borderRadius(26)
           .position({ x: `${this.tabIndicatorIndex * 25}%`, y: 0 })
           .animation({
             duration: 300,
@@ -225,22 +262,22 @@ struct Index {
           ForEach(this.tabItems, (item: TabItemData) => {
             Row() {
               Image(item.icon)
-                .width(20)
-                .height(20)
+                .width(24)
+                .height(24)
                 .fillColor(this.currentIndex === item.index ? $r('app.color.background') : $r('app.color.text_secondary'))
                 .interpolation(ImageInterpolation.High)
                 .animation({ duration: 200 })
 
               if (this.currentIndex === item.index) {
                 Text(item.title)
-                  .fontSize(12)
+                  .fontSize(14)
                   .fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.background'))
-                  .margin({ left: 5 })
+                  .margin({ left: 6 })
               }
             }
             .layoutWeight(1)
-            .height(44)
+            .height(52)
             .justifyContent(FlexAlign.Center)
             .onClick(() => {
               this.switchTab(item.index)
@@ -248,18 +285,19 @@ struct Index {
           })
         }
         .width('100%')
-        .height(44)
+        .height(52)
       }
       .width('100%')
-      .height(44)
+      .height(52)
     }
-    .height(56)
-    .padding({ left: 6, right: 6, top: 6, bottom: 6 })
-    .backgroundColor('#1C2E24CC')
-    .borderRadius(28)
-    .backdropBlur(30)
-    .shadow({ radius: 12, color: '#00000015', offsetY: 3 })
-    .margin({ left: 32, right: 32 })
+    .height(68)
+    .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+    .backgroundBlurStyle(BlurStyle.Regular)
+    .backgroundColor($r('app.color.surface'))
+    .opacity(0.9) // 降低透明度（更趋向实色），增强质感
+    .borderRadius(34)
+    .shadow({ radius: 20, color: '#0000000F', offsetY: 8 })
+    .margin({ left: 24, right: 24 })
   }
 
   build() {
@@ -314,6 +352,13 @@ struct Index {
       if (this.showAchievementToast && this.achievementToShow) {
         this.AchievementCapsuleToast()
       }
+
+      // 新手引导弹窗 - 最高层级
+      if (this.showOnboarding) {
+        OnboardingModal({
+          visible: this.showOnboarding
+        })
+      }
     }
     .width('100%')
     .height('100%')
@@ -333,7 +378,7 @@ struct Index {
             .backgroundColor(AchievementTypeColors.getColor(this.achievementToShow.type) + '20')
             .borderRadius(22)
 
-          // 文字内容
+          // 文字内容 
           Column() {
             Row() {
               Text('🎉')

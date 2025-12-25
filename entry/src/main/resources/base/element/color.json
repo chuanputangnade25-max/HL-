@@ -29,6 +29,34 @@
       "value": "#5a7d6a"
     },
     {
+      "name": "text_tertiary",
+      "value": "#94A3B8"
+    },
+    {
+      "name": "home_bg_start",
+      "value": "#F8FAFC"
+    },
+    {
+      "name": "home_bg_end",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "glass_placeholder_bg",
+      "value": "#FFFFFF10"
+    },
+    {
+      "name": "glass_placeholder_border",
+      "value": "#FFFFFF20"
+    },
+    {
+      "name": "overview_divider",
+      "value": "#F1F5F9"
+    },
+    {
+      "name": "overview_tag_bg",
+      "value": "#F8FAFC"
+    },
+    {
       "name": "divider",
       "value": "#c8ddd0"
     },
@@ -54,7 +82,7 @@
     },
     {
       "name": "card_highlight",
-      "value": "#f0f8f4"
+      "value": "#e8f5ed"
     },
     {
       "name": "icon_bg",
@@ -63,6 +91,38 @@
     {
       "name": "progress_bg",
       "value": "#c8ddd0"
+    },
+    {
+      "name": "primary_blue",
+      "value": "#0EA5E9"
+    },
+    {
+      "name": "primary_green",
+      "value": "#10B981"
+    },
+    {
+      "name": "primary_red",
+      "value": "#EF4444"
+    },
+    {
+      "name": "primary_orange",
+      "value": "#F59E0B"
+    },
+    {
+      "name": "background_light",
+      "value": "#f8fafc"
+    },
+    {
+      "name": "hero_gradient_start",
+      "value": "#e8f5ed00"
+    },
+    {
+      "name": "hero_gradient_mid",
+      "value": "#e8f5ed80"
+    },
+    {
+      "name": "hero_gradient_end",
+      "value": "#e8f5ed"
     }
   ]
 }
