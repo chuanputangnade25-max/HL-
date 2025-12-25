@@ -394,16 +394,20 @@ struct BluetoothTestPage {
     Column() {
       // 顶部导航栏
       Row() {
-        Text('←')
-          .fontSize(24)
-          .fontColor($r('app.color.text_primary'))
-          .onClick(() => router.back())
+        Row() {
+          Text('←')
+            .fontSize(24)
+            .fontColor($r('app.color.text_primary'))
+        }
+        .width(40)
+        .height(40)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => router.back())
 
         Text('蓝牙测试')
-          .fontSize(18)
+          .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
-          .margin({ left: 16 })
 
         Blank()
 
@@ -420,8 +424,7 @@ struct BluetoothTestPage {
         }
       }
       .width('100%')
-      .height(56)
-      .padding({ left: 16, right: 16 })
+      .padding({ left: 16, right: 16, top: 56, bottom: 12 })
 
       Scroll() {
         Column() {

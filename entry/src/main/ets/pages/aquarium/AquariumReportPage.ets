@@ -337,8 +337,6 @@ struct AquariumReportPage {
         }
         .width(40)
         .height(40)
-        .backgroundColor('#00000040')
-        .borderRadius(20)
         .justifyContent(FlexAlign.Center)
         .onClick(() => {
           router.back()
@@ -352,8 +350,6 @@ struct AquariumReportPage {
         }
         .width(40)
         .height(40)
-        .backgroundColor('#00000040')
-        .borderRadius(20)
         .justifyContent(FlexAlign.Center)
         .onClick(() => {
           if (this.aquarium) {
@@ -365,7 +361,7 @@ struct AquariumReportPage {
         })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 48 })
+      .padding({ left: 16, right: 16, top: 56 })
       .position({ x: 0, y: 0 })
 
       // 底部鱼缸信息

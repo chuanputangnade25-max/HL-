@@ -80,11 +80,11 @@ struct AquariumListPage {
       })
 
       Text('我的鱼缸')
-        .fontSize(18)
+        .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
-        .layoutWeight(1)
-        .textAlign(TextAlign.Center)
+
+      Blank()
 
       Row() {
         Text('🗑️')
@@ -96,17 +96,15 @@ struct AquariumListPage {
       .justifyContent(FlexAlign.Center)
       .onClick(() => {
         if (this.isEditMode) {
-          // 退出编辑模式
           this.isEditMode = false
           this.selectedIds = []
         } else {
-          // 进入编辑模式
           this.isEditMode = true
         }
       })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+    .padding({ left: 16, right: 16, top: 56, bottom: 12 })
   }
 
   @Builder

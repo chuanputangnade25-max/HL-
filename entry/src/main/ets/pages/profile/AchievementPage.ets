@@ -147,14 +147,12 @@ struct AchievementPage {
       }
       .width(40)
       .height(40)
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(20)
       .justifyContent(FlexAlign.Center)
       .onClick(() => router.back())
 
       Column() {
         Text('养鱼成绩')
-          .fontSize(18)
+          .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
         Text(`已达成 ${this.stats.totalCompleted}/20 项`)
@@ -162,13 +160,15 @@ struct AchievementPage {
           .fontColor($r('app.color.text_secondary'))
           .margin({ top: 2 })
       }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Center)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 8 })
+
+      Blank()
 
       Row().width(40).height(40)
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 48, bottom: 12 })
+    .padding({ left: 16, right: 16, top: 56, bottom: 12 })
   }
 
   @Builder

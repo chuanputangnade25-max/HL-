@@ -250,7 +250,6 @@ export struct ProfilePage {
   @Builder
   HeaderSection() {
     Column() {
-      Column().height(44) // 状态栏避让
       Row() {
         Text('我的空间')
           .fontSize(20)
@@ -267,11 +266,9 @@ export struct ProfilePage {
           })
       }
       .width('100%')
-      .padding({ left: 20, right: 20, bottom: 12 })
+      .padding({ left: 24, right: 24, top: 56, bottom: 12 })
     }
     .width('100%')
-    .backgroundBlurStyle(BlurStyle.Thin)
-    .shadow({ radius: 20, color: '#00000005', offsetY: 4 })
   }
 
   @Builder

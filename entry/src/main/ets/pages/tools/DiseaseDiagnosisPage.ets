@@ -129,31 +129,30 @@ struct DiseaseDiagnosisPage {
           .fontSize(24)
           .fontColor($r('app.color.text_primary'))
       }
-      .width(48)
+      .width(40)
       .height(40)
-      .justifyContent(FlexAlign.Start)
+      .justifyContent(FlexAlign.Center)
       .onClick(() => {
         router.back()
       })
 
       Text('症状检查')
-        .fontSize(18)
+        .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
-        .layoutWeight(1)
-        .textAlign(TextAlign.Center)
+
+      Blank()
 
       Text('重置')
         .fontSize(14)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.primary'))
-        .width(48)
         .onClick(() => {
           this.resetAll()
         })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+    .padding({ left: 16, right: 16, top: 56, bottom: 12 })
   }
 
   private resetAll(): void {

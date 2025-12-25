@@ -71,13 +71,10 @@ export struct EncyclopediaPage {
   @Builder
   HeaderSection() {
     Column() {
-      // 状态栏避让
-      Column().height(44)
-
       Row() {
         Column() {
           Text('鱼百科')
-            .fontSize(28)
+            .fontSize(20)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.text_primary'))
           Text('探索水下世界的奥秘')
@@ -86,28 +83,18 @@ export struct EncyclopediaPage {
             .margin({ top: 4 })
         }
         .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
+
+        Blank()
 
         Image($r('app.media.avatar_yyb'))
           .width(44)
           .height(44)
           .borderRadius(22)
-          .shadow({
-            radius: 20,
-            color: '#0EA5E940',
-            offsetY: 8
-          })
       }
       .width('100%')
-      .padding({ left: 20, right: 20, bottom: 20 })
+      .padding({ left: 24, right: 24, top: 56, bottom: 12 })
     }
     .width('100%')
-    .backgroundBlurStyle(BlurStyle.Thin)
-    .shadow({
-      radius: 30,
-      color: '#0000000A',
-      offsetY: 4
-    })
   }
 
   @Builder

@@ -121,7 +121,7 @@ struct FishDetailPage {
     }
     .width('100%')
     .justifyContent(FlexAlign.SpaceBetween)
-    .padding({ left: 16, right: 16, top: 48 })
+    .padding({ left: 16, right: 16, top: 56 })
     .position({ x: 0, y: 0 })
   }
 

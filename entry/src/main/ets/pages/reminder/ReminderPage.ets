@@ -495,8 +495,6 @@ export struct ReminderPage {
   @Builder
   HeaderSection() {
     Column() {
-      Column().height(44) // 状态栏避让
-      
       Row() {
         Text('提醒中心')
           .fontSize(20)
@@ -516,15 +514,16 @@ export struct ReminderPage {
           })
       }
       .width('100%')
-      .padding({ left: 20, right: 20, bottom: 12 })
+      .padding({
+        left: 24,
+        right: 24,
+        top: 56,
+        bottom: 12
+      })
 
       this.TabSection()
     }
     .width('100%')
-    .backgroundBlurStyle(BlurStyle.Regular)
-    .backgroundColor($r('app.color.surface'))
-    .opacity(0.9) // 顶部保持微透
-    .shadow({ radius: 20, color: '#00000005', offsetY: 4 })
   }
 
   @Builder

@@ -44,16 +44,16 @@ struct ReminderSettingsPage {
       })
 
       Text('提醒设置')
-        .fontSize(18)
+        .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
-        .layoutWeight(1)
-        .textAlign(TextAlign.Center)
+
+      Blank()
 
       Row().width(40).height(40)
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 48, bottom: 8 })
+    .padding({ left: 16, right: 16, top: 56, bottom: 12 })
   }
 
   @Builder

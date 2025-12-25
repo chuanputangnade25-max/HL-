@@ -666,26 +666,24 @@ struct ToolDetailPage {
       }
       .width(40)
       .height(40)
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(20)
       .justifyContent(FlexAlign.Center)
       .onClick(() => {
         router.back()
       })
 
       Text('工具详情')
-        .fontSize(16)
+        .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
 
-      // 占位，保持标题居中
+      Blank()
+
       Row()
         .width(40)
         .height(40)
     }
     .width('100%')
-    .justifyContent(FlexAlign.SpaceBetween)
-    .padding({ left: 20, right: 20, top: 48, bottom: 8 })
+    .padding({ left: 16, right: 16, top: 56, bottom: 12 })
   }
 
   @Builder
