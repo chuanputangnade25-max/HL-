@@ -159,6 +159,9 @@ export struct ReminderPage {
   @State currentTime: Date = new Date()
   // 展开的提醒ID（用于设置页折叠面板）
   @State expandedReminderId: number = -1
+  // 设置页分类Tab状态
+  @State settingsCategoryTab: number = 0
+  private settingsCategories: string[] = ['日常护理', '周期维护', '健康监测']
   // 定时刷新器ID
   private refreshTimerId: number = -1
 
@@ -2420,6 +2423,7 @@ export struct ReminderPage {
           .backgroundColor(this.settingsCategoryTab === index ? $r('app.color.primary') : $r('app.color.surface'))
           .padding({ left: 16, right: 16, top: 8, bottom: 8 })
           .borderRadius(16)
+          .margin({ right: 8 })
           .onClick(() => {
             animateTo({ duration: 200, curve: Curve.EaseOut }, () => {
               this.settingsCategoryTab = index
@@ -2430,7 +2434,6 @@ export struct ReminderPage {
     .width('100%')
     .justifyContent(FlexAlign.Start)
     .padding({ left: 20, right: 20, top: 16 })
-    .gap(8)
   }
 
   // 当前分类的提醒列表
@@ -2603,7 +2606,7 @@ export struct ReminderPage {
   CompactConfigPanel(reminder: UserReminder) {
     Column() {
       // 频率和时间配置
-      Row() {
+      Flex({ wrap: FlexWrap.Wrap }) {
         // 频率
         Row() {
           Text('🔄').fontSize(12)
@@ -2619,6 +2622,7 @@ export struct ReminderPage {
         .padding({ left: 10, right: 10, top: 6, bottom: 6 })
         .backgroundColor($r('app.color.card_highlight'))
         .borderRadius(12)
+        .margin({ right: 6, bottom: 6 })
         .onClick(() => {
           this.showFrequencyPickerDialog(reminder.id)
         })
@@ -2643,6 +2647,7 @@ export struct ReminderPage {
           .padding({ left: 10, right: 10, top: 6, bottom: 6 })
           .backgroundColor('#36e27b15')
           .borderRadius(12)
+          .margin({ right: 6, bottom: 6 })
           .onClick(() => {
             this.showTimePickerDialog(reminder.id, idx)
           })
@@ -2659,6 +2664,7 @@ export struct ReminderPage {
         .backgroundColor('#36e27b15')
         .borderRadius(14)
         .justifyContent(FlexAlign.Center)
+        .margin({ bottom: 6 })
         .onClick(() => {
           this.editingReminderId = reminder.id
           this.editingTimeIndex = reminder.times.length
@@ -2666,8 +2672,7 @@ export struct ReminderPage {
         })
       }
       .width('100%')
-      .padding({ left: 48, right: 12, top: 4, bottom: 8 })
-      .gap(6)
+      .padding({ left: 48, right: 12, top: 4, bottom: 4 })
     }
     .width('100%')
   }
