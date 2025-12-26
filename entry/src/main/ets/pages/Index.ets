@@ -357,10 +357,11 @@ struct Index {
             })
           })
 
-          // 中间AI气泡按钮占位
+          // 中间AI气泡按钮占位（气泡通过 position 定位）
           Column()
             .width('20%')
             .height(52)
+            .hitTestBehavior(HitTestMode.None)
 
           // 右侧两个Tab
           ForEach([this.tabItems[2], this.tabItems[3]], (item: TabItemData) => {
@@ -390,6 +391,9 @@ struct Index {
         }
         .width('100%')
         .height(52)
+
+        // AI气泡按钮 - 悬浮在中间
+        this.AIBubbleButton()
 
       }
       .width('100%')
@@ -433,9 +437,10 @@ struct Index {
     }
     .width(82)
     .height(82)
+    .position({ x: '50%', y: -22 })
+    .translate({ x: -41 })
     .clip(false)
     .hitTestBehavior(HitTestMode.Block)
-    .offset({ y: -30 })  // 向上偏移，突出显示
     .onTouch((event: TouchEvent) => {
       this.handleBubbleTouch(event)
     })
@@ -787,36 +792,17 @@ struct Index {
       // 悬浮底部导航栏 - 独立层级
       Column() {
         Blank()
+          .hitTestBehavior(HitTestMode.Transparent)
         this.CustomTabBar()
         // 底部安全区域占位
         Row()
           .width('100%')
           .height(24)
+          .hitTestBehavior(HitTestMode.Transparent)
       }
       .width('100%')
       .height('100%')
-      .hitTestBehavior(HitTestMode.Transparent)
-
-      // AI气泡按钮 - 独立层级，使用 None 让父容器不参与事件处理
-      Column() {
-        Blank()
-        Row() {
-          this.AIBubbleButton()
-        }
-        .width('100%')
-        .height(68)
-        .justifyContent(FlexAlign.Center)
-        .padding({ bottom: 8 })
-        .hitTestBehavior(HitTestMode.None)  // Row 不参与事件，让子组件自己处理
-        // 底部安全区域占位
-        Row()
-          .width('100%')
-          .height(24)
-          .hitTestBehavior(HitTestMode.None)
-      }
-      .width('100%')
-      .height('100%')
-      .hitTestBehavior(HitTestMode.None)  // Column 不参与事件
+      .hitTestBehavior(HitTestMode.None)
 
       // 养鱼小百科对话气泡
       if (this.showTipBubble) {

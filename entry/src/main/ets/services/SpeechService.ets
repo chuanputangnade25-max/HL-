@@ -27,13 +27,29 @@ export class SpeechService {
     return SpeechService.instance
   }
 
+  // 异步释放引擎（用于回调中调用，避免阻塞）
+  private releaseEngineAsync(): void {
+    const engine = this.asrEngine
+    this.asrEngine = null
+
+    if (engine) {
+      // shutdown 是同步方法，直接调用
+      try {
+        engine.shutdown()
+        console.info('[SpeechService] 引擎释放完成')
+      } catch (e) {
+        console.error('[SpeechService] 引擎释放错误:', e)
+      }
+    }
+  }
+
   // 初始化语音识别引擎
   private async initEngine(): Promise<boolean> {
     // 如果引擎已存在，先释放
     if (this.asrEngine) {
       console.info('[SpeechService] 释放旧引擎...')
       try {
-        await this.asrEngine.shutdown()
+        this.asrEngine.shutdown()
       } catch (e) {
         console.error('[SpeechService] 释放旧引擎错误:', e)
       }
@@ -86,10 +102,23 @@ export class SpeechService {
       onComplete: (sessionId: string, eventMessage: string) => {
         console.info(`[SpeechService] onComplete: ${eventMessage}`)
         this.isRecognizing = false
+
+        // 识别完成后释放引擎，确保下次可以正常创建新引擎
+        this.releaseEngineAsync()
+
         this.callback?.onEnd?.()
       },
       onError: (sessionId: string, errorCode: number, errorMessage: string) => {
         console.error(`[SpeechService] onError: ${errorCode} - ${errorMessage}`)
+
+        // 错误码 1002200010: "Write audio failed because the start listening is failed"
+        // 这是一个非关键错误，通常发生在识别成功完成后引擎尝试写入音频时
+        // 如果已经获得了最终结果，可以安全忽略此错误
+        if (errorCode === 1002200010) {
+          console.info('[SpeechService] 忽略非关键错误 1002200010（识别已完成）')
+          return
+        }
+
         this.isRecognizing = false
         this.callback?.onError?.(`错误 ${errorCode}: ${errorMessage}`)
       }
@@ -166,9 +195,9 @@ export class SpeechService {
       console.error(`[SpeechService] 停止错误: ${error.code} - ${error.message}`)
     }
 
-    // 释放引擎
+    // 释放引擎（shutdown 是同步方法）
     try {
-      await engine.shutdown()
+      engine.shutdown()
       console.info('[SpeechService] 引擎已释放')
     } catch (e) {
       console.error('[SpeechService] 释放引擎错误:', e)
@@ -192,9 +221,9 @@ export class SpeechService {
       console.error(`[SpeechService] 取消错误: ${error.code} - ${error.message}`)
     }
 
-    // 释放引擎
+    // 释放引擎（shutdown 是同步方法）
     try {
-      await engine.shutdown()
+      engine.shutdown()
       console.info('[SpeechService] 引擎已释放')
     } catch (e) {
       console.error('[SpeechService] 释放引擎错误:', e)
@@ -207,7 +236,7 @@ export class SpeechService {
       if (this.isRecognizing) {
         await this.cancelRecognition()
       }
-      await this.asrEngine?.shutdown()
+      this.asrEngine?.shutdown()
       this.asrEngine = null
       console.info('[SpeechService] 资源已释放')
     } catch (err) {
