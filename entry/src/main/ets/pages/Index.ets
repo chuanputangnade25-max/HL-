@@ -278,9 +278,9 @@ struct Index {
   @Builder
   CustomTabBar() {
     Row() {
-      // 胶囊形Tab栏容器
+      // 玻璃拟态胶囊形Tab栏容器 - 参照"我的"页面风格
       Stack() {
-        // 滑动指示器背景 - 调整为5等分，跳过中间
+        // 滑动指示器背景
         Row()
           .width('20%')
           .height(52)
@@ -365,11 +365,12 @@ struct Index {
     }
     .height(68)
     .padding({ left: 8, right: 8, top: 8, bottom: 8 })
-    .backgroundBlurStyle(BlurStyle.Regular)
-    .backgroundColor($r('app.color.surface'))
-    .opacity(0.9)
+    // 玻璃拟态效果 - 与"我的"页面一致
+    .backgroundBlurStyle(BlurStyle.Thin)
+    .backgroundColor('#00000000')  // ARGB: 完全透明
     .borderRadius(34)
-    .shadow({ radius: 20, color: '#0000000F', offsetY: 8 })
+    .borderWidth(1)
+    .borderColor($r('app.color.divider'))
     .margin({ left: 24, right: 24 })
   }
 
