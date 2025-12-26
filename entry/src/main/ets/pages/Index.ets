@@ -477,9 +477,13 @@ struct Index {
         this.bubbleLongPressTimerId = -1
       }
 
-      // 如果长按已触发且搜索栏显示中，松开时收回搜索栏
+      // 如果长按已触发且搜索栏显示中
       if (this.longPressTriggered && this.showSearchBar) {
-        this.hideSearchBar()
+        // 只有当没有识别到文字时才收回搜索栏
+        if (!this.searchText || this.searchText.trim() === '') {
+          this.hideSearchBar()
+        }
+        // 有文字则保持搜索栏显示
       } else if (!this.longPressTriggered && pressDuration < this.LONG_PRESS_DURATION) {
         // 短按触发点击
         this.handleBubbleTap()
@@ -492,9 +496,11 @@ struct Index {
         clearTimeout(this.bubbleLongPressTimerId)
         this.bubbleLongPressTimerId = -1
       }
-      // 取消时也收回搜索栏
+      // 取消时，只有没有识别到文字才收回搜索栏
       if (this.longPressTriggered && this.showSearchBar) {
-        this.hideSearchBar()
+        if (!this.searchText || this.searchText.trim() === '') {
+          this.hideSearchBar()
+        }
       }
     }
   }
@@ -595,11 +601,19 @@ struct Index {
       },
       onEnd: () => {
         console.info('[Index] 语音识别已结束')
-        if (!this.searchText) {
-          this.voiceStatus = '未检测到语音'
-        }
         this.isListening = false
         this.stopVoiceWaveAnimation()
+
+        // 如果没有识别到文字，自动收回搜索栏
+        if (!this.searchText || this.searchText.trim() === '') {
+          this.voiceStatus = '未检测到语音'
+          // 延迟一下让用户看到提示
+          setTimeout(() => {
+            this.hideSearchBar()
+          }, 800)
+        } else {
+          this.voiceStatus = '✓ 识别完成'
+        }
       }
     }
 
