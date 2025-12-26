@@ -365,11 +365,11 @@ struct Index {
     }
     .height(68)
     .padding({ left: 8, right: 8, top: 8, bottom: 8 })
-    .backgroundBlurStyle(BlurStyle.Thin)
-    .backgroundColor(Color.Transparent)
+    .backgroundBlurStyle(BlurStyle.Regular)
+    .backgroundColor($r('app.color.surface'))
+    .opacity(0.9)
     .borderRadius(34)
-    .borderWidth(1)
-    .borderColor($r('app.color.divider'))
+    .shadow({ radius: 20, color: '#0000000F', offsetY: 8 })
     .margin({ left: 24, right: 24 })
   }
 
