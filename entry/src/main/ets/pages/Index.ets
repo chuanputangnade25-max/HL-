@@ -11,6 +11,8 @@ import { OnboardingModal } from '../components/OnboardingModal'
 import { OnboardingStore } from '../utils/OnboardingStore'
 import { fishTips } from '../data/FishTipsData'
 import { SpeechService, SpeechCallback } from '../services/SpeechService'
+import { FishSpecies, fishStore } from '../model/FishModel'
+import { FishDisease, searchDiseases } from '../data/DiseaseData'
 
 // Tab项数据类
 class TabItemData {
@@ -76,6 +78,9 @@ struct Index {
   @State isListening: boolean = false
   @State voiceWaveScale: number = 1.0
   @State voiceStatus: string = ''
+  @State searchResults: FishSpecies[] = []  // 鱼种搜索结果
+  @State diseaseResults: FishDisease[] = []  // 疾病搜索结果
+  @State selectedDisease: FishDisease | null = null  // 选中的疾病（展开显示详情）
   private voiceAnimTimerId: number = -1
 
   // 气泡按钮交互状态
@@ -586,8 +591,14 @@ struct Index {
     const speechService = SpeechService.getInstance()
     const callback: SpeechCallback = {
       onResult: (text: string, isFinal: boolean) => {
-        this.searchText = text
+        // 去掉末尾的标点符号（句号、问号、感叹号等）
+        let cleanText = text.replace(/[。？！，、；：""''（）【】《》\.\?\!,;:\"\'\(\)\[\]<>]+$/g, '')
+        this.searchText = cleanText
         this.voiceStatus = isFinal ? '✓ 识别完成' : '识别中...'
+        // 识别完成后自动搜索
+        if (isFinal && cleanText.trim()) {
+          this.doSearch()
+        }
       },
       onError: (error: string) => {
         console.error('[Index] 语音识别错误:', error)
@@ -706,14 +717,25 @@ struct Index {
     this.stopVoiceListening()
     this.showSearchBar = false
     this.voiceStatus = ''
+    this.searchResults = []  // 清空鱼种搜索结果
+    this.diseaseResults = []  // 清空疾病搜索结果
+    this.selectedDisease = null  // 清空选中的疾病
   }
 
-  // 执行搜索
+  // 执行搜索 - 同时搜索鱼种和疾病
   private doSearch(): void {
-    if (this.searchText.trim()) {
-      // TODO: 实现搜索逻辑，可以跳转到百科页面搜索
-      promptAction.showToast({ message: `搜索: ${this.searchText}` })
-      this.hideSearchBar()
+    const keyword = this.searchText.trim()
+    if (keyword) {
+      // 搜索鱼种
+      this.searchResults = fishStore.searchFishes(keyword)
+      // 搜索疾病
+      this.diseaseResults = searchDiseases(keyword)
+      // 清空之前选中的疾病
+      this.selectedDisease = null
+    } else {
+      this.searchResults = []
+      this.diseaseResults = []
+      this.selectedDisease = null
     }
   }
 
@@ -831,14 +853,17 @@ struct Index {
       // 新手引导弹窗 - 最高层级
       if (this.showOnboarding) {
         OnboardingModal({
-          visible: this.showOnboarding
+          visible: this.showOnboarding,
+          onClose: () => {
+            this.markOnboardingSeen()
+          }
         })
       }
     }
     .width('100%')
     .height('100%')
     .bindSheet($$this.showSearchBar, this.SearchSheetContent(), {
-      height: 280,
+      height: SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
       backgroundColor: $r('app.color.surface'),
@@ -1048,6 +1073,8 @@ struct Index {
           .margin({ left: 12 })
           .onChange((value: string) => {
             this.searchText = value
+            // 实时搜索
+            this.doSearch()
           })
           .onSubmit(() => {
             this.doSearch()
@@ -1092,17 +1119,287 @@ struct Index {
           .margin({ top: 8 })
       }
 
-      // 识别结果显示
-      if (this.searchText && !this.isListening) {
-        Text(this.searchText)
-          .fontSize(14)
-          .fontColor($r('app.color.text_primary'))
-          .margin({ top: 16 })
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      // 疾病搜索结果（优先显示）
+      if (this.diseaseResults.length > 0 && !this.isListening) {
+        Column() {
+          // 如果有选中的疾病，显示详情
+          if (this.selectedDisease) {
+            this.DiseaseDetailCard()
+          } else {
+            // 显示疾病列表
+            Text(`🏥 找到 ${this.diseaseResults.length} 个相关疾病`)
+              .fontSize(12)
+              .fontColor('#ef4444')
+              .margin({ top: 16, bottom: 8 })
+
+            ForEach(this.diseaseResults, (disease: FishDisease) => {
+              Row() {
+                // 疾病图标
+                Text(disease.icon)
+                  .fontSize(24)
+                  .width(40)
+                  .height(40)
+                  .textAlign(TextAlign.Center)
+                  .backgroundColor('#ef444420')
+                  .borderRadius(20)
+
+                // 疾病信息
+                Column() {
+                  Text(disease.name)
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor($r('app.color.text_primary'))
+                  Text(disease.description)
+                    .fontSize(12)
+                    .fontColor($r('app.color.text_secondary'))
+                    .margin({ top: 2 })
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                }
+                .alignItems(HorizontalAlign.Start)
+                .margin({ left: 12 })
+                .layoutWeight(1)
+
+                // 严重程度标签
+                Text(disease.severity === 'severe' ? '严重' : disease.severity === 'moderate' ? '中等' : '轻微')
+                  .fontSize(10)
+                  .fontColor(disease.severity === 'severe' ? '#ef4444' : disease.severity === 'moderate' ? '#f97316' : '#22c55e')
+                  .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                  .backgroundColor(disease.severity === 'severe' ? '#ef444420' : disease.severity === 'moderate' ? '#f9731620' : '#22c55e20')
+                  .borderRadius(4)
+              }
+              .width('100%')
+              .padding(12)
+              .backgroundColor($r('app.color.card_highlight'))
+              .borderRadius(12)
+              .margin({ bottom: 8 })
+              .onClick(() => {
+                // 展开显示疾病详情
+                this.selectedDisease = disease
+              })
+            })
+          }
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+      }
+
+      // 鱼种搜索结果列表
+      if (this.searchResults.length > 0 && !this.isListening && !this.selectedDisease) {
+        Column() {
+          Text(`🐟 找到 ${this.searchResults.length} 个鱼种`)
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: this.diseaseResults.length > 0 ? 8 : 16, bottom: 8 })
+
+          // 结果列表（最多显示5条）
+          ForEach(this.searchResults.slice(0, 5), (fish: FishSpecies) => {
+            Row() {
+              // 鱼种图标
+              Text(fish.icon)
+                .fontSize(24)
+                .width(40)
+                .height(40)
+                .textAlign(TextAlign.Center)
+                .backgroundColor(fish.iconBgColor + '20')
+                .borderRadius(20)
+
+              // 鱼种信息
+              Column() {
+                Text(fish.name)
+                  .fontSize(14)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.text_primary'))
+                Text(fish.category + ' · ' + fish.temperament)
+                  .fontSize(12)
+                  .fontColor($r('app.color.text_secondary'))
+                  .margin({ top: 2 })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .margin({ left: 12 })
+              .layoutWeight(1)
+
+              // 箭头
+              Text('›')
+                .fontSize(18)
+                .fontColor($r('app.color.text_secondary'))
+            }
+            .width('100%')
+            .padding(12)
+            .backgroundColor($r('app.color.card_highlight'))
+            .borderRadius(12)
+            .margin({ bottom: 8 })
+            .onClick(() => {
+              // 跳转到鱼种详情页
+              this.hideSearchBar()
+              router.pushUrl({
+                url: 'pages/fish/FishDetailPage',
+                params: { fishId: fish.id }
+              })
+            })
+          })
+
+          // 查看更多
+          if (this.searchResults.length > 5) {
+            Text(`查看全部 ${this.searchResults.length} 个结果 →`)
+              .fontSize(13)
+              .fontColor($r('app.color.primary'))
+              .margin({ top: 8 })
+              .onClick(() => {
+                // 跳转到鱼种列表页面
+                this.hideSearchBar()
+                router.pushUrl({
+                  url: 'pages/fish/FishListPage',
+                  params: { searchKeyword: this.searchText }
+                })
+              })
+          }
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+      }
+
+      // 无结果提示
+      if (this.searchText.trim() && this.searchResults.length === 0 && this.diseaseResults.length === 0 && !this.isListening) {
+        Column() {
+          Text('🔍')
+            .fontSize(32)
+            .margin({ top: 16 })
+          Text('未找到相关内容')
+            .fontSize(14)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ top: 8 })
+        }
+        .width('100%')
       }
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 16, bottom: 24 })
+    .constraintSize({ maxHeight: 500 })
+  }
+
+  // 疾病详情卡片
+  @Builder
+  DiseaseDetailCard() {
+    if (this.selectedDisease) {
+      Column() {
+        // 返回按钮
+        Row() {
+          Text('← 返回列表')
+            .fontSize(13)
+            .fontColor($r('app.color.primary'))
+        }
+        .margin({ bottom: 12 })
+        .onClick(() => {
+          this.selectedDisease = null
+        })
+
+        // 疾病标题
+        Row() {
+          Text(this.selectedDisease.icon)
+            .fontSize(28)
+            .width(48)
+            .height(48)
+            .textAlign(TextAlign.Center)
+            .backgroundColor('#ef444420')
+            .borderRadius(24)
+
+          Column() {
+            Text(this.selectedDisease.name)
+              .fontSize(18)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text(this.selectedDisease.englishName)
+              .fontSize(12)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: 2 })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .margin({ left: 12 })
+        }
+        .width('100%')
+
+        // 描述
+        Text(this.selectedDisease.description)
+          .fontSize(14)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 12 })
+          .lineHeight(20)
+
+        // 症状
+        Column() {
+          Text('🔍 常见症状')
+            .fontSize(13)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ bottom: 6 })
+          Text(this.selectedDisease.symptoms.join('、'))
+            .fontSize(13)
+            .fontColor($r('app.color.text_secondary'))
+            .lineHeight(18)
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .margin({ top: 12 })
+        .padding(12)
+        .backgroundColor($r('app.color.card_highlight'))
+        .borderRadius(8)
+
+        // 治疗方法
+        Column() {
+          Text('💊 治疗方法')
+            .fontSize(13)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ bottom: 6 })
+          ForEach(this.selectedDisease.treatments, (treatment: string, index: number) => {
+            Text(`${index + 1}. ${treatment}`)
+              .fontSize(13)
+              .fontColor($r('app.color.text_secondary'))
+              .lineHeight(20)
+          })
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .margin({ top: 8 })
+        .padding(12)
+        .backgroundColor($r('app.color.card_highlight'))
+        .borderRadius(8)
+
+        // 预防措施
+        Column() {
+          Text('🛡️ 预防措施')
+            .fontSize(13)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ bottom: 6 })
+          Text(this.selectedDisease.preventions.join('、'))
+            .fontSize(13)
+            .fontColor($r('app.color.text_secondary'))
+            .lineHeight(18)
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .margin({ top: 8 })
+        .padding(12)
+        .backgroundColor($r('app.color.card_highlight'))
+        .borderRadius(8)
+
+        // 恢复时间
+        Row() {
+          Text('⏱️ 恢复时间: ')
+            .fontSize(13)
+            .fontColor($r('app.color.text_secondary'))
+          Text(this.selectedDisease.recoveryTime)
+            .fontSize(13)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.primary'))
+        }
+        .margin({ top: 12 })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .margin({ top: 16 })
+    }
   }
 }

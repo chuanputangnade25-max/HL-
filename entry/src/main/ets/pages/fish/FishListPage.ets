@@ -232,6 +232,15 @@ struct FishListPage {
 
   aboutToAppear() {
     this.loadData()
+
+    // 接收路由参数 - 支持搜索关键词
+    const params = router.getParams() as Record<string, string>
+    if (params && params.searchKeyword) {
+      // 延迟执行搜索，确保数据已加载
+      setTimeout(() => {
+        this.searchFish(params.searchKeyword)
+      }, 100)
+    }
   }
 
   loadData() {
