@@ -18,6 +18,7 @@
     "pages/profile/SettingsPage",
     "pages/profile/AboutPage",
     "pages/profile/FAQPage",
-    "pages/profile/AchievementPage"
+    "pages/profile/AchievementPage",
+    "pages/profile/NeumorphicDemoPage"
   ]
 }

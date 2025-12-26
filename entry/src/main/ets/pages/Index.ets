@@ -3,7 +3,7 @@ import { HomePage } from './home/HomePage'
 import { EncyclopediaPage } from './encyclopedia/EncyclopediaPage'
 import { ReminderPage } from './reminder/ReminderPage'
 import { ProfilePage } from './profile/ProfilePage'
-import { curves, router } from '@kit.ArkUI'
+import { curves, router, promptAction } from '@kit.ArkUI'
 import { common } from '@kit.AbilityKit'
 import { achievementStore, AchievementDefinition, AchievementTypeColors } from '../model/AchievementModel'
 import { BubbleBackground } from '../components/BubbleBackground'
@@ -49,13 +49,19 @@ struct Index {
   // 新手引导
   @State showOnboarding: boolean = false
 
-  // Tab配置
+  // Tab配置 - 左右各两个，中间是AI按钮
   private tabItems: TabItemData[] = [
     new TabItemData('首页', $r('app.media.ic_home'), 0),
     new TabItemData('百科', $r('app.media.ic_book'), 1),
     new TabItemData('提醒', $r('app.media.ic_bell'), 2),
     new TabItemData('我的', $r('app.media.ic_person'), 3)
   ]
+
+  // AI气泡按钮动画状态
+  @State aiBubbleScale: number = 1.0
+  @State aiBubbleBreathScale: number = 1.0
+  @State aiBubbleGlowOpacity: number = 0.4
+  private aiBubbleTimerId: number = -1
 
   // 成就达成监听器
   private achievementListener: (definition: AchievementDefinition) => void = (definition: AchievementDefinition) => {
@@ -91,11 +97,40 @@ struct Index {
 
     // 注册成就达成监听器
     achievementStore.addAchievementListener(this.achievementListener)
+
+    // 启动AI气泡呼吸动画
+    this.startAIBubbleAnimation()
   }
 
   aboutToDisappear(): void {
     // 移除成就达成监听器
     achievementStore.removeAchievementListener(this.achievementListener)
+    // 停止AI气泡动画
+    this.stopAIBubbleAnimation()
+  }
+
+  // AI气泡呼吸动画
+  private startAIBubbleAnimation(): void {
+    this.aiBubbleTimerId = setInterval(() => {
+      // 呼吸缩放
+      animateTo({ duration: 1500, curve: Curve.EaseInOut }, () => {
+        this.aiBubbleBreathScale = 1.08
+        this.aiBubbleGlowOpacity = 0.6
+      })
+      setTimeout(() => {
+        animateTo({ duration: 1500, curve: Curve.EaseInOut }, () => {
+          this.aiBubbleBreathScale = 0.95
+          this.aiBubbleGlowOpacity = 0.3
+        })
+      }, 1500)
+    }, 3000)
+  }
+
+  private stopAIBubbleAnimation(): void {
+    if (this.aiBubbleTimerId !== -1) {
+      clearInterval(this.aiBubbleTimerId)
+      this.aiBubbleTimerId = -1
+    }
   }
 
   // 显示成就达成提示
@@ -245,38 +280,73 @@ struct Index {
     Row() {
       // 胶囊形Tab栏容器
       Stack() {
-        // 滑动指示器背景
+        // 滑动指示器背景 - 调整为5等分，跳过中间
         Row()
-          .width('25%')
+          .width('20%')
           .height(52)
           .backgroundColor($r('app.color.primary'))
           .borderRadius(26)
-          .position({ x: `${this.tabIndicatorIndex * 25}%`, y: 0 })
+          .position({
+            x: this.tabIndicatorIndex < 2 ? `${this.tabIndicatorIndex * 20}%` : `${(this.tabIndicatorIndex + 1) * 20}%`,
+            y: 0
+          })
           .animation({
             duration: 300,
             curve: curves.springMotion(0.35, 0.8)
           })
 
-        // Tab项层
+        // Tab项层 - 5等分布局
         Row() {
-          ForEach(this.tabItems, (item: TabItemData) => {
+          // 左侧两个Tab
+          ForEach([this.tabItems[0], this.tabItems[1]], (item: TabItemData) => {
             Row() {
               Image(item.icon)
-                .width(24)
-                .height(24)
+                .width(22)
+                .height(22)
                 .fillColor(this.currentIndex === item.index ? $r('app.color.background') : $r('app.color.text_secondary'))
                 .interpolation(ImageInterpolation.High)
                 .animation({ duration: 200 })
 
               if (this.currentIndex === item.index) {
                 Text(item.title)
-                  .fontSize(14)
+                  .fontSize(12)
                   .fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.background'))
-                  .margin({ left: 6 })
+                  .margin({ left: 4 })
               }
             }
-            .layoutWeight(1)
+            .width('20%')
+            .height(52)
+            .justifyContent(FlexAlign.Center)
+            .onClick(() => {
+              this.switchTab(item.index)
+            })
+          })
+
+          // 中间AI气泡按钮占位
+          Column()
+            .width('20%')
+            .height(52)
+
+          // 右侧两个Tab
+          ForEach([this.tabItems[2], this.tabItems[3]], (item: TabItemData) => {
+            Row() {
+              Image(item.icon)
+                .width(22)
+                .height(22)
+                .fillColor(this.currentIndex === item.index ? $r('app.color.background') : $r('app.color.text_secondary'))
+                .interpolation(ImageInterpolation.High)
+                .animation({ duration: 200 })
+
+              if (this.currentIndex === item.index) {
+                Text(item.title)
+                  .fontSize(12)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.background'))
+                  .margin({ left: 4 })
+              }
+            }
+            .width('20%')
             .height(52)
             .justifyContent(FlexAlign.Center)
             .onClick(() => {
@@ -286,18 +356,76 @@ struct Index {
         }
         .width('100%')
         .height(52)
+
+        // AI气泡按钮 - 悬浮在中间，突出显示
+        this.AIBubbleButton()
       }
       .width('100%')
       .height(52)
     }
     .height(68)
     .padding({ left: 8, right: 8, top: 8, bottom: 8 })
-    .backgroundBlurStyle(BlurStyle.Regular)
-    .backgroundColor($r('app.color.surface'))
-    .opacity(0.9) // 降低透明度（更趋向实色），增强质感
+    .backgroundBlurStyle(BlurStyle.Thin)
+    .backgroundColor(Color.Transparent)
     .borderRadius(34)
-    .shadow({ radius: 20, color: '#0000000F', offsetY: 8 })
+    .borderWidth(1)
+    .borderColor($r('app.color.divider'))
     .margin({ left: 24, right: 24 })
+  }
+
+  // AI气泡按钮 - 使用 bubble.png 图片
+  @Builder
+  AIBubbleButton() {
+    Stack() {
+      // 外发光效果
+      Circle()
+        .width(72)
+        .height(72)
+        .fill(Color.Transparent)
+        .radialGradient({
+          center: ['50%', '50%'],
+          radius: 36,
+          colors: [
+            ['#36e27b50', 0],
+            ['#36e27b20', 0.5],
+            ['#36e27b00', 1]
+          ]
+        })
+        .opacity(this.aiBubbleGlowOpacity)
+
+      // 气泡图片
+      Image($r('app.media.bubble'))
+        .width(56)
+        .height(56)
+        .objectFit(ImageFit.Contain)
+    }
+    .width(72)
+    .height(72)
+    .position({ x: '50%', y: -10 })
+    .translate({ x: -36 })
+    .scale({
+      x: this.aiBubbleScale * this.aiBubbleBreathScale,
+      y: this.aiBubbleScale * this.aiBubbleBreathScale
+    })
+    .animation({
+      duration: 150,
+      curve: curves.springMotion(0.4, 0.8)
+    })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.aiBubbleScale = 0.85
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.aiBubbleScale = 1.0
+      }
+    })
+    .onClick(() => {
+      this.onAIBubbleTap()
+    })
+  }
+
+  // AI按钮点击处理
+  private onAIBubbleTap(): void {
+    promptAction.showToast({ message: 'AI 智能助手即将上线' })
   }
 
   build() {

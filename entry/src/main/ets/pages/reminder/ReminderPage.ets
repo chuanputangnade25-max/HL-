@@ -173,6 +173,9 @@ export struct ReminderPage {
   @State editingReminderData: UserReminder | null = null
   @State editingFrequency: string = '每天'
   @State editingTimes: string[] = ['08:00']
+  // 左滑提示动画
+  @State swipeHintOffset: number = 0
+  private swipeHintTimerId: number = -1
   // 定时刷新器ID
   private refreshTimerId: number = -1
 
@@ -235,10 +238,43 @@ export struct ReminderPage {
     // 启动定时刷新（每分钟刷新一次，确保任务状态及时更新）
     this.startAutoRefresh()
 
+    // 启动左滑提示动画
+    this.startSwipeHintAnimation()
+
     // 延迟触发入场动画
     setTimeout(() => {
       this.showContent = true
     }, 50)
+  }
+
+  // 启动左滑提示动画
+  private startSwipeHintAnimation(): void {
+    this.swipeHintTimerId = setInterval(() => {
+      // 向左移动
+      animateTo({
+        duration: 600,
+        curve: Curve.EaseInOut
+      }, () => {
+        this.swipeHintOffset = -6
+      })
+      // 回弹
+      setTimeout(() => {
+        animateTo({
+          duration: 400,
+          curve: Curve.EaseOut
+        }, () => {
+          this.swipeHintOffset = 0
+        })
+      }, 600)
+    }, 2000)
+  }
+
+  // 停止左滑提示动画
+  private stopSwipeHintAnimation(): void {
+    if (this.swipeHintTimerId !== -1) {
+      clearInterval(this.swipeHintTimerId)
+      this.swipeHintTimerId = -1
+    }
   }
 
   // 启动自动刷新
@@ -380,6 +416,7 @@ export struct ReminderPage {
 
   aboutToDisappear(): void {
     this.stopAutoRefresh()
+    this.stopSwipeHintAnimation()
   }
 
   loadData(): void {
@@ -2667,7 +2704,7 @@ export struct ReminderPage {
               end: this.ReminderSwipeActions(reminder),
               edgeEffect: SwipeEdgeEffect.Spring
             })
-          }, (reminder: UserReminder) => reminder.id.toString())
+          }, (reminder: UserReminder) => `${reminder.id}_${reminder.frequency}_${reminder.times.join('-')}`)
         }
         .width('100%')
         .scrollBar(BarState.Off)
@@ -2734,9 +2771,10 @@ export struct ReminderPage {
     Row({ space: 8 }) {
       // 编辑按钮（圆形）
       Column() {
-        Text('✏')
-          .fontSize(16)
-          .fontColor(Color.White)
+        Image($r('app.media.edit'))
+          .width(20)
+          .height(20)
+          .fillColor(Color.White)
       }
       .width(44)
       .height(44)
@@ -2753,9 +2791,10 @@ export struct ReminderPage {
 
       // 删除按钮（圆形）
       Column() {
-        Text('🗑')
-          .fontSize(16)
-          .fontColor(Color.White)
+        Image($r('app.media.delete'))
+          .width(20)
+          .height(20)
+          .fillColor(Color.White)
       }
       .width(44)
       .height(44)
@@ -2793,7 +2832,7 @@ export struct ReminderPage {
     )
   }
 
-  // 胶囊样式提醒项（无点击展开）
+  // 胶囊样式提醒项（带左滑标识动画）
   @Builder
   CapsuleReminderItem(reminder: UserReminder) {
     Row() {
@@ -2830,6 +2869,14 @@ export struct ReminderPage {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       .margin({ left: 12 })
+
+      // 左滑标识（带动画）
+      Image($r('app.media.arrow_left'))
+        .width(16)
+        .height(16)
+        .fillColor($r('app.color.text_tertiary'))
+        .translate({ x: this.swipeHintOffset })
+        .opacity(0.6 + Math.abs(this.swipeHintOffset) * 0.05)
     }
     .width('100%')
     .padding({ left: 14, right: 14, top: 12, bottom: 12 })

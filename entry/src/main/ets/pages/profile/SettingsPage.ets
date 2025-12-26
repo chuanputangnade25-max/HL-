@@ -119,6 +119,7 @@ struct SettingsPage {
         Column() {
           this.NotificationSection()
           this.PreferencesSection()
+          this.LabSection()
           this.HelpSection()
           this.VersionSection()
         }
@@ -488,6 +489,31 @@ struct SettingsPage {
         Divider().color($r('app.color.divider'))
         this.SettingItemClickableIcon($r('app.media.info'), '关于我们', '#14b8a6', () => {
           router.pushUrl({ url: 'pages/profile/AboutPage' })
+        })
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width('100%')
+    .margin({ top: 24 })
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  LabSection() {
+    Column() {
+      Text('实验室')
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .margin({ bottom: 12, left: 4 })
+
+      Column() {
+        this.SettingItemClickableIcon($r('app.media.star'), '新拟态效果', '#a855f7', () => {
+          router.pushUrl({ url: 'pages/profile/NeumorphicDemoPage' })
         })
       }
       .width('100%')
