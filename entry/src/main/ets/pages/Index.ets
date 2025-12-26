@@ -4,11 +4,13 @@ import { EncyclopediaPage } from './encyclopedia/EncyclopediaPage'
 import { ReminderPage } from './reminder/ReminderPage'
 import { ProfilePage } from './profile/ProfilePage'
 import { curves, router, promptAction } from '@kit.ArkUI'
-import { common } from '@kit.AbilityKit'
+import { common, abilityAccessCtrl, Permissions } from '@kit.AbilityKit'
 import { achievementStore, AchievementDefinition, AchievementTypeColors } from '../model/AchievementModel'
 import { BubbleBackground } from '../components/BubbleBackground'
 import { OnboardingModal } from '../components/OnboardingModal'
 import { OnboardingStore } from '../utils/OnboardingStore'
+import { fishTips } from '../data/FishTipsData'
+import { SpeechService, SpeechCallback } from '../services/SpeechService'
 
 // Tab项数据类
 class TabItemData {
@@ -60,8 +62,29 @@ struct Index {
   // AI气泡按钮动画状态
   @State aiBubbleScale: number = 1.0
   @State aiBubbleBreathScale: number = 1.0
-  @State aiBubbleGlowOpacity: number = 0.4
-  private aiBubbleTimerId: number = -1
+
+  // 养鱼小百科对话气泡状态
+  @State showTipBubble: boolean = false
+  @State tipBubbleProgress: number = 0
+  @State currentTip: string = ''
+  private tipIndex: number = 0
+  private tipAutoHideTimerId: number = -1  // 气泡自动隐藏计时器
+
+  // 搜索栏状态
+  @State showSearchBar: boolean = false
+  @State searchBarProgress: number = 0
+  @State searchText: string = ''
+  @State isListening: boolean = false
+  @State voiceWaveScale: number = 1.0
+  private voiceAnimTimerId: number = -1
+
+  // 气泡按钮交互状态
+  private bubbleTouchDownTime: number = 0      // 按下时间戳
+  private bubbleLongPressTimerId: number = -1  // 长按计时器
+  private lastTapTime: number = 0              // 上次点击时间（防抖用）
+  private readonly DEBOUNCE_DELAY: number = 1500      // 防抖间隔 1.5秒
+  private readonly LONG_PRESS_DURATION: number = 2500 // 长按触发时间 2.5秒
+  private readonly TIP_DISPLAY_DURATION: number = 3000 // 气泡显示时间 3秒
 
   // 成就达成监听器
   private achievementListener: (definition: AchievementDefinition) => void = (definition: AchievementDefinition) => {
@@ -109,27 +132,37 @@ struct Index {
     this.stopAIBubbleAnimation()
   }
 
-  // AI气泡呼吸动画
+  // AI气泡呼吸动画 - 无缝循环
+  private breathTimerId: number = -1
+  private isBreathingIn: boolean = true
+
   private startAIBubbleAnimation(): void {
-    this.aiBubbleTimerId = setInterval(() => {
-      // 呼吸缩放
-      animateTo({ duration: 1500, curve: Curve.EaseInOut }, () => {
-        this.aiBubbleBreathScale = 1.08
-        this.aiBubbleGlowOpacity = 0.6
-      })
-      setTimeout(() => {
-        animateTo({ duration: 1500, curve: Curve.EaseInOut }, () => {
-          this.aiBubbleBreathScale = 0.95
-          this.aiBubbleGlowOpacity = 0.3
-        })
-      }, 1500)
-    }, 3000)
+    // 使用定时器驱动，确保无缝衔接
+    const breathDuration = 1600  // 单次呼吸时长
+    
+    // 立即开始第一次动画
+    this.doBreath()
+    
+    // 定时切换呼吸方向
+    this.breathTimerId = setInterval(() => {
+      this.isBreathingIn = !this.isBreathingIn
+      this.doBreath()
+    }, breathDuration)
+  }
+
+  private doBreath(): void {
+    animateTo({
+      duration: 1600,
+      curve: Curve.Linear  // 线性过渡，配合定时器实现无缝
+    }, () => {
+      this.aiBubbleBreathScale = this.isBreathingIn ? 1.08 : 0.96
+    })
   }
 
   private stopAIBubbleAnimation(): void {
-    if (this.aiBubbleTimerId !== -1) {
-      clearInterval(this.aiBubbleTimerId)
-      this.aiBubbleTimerId = -1
+    if (this.breathTimerId !== -1) {
+      clearInterval(this.breathTimerId)
+      this.breathTimerId = -1
     }
   }
 
@@ -374,59 +407,341 @@ struct Index {
     .margin({ left: 24, right: 24 })
   }
 
-  // AI气泡按钮 - 使用 bubble.png 图片
+  // AI气泡按钮 - 只有气泡图片，呼吸动效
   @Builder
   AIBubbleButton() {
+    // 用 Stack 容器包裹，确保点击区域正确
     Stack() {
-      // 外发光效果
-      Circle()
-        .width(72)
-        .height(72)
-        .fill(Color.Transparent)
-        .radialGradient({
-          center: ['50%', '50%'],
-          radius: 36,
-          colors: [
-            ['#36e27b50', 0],
-            ['#36e27b20', 0.5],
-            ['#36e27b00', 1]
-          ]
-        })
-        .opacity(this.aiBubbleGlowOpacity)
+      // 透明点击区域 - 确保不穿透
+      Column()
+        .width(82)
+        .height(82)
+        .backgroundColor(Color.Transparent)
 
-      // 气泡图片
+      // 气泡图片 - 纯净呼吸效果
       Image($r('app.media.bubble'))
-        .width(56)
-        .height(56)
+        .width(82)
+        .height(82)
         .objectFit(ImageFit.Contain)
+        .scale({
+          x: this.aiBubbleScale * this.aiBubbleBreathScale,
+          y: this.aiBubbleScale * this.aiBubbleBreathScale
+        })
+        .animation({
+          duration: 150,
+          curve: curves.springMotion(0.4, 0.8)
+        })
     }
-    .width(72)
-    .height(72)
-    .position({ x: '50%', y: -10 })
-    .translate({ x: -36 })
-    .scale({
-      x: this.aiBubbleScale * this.aiBubbleBreathScale,
-      y: this.aiBubbleScale * this.aiBubbleBreathScale
-    })
-    .animation({
-      duration: 150,
-      curve: curves.springMotion(0.4, 0.8)
-    })
+    .width(82)
+    .height(82)
+    .position({ x: '50%', y: -22 })
+    .translate({ x: -41 })
+    .clip(false)
+    .hitTestBehavior(HitTestMode.Block)
     .onTouch((event: TouchEvent) => {
-      if (event.type === TouchType.Down) {
-        this.aiBubbleScale = 0.85
-      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-        this.aiBubbleScale = 1.0
-      }
-    })
-    .onClick(() => {
-      this.onAIBubbleTap()
+      this.handleBubbleTouch(event)
     })
   }
 
-  // AI按钮点击处理
+  // 处理气泡触摸事件
+  private handleBubbleTouch(event: TouchEvent): void {
+    if (event.type === TouchType.Down) {
+      // 按下 - 记录时间，缩小气泡，启动长按计时器
+      this.bubbleTouchDownTime = Date.now()
+      this.aiBubbleScale = 0.85
+
+      // 清除之前的长按计时器
+      if (this.bubbleLongPressTimerId !== -1) {
+        clearTimeout(this.bubbleLongPressTimerId)
+      }
+
+      // 启动长按计时器 (2.5秒)
+      this.bubbleLongPressTimerId = setTimeout(() => {
+        this.bubbleLongPressTimerId = -1
+        this.aiBubbleScale = 1.0
+        this.onAIBubbleLongPress()
+      }, this.LONG_PRESS_DURATION)
+
+    } else if (event.type === TouchType.Up) {
+      // 松开 - 恢复气泡大小
+      this.aiBubbleScale = 1.0
+      const pressDuration = Date.now() - this.bubbleTouchDownTime
+
+      // 清除长按计时器
+      if (this.bubbleLongPressTimerId !== -1) {
+        clearTimeout(this.bubbleLongPressTimerId)
+        this.bubbleLongPressTimerId = -1
+
+        // 如果按下时间小于长按阈值，视为点击
+        if (pressDuration < this.LONG_PRESS_DURATION) {
+          this.handleBubbleTap()
+        }
+      }
+
+    } else if (event.type === TouchType.Cancel) {
+      // 取消 - 恢复气泡大小，清除计时器
+      this.aiBubbleScale = 1.0
+      if (this.bubbleLongPressTimerId !== -1) {
+        clearTimeout(this.bubbleLongPressTimerId)
+        this.bubbleLongPressTimerId = -1
+      }
+    }
+  }
+
+  // 处理气泡点击（带防抖）
+  private handleBubbleTap(): void {
+    const now = Date.now()
+
+    // 如果气泡正在显示，直接切换内容（不受防抖限制）
+    if (this.showTipBubble) {
+      this.switchTipContent()
+      return
+    }
+
+    // 防抖检查：1.5秒内的重复点击忽略
+    if (now - this.lastTapTime < this.DEBOUNCE_DELAY) {
+      return
+    }
+
+    this.lastTapTime = now
+    this.onAIBubbleTap()
+  }
+
+  // 切换气泡内容（气泡显示时点击）
+  private switchTipContent(): void {
+    // 清除自动隐藏计时器
+    if (this.tipAutoHideTimerId !== -1) {
+      clearTimeout(this.tipAutoHideTimerId)
+    }
+
+    // 切换到新内容
+    this.tipIndex = Math.floor(Math.random() * fishTips.length)
+    this.currentTip = fishTips[this.tipIndex]
+
+    // 重新设置 3 秒后自动隐藏
+    this.tipAutoHideTimerId = setTimeout(() => {
+      this.tipAutoHideTimerId = -1
+      this.hideTipBubble()
+    }, this.TIP_DISPLAY_DURATION)
+  }
+
+  // AI按钮长按处理 - 打开搜索栏并开启语音
+  private onAIBubbleLongPress(): void {
+    // 隐藏小百科气泡（如果显示中）
+    if (this.showTipBubble) {
+      this.hideTipBubble()
+    }
+
+    // 显示搜索栏
+    this.showSearchBar = true
+    this.searchBarProgress = 0
+    this.searchText = ''
+
+    // 弹出动画
+    setTimeout(() => {
+      animateTo({
+        duration: 350,
+        curve: curves.springMotion(0.6, 0.8)
+      }, () => {
+        this.searchBarProgress = 1
+      })
+    }, 50)
+
+    // 自动开启语音识别
+    setTimeout(() => {
+      this.startVoiceListening()
+    }, 400)
+  }
+
+  // 开始语音监听
+  private async startVoiceListening(): Promise<void> {
+    // 先检查麦克风权限
+    const hasPermission = await this.checkMicrophonePermission()
+    if (!hasPermission) {
+      promptAction.showToast({ message: '需要麦克风权限才能使用语音输入' })
+      return
+    }
+
+    this.isListening = true
+    this.startVoiceWaveAnimation()
+
+    // 使用语音识别服务
+    const speechService = SpeechService.getInstance()
+    const callback: SpeechCallback = {
+      onResult: (text: string, isFinal: boolean) => {
+        this.searchText = text
+        if (isFinal && text.trim()) {
+          // 最终结果，可以自动搜索
+          // this.doSearch()
+        }
+      },
+      onError: (error: string) => {
+        console.error('[Index] 语音识别错误:', error)
+        promptAction.showToast({ message: '语音识别失败，请重试' })
+        this.stopVoiceListening()
+      },
+      onStart: () => {
+        console.info('[Index] 语音识别已开始')
+      },
+      onEnd: () => {
+        console.info('[Index] 语音识别已结束')
+        this.isListening = false
+        this.stopVoiceWaveAnimation()
+      }
+    }
+
+    const success = await speechService.startRecognition(callback)
+    if (!success) {
+      this.isListening = false
+      this.stopVoiceWaveAnimation()
+    }
+  }
+
+  // 检查麦克风权限
+  private async checkMicrophonePermission(): Promise<boolean> {
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const atManager = abilityAccessCtrl.createAtManager()
+      const permissions: Permissions[] = ['ohos.permission.MICROPHONE']
+
+      // 检查权限状态
+      const grantStatus = await atManager.checkAccessToken(
+        context.applicationInfo.accessTokenId,
+        'ohos.permission.MICROPHONE'
+      )
+
+      if (grantStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED) {
+        return true
+      }
+
+      // 请求权限
+      const result = await atManager.requestPermissionsFromUser(context, permissions)
+      return result.authResults[0] === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED
+    } catch (err) {
+      console.error('[Index] 检查麦克风权限失败:', err)
+      return false
+    }
+  }
+
+  // 停止语音监听
+  private async stopVoiceListening(): Promise<void> {
+    if (!this.isListening) return
+
+    const speechService = SpeechService.getInstance()
+    await speechService.stopRecognition()
+
+    this.isListening = false
+    this.stopVoiceWaveAnimation()
+  }
+
+  // 取消语音监听
+  private async cancelVoiceListening(): Promise<void> {
+    if (!this.isListening) return
+
+    const speechService = SpeechService.getInstance()
+    await speechService.cancelRecognition()
+
+    this.isListening = false
+    this.stopVoiceWaveAnimation()
+  }
+
+  // 语音波动动画
+  private startVoiceWaveAnimation(): void {
+    this.voiceAnimTimerId = setInterval(() => {
+      animateTo({
+        duration: 300,
+        curve: Curve.EaseInOut
+      }, () => {
+        this.voiceWaveScale = 1.2
+      })
+      setTimeout(() => {
+        animateTo({
+          duration: 300,
+          curve: Curve.EaseInOut
+        }, () => {
+          this.voiceWaveScale = 0.9
+        })
+      }, 300)
+    }, 600)
+  }
+
+  private stopVoiceWaveAnimation(): void {
+    if (this.voiceAnimTimerId !== -1) {
+      clearInterval(this.voiceAnimTimerId)
+      this.voiceAnimTimerId = -1
+    }
+    this.voiceWaveScale = 1.0
+  }
+
+  // 隐藏搜索栏
+  private hideSearchBar(): void {
+    this.cancelVoiceListening()
+    animateTo({
+      duration: 250,
+      curve: Curve.EaseOut
+    }, () => {
+      this.searchBarProgress = 0
+    })
+
+    setTimeout(() => {
+      this.showSearchBar = false
+      this.searchText = ''
+    }, 250)
+  }
+
+  // 执行搜索
+  private doSearch(): void {
+    if (this.searchText.trim()) {
+      // TODO: 实现搜索逻辑，可以跳转到百科页面搜索
+      promptAction.showToast({ message: `搜索: ${this.searchText}` })
+      this.hideSearchBar()
+    }
+  }
+
+  // AI按钮点击处理 - 显示养鱼小百科
   private onAIBubbleTap(): void {
-    promptAction.showToast({ message: 'AI 智能助手即将上线' })
+    // 随机选择一条知识
+    this.tipIndex = Math.floor(Math.random() * fishTips.length)
+    this.currentTip = fishTips[this.tipIndex]
+
+    // 显示对话气泡
+    this.showTipBubble = true
+    this.tipBubbleProgress = 0
+
+    // 弹出动画
+    setTimeout(() => {
+      animateTo({
+        duration: 400,
+        curve: curves.springMotion(0.5, 0.7)
+      }, () => {
+        this.tipBubbleProgress = 1
+      })
+    }, 50)
+
+    // 清除之前的自动隐藏计时器
+    if (this.tipAutoHideTimerId !== -1) {
+      clearTimeout(this.tipAutoHideTimerId)
+    }
+
+    // 3秒后自动关闭
+    this.tipAutoHideTimerId = setTimeout(() => {
+      this.tipAutoHideTimerId = -1
+      this.hideTipBubble()
+    }, this.TIP_DISPLAY_DURATION)
+  }
+
+  // 隐藏对话气泡
+  private hideTipBubble(): void {
+    animateTo({
+      duration: 250,
+      curve: Curve.EaseOut
+    }, () => {
+      this.tipBubbleProgress = 0
+    })
+    
+    setTimeout(() => {
+      this.showTipBubble = false
+    }, 250)
   }
 
   build() {
@@ -476,6 +791,16 @@ struct Index {
       .width('100%')
       .height('100%')
       .hitTestBehavior(HitTestMode.Transparent)
+
+      // 养鱼小百科对话气泡
+      if (this.showTipBubble) {
+        this.TipBubble()
+      }
+
+      // 搜索栏 - 从底部弹出
+      if (this.showSearchBar) {
+        this.SearchBarPanel()
+      }
 
       // 成就达成提示 - 胶囊样式，最高层级
       if (this.showAchievementToast && this.achievementToShow) {
@@ -552,5 +877,234 @@ struct Index {
         this.hideAchievementToast()
       })
     }
+  }
+
+  // 养鱼小百科对话气泡
+  @Builder
+  TipBubble() {
+    Column() {
+      // 对话气泡内容
+      Column() {
+        // 标题
+        Row() {
+          Text('🐟')
+            .fontSize(16)
+          Text('养鱼小百科')
+            .fontSize(14)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.primary'))
+            .margin({ left: 6 })
+        }
+        .margin({ bottom: 10 })
+
+        // 知识内容
+        Text(this.currentTip)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .lineHeight(22)
+
+        // 点击换一条提示
+        Text('点击换一条 →')
+          .fontSize(12)
+          .fontColor($r('app.color.text_secondary'))
+          .margin({ top: 12 })
+      }
+      .width('85%')
+      .padding(16)
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius(16)
+      .borderWidth(1)
+      .borderColor($r('app.color.divider'))
+
+      // 气泡尖角（指向下方气泡按钮）
+      Stack()
+        .width(16)
+        .height(16)
+        .backgroundColor($r('app.color.surface'))
+        .borderWidth({ right: 1, bottom: 1 })
+        .borderColor($r('app.color.divider'))
+        .rotate({ angle: 45 })
+        .margin({ top: -9 })
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+    .position({ bottom: 140 })
+    .zIndex(99998)
+    .opacity(this.tipBubbleProgress)
+    .scale({
+      x: 0.8 + this.tipBubbleProgress * 0.2,
+      y: 0.8 + this.tipBubbleProgress * 0.2
+    })
+    .translate({ y: 20 - this.tipBubbleProgress * 20 })
+    .onClick(() => {
+      // 点击换一条
+      this.tipIndex = Math.floor(Math.random() * fishTips.length)
+      this.currentTip = fishTips[this.tipIndex]
+    })
+  }
+
+  // 搜索栏面板 - 从底部弹出
+  @Builder
+  SearchBarPanel() {
+    Column() {
+      // 遮罩层
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#00000060')
+        .opacity(this.searchBarProgress)
+        .onClick(() => {
+          this.hideSearchBar()
+        })
+
+      // 搜索栏容器
+      Column() {
+        // 拖动指示条
+        Row()
+          .width(40)
+          .height(4)
+          .backgroundColor($r('app.color.divider'))
+          .borderRadius(2)
+          .margin({ top: 12, bottom: 16 })
+
+        // 标题
+        Row() {
+          Text('🔍')
+            .fontSize(18)
+          Text('智能搜索')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .margin({ left: 8 })
+        }
+        .margin({ bottom: 16 })
+
+        // 搜索输入框
+        Row() {
+          // 语音按钮
+          Column() {
+            Text(this.isListening ? '🎙️' : '🎤')
+              .fontSize(20)
+          }
+          .width(44)
+          .height(44)
+          .backgroundColor(this.isListening ? '#36e27b30' : '#36e27b20')
+          .borderRadius(22)
+          .justifyContent(FlexAlign.Center)
+          .scale({ x: this.voiceWaveScale, y: this.voiceWaveScale })
+          .animation({ duration: 300, curve: Curve.EaseInOut })
+          .onClick(() => {
+            if (this.isListening) {
+              this.stopVoiceListening()
+            } else {
+              this.startVoiceListening()
+            }
+          })
+
+          // 输入框
+          TextInput({ placeholder: '说点什么或输入关键词...', text: this.searchText })
+            .layoutWeight(1)
+            .height(44)
+            .backgroundColor($r('app.color.card_highlight'))
+            .borderRadius(22)
+            .padding({ left: 16, right: 16 })
+            .fontSize(14)
+            .fontColor($r('app.color.text_primary'))
+            .placeholderColor($r('app.color.text_secondary'))
+            .margin({ left: 12 })
+            .onChange((value: string) => {
+              this.searchText = value
+            })
+            .onSubmit(() => {
+              this.doSearch()
+            })
+
+          // 搜索按钮
+          Column() {
+            Text('→')
+              .fontSize(18)
+              .fontColor($r('app.color.background'))
+          }
+          .width(44)
+          .height(44)
+          .backgroundColor($r('app.color.primary'))
+          .borderRadius(22)
+          .justifyContent(FlexAlign.Center)
+          .margin({ left: 12 })
+          .onClick(() => {
+            this.doSearch()
+          })
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16 })
+
+        // 语音状态提示
+        if (this.isListening) {
+          Row() {
+            // 波形动画指示
+            ForEach([1, 2, 3, 4, 5], (item: number) => {
+              Column()
+                .width(4)
+                .height(12 + Math.random() * 12)
+                .backgroundColor($r('app.color.primary'))
+                .borderRadius(2)
+                .margin({ left: 3, right: 3 })
+                .animation({ duration: 200 + item * 50, curve: Curve.EaseInOut })
+            })
+            Text('正在聆听...')
+              .fontSize(12)
+              .fontColor($r('app.color.primary'))
+              .margin({ left: 12 })
+          }
+          .margin({ top: 16 })
+          .justifyContent(FlexAlign.Center)
+        }
+
+        // 快捷搜索标签
+        Column() {
+          Text('热门搜索')
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+            .margin({ bottom: 12 })
+
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+            ForEach(['孔雀鱼', '水质检测', '白点病', '换水', '硝化细菌', '混养'], (tag: string) => {
+              Text(tag)
+                .fontSize(12)
+                .fontColor($r('app.color.text_primary'))
+                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+                .backgroundColor($r('app.color.card_highlight'))
+                .borderRadius(14)
+                .margin({ right: 8, bottom: 8 })
+                .onClick(() => {
+                  this.searchText = tag
+                  this.doSearch()
+                })
+            })
+          }
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 20 })
+        .alignItems(HorizontalAlign.Start)
+
+        // 底部安全区
+        Row()
+          .width('100%')
+          .height(34)
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.surface'))
+      .borderRadius({ topLeft: 24, topRight: 24 })
+      .position({ bottom: 0 })
+      .translate({ y: (1 - this.searchBarProgress) * 300 })
+      .animation({
+        duration: 350,
+        curve: curves.springMotion(0.6, 0.8)
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .position({ top: 0 })
+    .zIndex(99999)
   }
 }

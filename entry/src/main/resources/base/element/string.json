@@ -31,6 +31,10 @@
     {
       "name": "location_permission_reason",
       "value": "用于扫描附近的蓝牙设备"
+    },
+    {
+      "name": "microphone_permission_reason",
+      "value": "用于语音搜索养鱼知识"
     }
   ]
 }

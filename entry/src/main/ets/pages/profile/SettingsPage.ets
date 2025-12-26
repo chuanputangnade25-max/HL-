@@ -515,6 +515,14 @@ struct SettingsPage {
         this.SettingItemClickableIcon($r('app.media.star'), '新拟态效果', '#a855f7', () => {
           router.pushUrl({ url: 'pages/profile/NeumorphicDemoPage' })
         })
+        Divider().color($r('app.color.divider'))
+        this.SettingItemClickableIcon($r('app.media.signal'), '语音交互演示', '#3b82f6', () => {
+          router.pushUrl({ url: 'pages/profile/VoiceInteractionDemoPage' })
+        })
+        Divider().color($r('app.color.divider'))
+        this.SettingItemClickableIcon($r('app.media.signal'), '录音测试', '#ef4444', () => {
+          router.pushUrl({ url: 'pages/profile/AudioRecordTestPage' })
+        })
       }
       .width('100%')
       .backgroundColor($r('app.color.surface'))

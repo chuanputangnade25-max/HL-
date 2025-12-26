@@ -9,6 +9,8 @@ export struct AIBubbleButton {
   @Prop buttonSize: number = 64
   // 点击回调
   onTap: () => void = () => {}
+  // 防抖间隔（毫秒）
+  @Prop debounceDelay: number = 300
   // 动画状态
   @State private scale: number = 1.0
   @State private breathScale: number = 1.0
@@ -18,6 +20,8 @@ export struct AIBubbleButton {
   // 定时器
   private breathTimerId: number = -1
   private glowTimerId: number = -1
+  // 防抖状态
+  private lastClickTime: number = 0
 
   aboutToAppear(): void {
     this.startBreathAnimation()
@@ -222,7 +226,11 @@ export struct AIBubbleButton {
       }
     })
     .onClick(() => {
-      this.onTap()
+      const now = Date.now()
+      if (now - this.lastClickTime >= this.debounceDelay) {
+        this.lastClickTime = now
+        this.onTap()
+      }
     })
   }
 }
@@ -232,11 +240,15 @@ export struct AIBubbleButton {
 export struct AIBubbleButtonDark {
   @Prop buttonSize: number = 64
   onTap: () => void = () => {}
+  // 防抖间隔（毫秒）
+  @Prop debounceDelay: number = 300
   @State private scale: number = 1.0
   @State private breathScale: number = 1.0
   @State private pulseOpacity: number = 0.4
   private breathTimerId: number = -1
   private pulseTimerId: number = -1
+  // 防抖状态
+  private lastClickTime: number = 0
 
   aboutToAppear(): void {
     this.startBreathAnimation()
@@ -383,7 +395,11 @@ export struct AIBubbleButtonDark {
       }
     })
     .onClick(() => {
-      this.onTap()
+      const now = Date.now()
+      if (now - this.lastClickTime >= this.debounceDelay) {
+        this.lastClickTime = now
+        this.onTap()
+      }
     })
   }
 }

@@ -19,6 +19,8 @@
     "pages/profile/AboutPage",
     "pages/profile/FAQPage",
     "pages/profile/AchievementPage",
-    "pages/profile/NeumorphicDemoPage"
+    "pages/profile/NeumorphicDemoPage",
+    "pages/profile/VoiceInteractionDemoPage",
+    "pages/profile/AudioRecordTestPage"
   ]
 }
