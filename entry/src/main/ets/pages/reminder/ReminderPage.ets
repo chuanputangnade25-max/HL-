@@ -28,6 +28,10 @@ const CHECKBOX_BOUNCE_SCALE: number = 1.2       // Checkbox弹跳缩放
 const COMPLETED_OPACITY: number = 0.6           // 完成状态透明度
 const FADE_DURATION: number = 200               // 淡入淡出时长(ms)
 
+// 左滑操作按钮常量
+const SWIPE_ACTION_WIDTH: number = 70           // 左滑操作按钮宽度
+const SWIPE_ACTION_ICON_SIZE: number = 20       // 左滑操作图标尺寸
+
 // Tab标签数据类
 class TabLabelData {
   label: string
@@ -999,14 +1003,33 @@ export struct ReminderPage {
       .width('100%')
       .margin({ bottom: 12 })
 
-      // 逾期的临时任务
-      ForEach(this.overdueTempTasks, (task: TempTask) => {
-        this.OverdueTempTaskItem(task)
-      })
+      // 使用 List 实现左滑操作
+      List({ space: 0 }) {
+        // 逾期的临时任务
+        ForEach(this.overdueTempTasks, (task: TempTask) => {
+          ListItem() {
+            this.OverdueTempTaskItem(task)
+          }
+          .swipeAction({
+            end: this.TempTaskSwipeAction(task),
+            edgeEffect: SwipeEdgeEffect.Spring
+          })
+        }, (task: TempTask) => `temp_${task.id}`)
 
-      ForEach(this.overdueTasks, (task: ReminderTask) => {
-        this.TaskItem(task, true)
-      })
+        // 逾期的常规任务
+        ForEach(this.overdueTasks, (task: ReminderTask) => {
+          ListItem() {
+            this.TaskItem(task, true)
+          }
+          .swipeAction({
+            end: this.TaskSwipeAction(task),
+            edgeEffect: SwipeEdgeEffect.Spring
+          })
+        }, (task: ReminderTask) => `task_${task.id}`)
+      }
+      .width('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.None)
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 24 })
@@ -1037,14 +1060,33 @@ export struct ReminderPage {
       .width('100%')
       .margin({ bottom: 12 })
 
-      // 即将待办的临时任务
-      ForEach(this.upcomingTempTasks, (task: TempTask) => {
-        this.UpcomingTempTaskItem(task)
-      })
+      // 使用 List 实现左滑操作
+      List({ space: 0 }) {
+        // 即将待办的临时任务
+        ForEach(this.upcomingTempTasks, (task: TempTask) => {
+          ListItem() {
+            this.UpcomingTempTaskItem(task)
+          }
+          .swipeAction({
+            end: this.TempTaskSwipeAction(task),
+            edgeEffect: SwipeEdgeEffect.Spring
+          })
+        }, (task: TempTask) => `upcoming_temp_${task.id}`)
 
-      ForEach(this.upcomingTasks, (task: ReminderTask) => {
-        this.TaskItem(task, false)
-      })
+        // 即将待办的常规任务
+        ForEach(this.upcomingTasks, (task: ReminderTask) => {
+          ListItem() {
+            this.TaskItem(task, false)
+          }
+          .swipeAction({
+            end: this.TaskSwipeAction(task),
+            edgeEffect: SwipeEdgeEffect.Spring
+          })
+        }, (task: ReminderTask) => `upcoming_task_${task.id}`)
+      }
+      .width('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.None)
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 24 })
@@ -1127,17 +1169,32 @@ export struct ReminderPage {
 
       if (this.getTodayTotalCount() > 0) {
         if (this.isTodayTasksExpanded) {
-          // 展开状态：显示任务列表（带淡入淡出动画）
-          Column() {
+          // 展开状态：使用 List 实现左滑操作
+          List({ space: 0 }) {
             // 临时任务（带标签）
             ForEach(this.tempTasks, (task: TempTask) => {
-              this.TempTaskItem(task)
-            })
+              ListItem() {
+                this.TempTaskItem(task)
+              }
+              .swipeAction({
+                end: this.TempTaskSwipeAction(task),
+                edgeEffect: SwipeEdgeEffect.Spring
+              })
+            }, (task: TempTask) => `today_temp_${task.id}`)
             // 常规任务
             ForEach(this.todayTasks, (task: ReminderTask) => {
-              this.TaskItem(task, false)
-            })
+              ListItem() {
+                this.TaskItem(task, false)
+              }
+              .swipeAction({
+                end: this.TaskSwipeAction(task),
+                edgeEffect: SwipeEdgeEffect.Spring
+              })
+            }, (task: ReminderTask) => `today_task_${task.id}`)
           }
+          .width('100%')
+          .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.None)
           .opacity(this.todaySectionOpacity)
         } else {
           // 折叠状态显示摘要
@@ -1251,6 +1308,132 @@ export struct ReminderPage {
     })
   }
 
+  // ==================== 左滑操作按钮 ====================
+  // 常规任务的左滑操作
+  @Builder
+  TaskSwipeAction(task: ReminderTask) {
+    Row() {
+      // 完成/取消完成按钮
+      Column() {
+        Image(task.isCompleted ? $r('app.media.refresh') : $r('app.media.check'))
+          .width(SWIPE_ACTION_ICON_SIZE)
+          .height(SWIPE_ACTION_ICON_SIZE)
+          .fillColor(Color.White)
+        Text(task.isCompleted ? '撤销' : '完成')
+          .fontSize(10)
+          .fontColor(Color.White)
+          .margin({ top: 4 })
+      }
+      .width(SWIPE_ACTION_WIDTH)
+      .height('100%')
+      .backgroundColor($r('app.color.primary'))
+      .justifyContent(FlexAlign.Center)
+      .onClick(() => {
+        this.handleTaskCompletion(task, !task.isCompleted)
+        promptAction.showToast({ message: task.isCompleted ? '已撤销完成' : '已完成' })
+      })
+
+      // 删除按钮
+      Column() {
+        Image($r('app.media.trash'))
+          .width(SWIPE_ACTION_ICON_SIZE)
+          .height(SWIPE_ACTION_ICON_SIZE)
+          .fillColor(Color.White)
+        Text('删除')
+          .fontSize(10)
+          .fontColor(Color.White)
+          .margin({ top: 4 })
+      }
+      .width(SWIPE_ACTION_WIDTH)
+      .height('100%')
+      .backgroundColor('#ef4444')
+      .justifyContent(FlexAlign.Center)
+      .onClick(() => {
+        // 删除任务
+        AlertDialog.show({
+          title: '删除提醒',
+          message: `确定要删除"${task.title}"吗？`,
+          primaryButton: {
+            value: '取消',
+            action: () => {}
+          },
+          secondaryButton: {
+            value: '删除',
+            fontColor: '#ef4444',
+            action: () => {
+              reminderStore.deleteTask(task.id)
+              this.refreshTaskLists()
+              promptAction.showToast({ message: '已删除' })
+            }
+          }
+        })
+      })
+    }
+    .height('100%')
+  }
+
+  // 临时任务的左滑操作
+  @Builder
+  TempTaskSwipeAction(task: TempTask) {
+    Row() {
+      // 完成/取消完成按钮
+      Column() {
+        Image(task.isCompleted ? $r('app.media.refresh') : $r('app.media.check'))
+          .width(SWIPE_ACTION_ICON_SIZE)
+          .height(SWIPE_ACTION_ICON_SIZE)
+          .fillColor(Color.White)
+        Text(task.isCompleted ? '撤销' : '完成')
+          .fontSize(10)
+          .fontColor(Color.White)
+          .margin({ top: 4 })
+      }
+      .width(SWIPE_ACTION_WIDTH)
+      .height('100%')
+      .backgroundColor($r('app.color.primary'))
+      .justifyContent(FlexAlign.Center)
+      .onClick(() => {
+        this.handleTempTaskCompletion(task, !task.isCompleted)
+        promptAction.showToast({ message: task.isCompleted ? '已撤销完成' : '已完成' })
+      })
+
+      // 删除按钮
+      Column() {
+        Image($r('app.media.trash'))
+          .width(SWIPE_ACTION_ICON_SIZE)
+          .height(SWIPE_ACTION_ICON_SIZE)
+          .fillColor(Color.White)
+        Text('删除')
+          .fontSize(10)
+          .fontColor(Color.White)
+          .margin({ top: 4 })
+      }
+      .width(SWIPE_ACTION_WIDTH)
+      .height('100%')
+      .backgroundColor('#ef4444')
+      .justifyContent(FlexAlign.Center)
+      .onClick(() => {
+        AlertDialog.show({
+          title: '删除临时任务',
+          message: `确定要删除"${task.title}"吗？`,
+          primaryButton: {
+            value: '取消',
+            action: () => {}
+          },
+          secondaryButton: {
+            value: '删除',
+            fontColor: '#ef4444',
+            action: () => {
+              reminderStore.deleteTempTask(task.id)
+              this.refreshTaskLists()
+              promptAction.showToast({ message: '已删除' })
+            }
+          }
+        })
+      })
+    }
+    .height('100%')
+  }
+
   // ==================== 已完成任务区域 ====================
   @Builder
   CompletedSection() {
@@ -1272,13 +1455,21 @@ export struct ReminderPage {
       .width('100%')
       .margin({ bottom: 12 })
 
-      // 已完成任务列表
-      Column() {
+      // 已完成任务列表（支持左滑撤销/删除）
+      List({ space: 0 }) {
         ForEach(this.completedTasks, (task: ReminderTask) => {
-          this.CompletedTaskItem(task)
-        })
+          ListItem() {
+            this.CompletedTaskItem(task)
+          }
+          .swipeAction({
+            end: this.TaskSwipeAction(task),
+            edgeEffect: SwipeEdgeEffect.Spring
+          })
+        }, (task: ReminderTask) => `completed_${task.id}`)
       }
       .width('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.None)
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 16 })
@@ -2465,17 +2656,12 @@ export struct ReminderPage {
   @Builder
   SettingsCategoryList() {
     Column() {
-      // 已添加的提醒
+      // 已添加的提醒（胶囊样式）
       if (this.getCurrentCategoryReminders().length > 0) {
-        List({ space: 0 }) {
-          ForEach(this.getCurrentCategoryReminders(), (reminder: UserReminder, index: number) => {
+        List({ space: 8 }) {
+          ForEach(this.getCurrentCategoryReminders(), (reminder: UserReminder) => {
             ListItem() {
-              Column() {
-                if (index > 0) {
-                  Divider().color($r('app.color.divider')).opacity(0.3).margin({ left: 52 })
-                }
-                this.CompactReminderItem(reminder)
-              }
+              this.CapsuleReminderItem(reminder)
             }
             .swipeAction({
               end: this.ReminderSwipeActions(reminder),
@@ -2484,9 +2670,6 @@ export struct ReminderPage {
           }, (reminder: UserReminder) => reminder.id.toString())
         }
         .width('100%')
-        .backgroundColor($r('app.color.surface'))
-        .borderRadius(16)
-        .padding({ top: 4, bottom: 4 })
         .scrollBar(BarState.Off)
       }
 
@@ -2545,20 +2728,20 @@ export struct ReminderPage {
     .padding({ left: 20, right: 20, top: 16 })
   }
 
-  // 左滑操作按钮
+  // 左滑操作按钮（圆形）
   @Builder
   ReminderSwipeActions(reminder: UserReminder) {
-    Row({ space: 4 }) {
-      // 编辑按钮
+    Row({ space: 8 }) {
+      // 编辑按钮（圆形）
       Column() {
         Text('✏')
-          .fontSize(18)
+          .fontSize(16)
           .fontColor(Color.White)
       }
-      .width(48)
-      .height(48)
+      .width(44)
+      .height(44)
       .backgroundColor('#3b82f6')
-      .borderRadius(12)
+      .borderRadius(22)
       .justifyContent(FlexAlign.Center)
       .onClick(() => {
         // 打开编辑半屏弹窗
@@ -2568,23 +2751,25 @@ export struct ReminderPage {
         this.showEditReminderSheet = true
       })
 
-      // 删除按钮
+      // 删除按钮（圆形）
       Column() {
         Text('🗑')
-          .fontSize(18)
+          .fontSize(16)
           .fontColor(Color.White)
       }
-      .width(48)
-      .height(48)
+      .width(44)
+      .height(44)
       .backgroundColor('#ef4444')
-      .borderRadius(12)
+      .borderRadius(22)
       .justifyContent(FlexAlign.Center)
       .onClick(() => {
         this.removePendingReminder(reminder.id)
         promptAction.showToast({ message: '已移除提醒' })
       })
     }
-    .padding({ left: 8, right: 8 })
+    .padding({ left: 12, right: 8 })
+    .height('100%')
+    .alignItems(VerticalAlign.Center)
   }
 
   // 移除待保存的提醒
@@ -2606,6 +2791,50 @@ export struct ReminderPage {
     return this.reminderTypes.filter((t: ReminderType) =>
       t.category === category && !existingTypeIds.includes(t.id)
     )
+  }
+
+  // 胶囊样式提醒项（无点击展开）
+  @Builder
+  CapsuleReminderItem(reminder: UserReminder) {
+    Row() {
+      // 图标
+      Row() {
+        Text(reminder.icon).fontSize(18)
+      }
+      .width(40)
+      .height(40)
+      .backgroundColor(reminder.iconColor + '20')
+      .borderRadius(20)
+      .justifyContent(FlexAlign.Center)
+
+      // 名称和配置信息
+      Column() {
+        Text(reminder.name)
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+
+        Row({ space: 6 }) {
+          Text(reminder.frequency)
+            .fontSize(12)
+            .fontColor($r('app.color.text_tertiary'))
+          Text('·')
+            .fontSize(12)
+            .fontColor($r('app.color.text_tertiary'))
+          Text(reminder.times.join(', '))
+            .fontSize(12)
+            .fontColor($r('app.color.primary'))
+        }
+        .margin({ top: 4 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .margin({ left: 12 })
+    }
+    .width('100%')
+    .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(24)
   }
 
   // 紧凑型提醒项

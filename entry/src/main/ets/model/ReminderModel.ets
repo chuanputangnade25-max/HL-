@@ -1056,6 +1056,19 @@ class ReminderStore {
     this.notifyListeners()
   }
 
+  // 删除常规任务（将任务标记为已删除，从当日任务列表中移除）
+  public deleteTask(taskId: number): void {
+    // 常规任务是根据提醒规则动态生成的，无法真正删除
+    // 这里通过将任务标记为已完成来实现"删除"效果
+    const allTasks = this.getTodayTasks()
+    const task = allTasks.find((t: ReminderTask) => t.id === taskId)
+    if (task) {
+      // 将任务标记为已完成（相当于从待办列表中移除）
+      this.completeTask(task)
+    }
+    this.notifyListeners()
+  }
+
   // 清理过期的临时任务（非今日的）
   public cleanOldTempTasks(): void {
     const now = new Date()
