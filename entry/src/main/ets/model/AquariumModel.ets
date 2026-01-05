@@ -312,6 +312,9 @@ class AquariumStore {
       const now = new Date()
       aquarium.createdAt = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`
     }
+
+    // 不自动绑定蓝牙设备，用户需要手动扫描绑定
+
     this.aquariums.push(aquarium)
     this.saveToStorage()
     this.notifyListeners()

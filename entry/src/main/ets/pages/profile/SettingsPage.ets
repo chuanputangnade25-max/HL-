@@ -40,6 +40,7 @@ struct SettingsPage {
   @State showPermissionDialog: boolean = false
   @State showUnitSheet: boolean = false
   @State currentUnitSystem: UnitSystem = 'metric'
+  @State isSavingUnit: boolean = false
 
   aboutToAppear(): void {
     this.checkReminderPermission()
@@ -62,17 +63,57 @@ struct SettingsPage {
 
   /**
    * 保存单位偏好设置
+   * @param unitSystem 单位系统
+   * @returns 保存是否成功
    */
-  async saveUnitPreference(unitSystem: UnitSystem): Promise<void> {
+  async saveUnitPreference(unitSystem: UnitSystem): Promise<boolean> {
+    console.info('[SettingsPage] saveUnitPreference called with:', unitSystem)
     try {
       const context = getContext(this) as common.UIAbilityContext
+      console.info('[SettingsPage] Got context')
       const dataPreferences = await preferences.getPreferences(context, 'app_settings')
+      console.info('[SettingsPage] Got preferences')
       await dataPreferences.put('unit_system', unitSystem)
+      console.info('[SettingsPage] Put value')
       await dataPreferences.flush()
+      console.info('[SettingsPage] Flushed')
       this.currentUnitSystem = unitSystem
+      console.info('[SettingsPage] Updated currentUnitSystem to:', unitSystem)
+      return true
     } catch (err) {
       console.error('[SettingsPage] Failed to save unit preference:', err)
+      return false
     }
+  }
+
+  /**
+   * 处理单位选择
+   * 确保保存完成后再关闭弹窗
+   */
+  handleUnitSelection(unitSystem: UnitSystem): void {
+    console.info('[SettingsPage] handleUnitSelection called with:', unitSystem)
+    if (this.isSavingUnit) {
+      console.info('[SettingsPage] Already saving, skip')
+      return
+    }
+    // 如果选择的是当前单位，直接关闭弹窗
+    if (this.currentUnitSystem === unitSystem) {
+      console.info('[SettingsPage] Same unit selected, closing sheet')
+      this.showUnitSheet = false
+      return
+    }
+    this.isSavingUnit = true
+    console.info('[SettingsPage] Saving unit preference...')
+    this.saveUnitPreference(unitSystem).then((success: boolean) => {
+      console.info('[SettingsPage] Save result:', success)
+      if (success) {
+        this.showUnitSheet = false
+      }
+      this.isSavingUnit = false
+    }).catch((err: Error) => {
+      console.error('[SettingsPage] Save error:', err)
+      this.isSavingUnit = false
+    })
   }
 
   /**
@@ -339,7 +380,40 @@ struct SettingsPage {
         .margin({ bottom: 12, left: 4 })
 
       Column() {
-        this.SettingItemWithValueIcon($r('app.media.gear'), '单位', UNIT_CONFIGS[this.currentUnitSystem].displayName, '#a855f7')
+        Row() {
+          Column() {
+            Image($r('app.media.gear'))
+              .width(20)
+              .height(20)
+              .fillColor('#a855f7')
+          }
+          .width(40)
+          .height(40)
+          .backgroundColor('#a855f720')
+          .borderRadius(20)
+          .justifyContent(FlexAlign.Center)
+
+          Column() {
+            Text('单位')
+              .fontSize(14)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text(this.currentUnitSystem === 'metric' ? '公制 (L, °C)' : '英制 (gal, °F)')
+              .fontSize(12)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: 2 })
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Start)
+          .margin({ left: 16 })
+
+          Image($r('app.media.arrow_right'))
+            .width(16)
+            .height(16)
+            .fillColor($r('app.color.text_secondary'))
+        }
+        .width('100%')
+        .padding(16)
       }
       .width('100%')
       .backgroundColor($r('app.color.surface'))
@@ -392,7 +466,12 @@ struct SettingsPage {
         .alignItems(HorizontalAlign.Start)
         .margin({ left: 16 })
 
-        if (this.currentUnitSystem === 'metric') {
+        if (this.isSavingUnit && this.currentUnitSystem !== 'metric') {
+          LoadingProgress()
+            .width(20)
+            .height(20)
+            .color($r('app.color.primary'))
+        } else if (this.currentUnitSystem === 'metric') {
           Image($r('app.media.check'))
             .width(20)
             .height(20)
@@ -403,9 +482,9 @@ struct SettingsPage {
       .padding(16)
       .backgroundColor(this.currentUnitSystem === 'metric' ? '#36e27b15' : $r('app.color.surface'))
       .borderRadius(16)
+      .opacity(this.isSavingUnit ? 0.6 : 1)
       .onClick(() => {
-        this.saveUnitPreference('metric')
-        this.showUnitSheet = false
+        this.handleUnitSelection('metric')
       })
 
       // 英制选项
@@ -436,7 +515,12 @@ struct SettingsPage {
         .alignItems(HorizontalAlign.Start)
         .margin({ left: 16 })
 
-        if (this.currentUnitSystem === 'imperial') {
+        if (this.isSavingUnit && this.currentUnitSystem !== 'imperial') {
+          LoadingProgress()
+            .width(20)
+            .height(20)
+            .color($r('app.color.primary'))
+        } else if (this.currentUnitSystem === 'imperial') {
           Image($r('app.media.check'))
             .width(20)
             .height(20)
@@ -448,9 +532,9 @@ struct SettingsPage {
       .backgroundColor(this.currentUnitSystem === 'imperial' ? '#36e27b15' : $r('app.color.surface'))
       .borderRadius(16)
       .margin({ top: 12 })
+      .opacity(this.isSavingUnit ? 0.6 : 1)
       .onClick(() => {
-        this.saveUnitPreference('imperial')
-        this.showUnitSheet = false
+        this.handleUnitSelection('imperial')
       })
 
       // 说明

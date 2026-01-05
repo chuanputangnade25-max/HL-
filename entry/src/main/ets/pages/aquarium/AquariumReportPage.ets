@@ -2,12 +2,16 @@
 import { router, promptAction } from '@kit.ArkUI'
 import { AquariumData, AquariumFish, aquariumStore } from '../../model/AquariumModel'
 import { BleDeviceScanDialog } from '../../components/BleDeviceScanDialog'
+import { MockBleDeviceScanDialog } from '../../components/MockBleDeviceScanDialog'
 import { ScanResult } from '../../services/BleManager'
 import { WaterQualityChart, WaterQualityDataPoint, TimeRange } from '../../components/WaterQualityChart'
 import { waterQualityStore } from '../../model/WaterQualityModel'
 import { StabilityScoreCard } from '../../components/StabilityScoreCard'
 import { StabilityScore, stabilityScoreService } from '../../services/StabilityScoreService'
 import { ActivityLog, activityLogStore } from '../../model/ActivityLogModel'
+
+// 是否使用模拟蓝牙模式（模拟器上设为 true）
+const USE_MOCK_BLE: boolean = true
 
 @Entry
 @Component
@@ -522,18 +526,47 @@ struct AquariumReportPage {
 
   // 打开蓝牙扫描弹窗
   private openScanDialog(): void {
-    this.scanDialogController = new CustomDialogController({
-      builder: BleDeviceScanDialog({
-        boundDeviceMac: this.aquarium?.boundDeviceMac,
-        onDeviceSelected: (device: ScanResult) => {
-          this.bindDevice(device)
-        }
-      }),
-      autoCancel: true,
-      alignment: DialogAlignment.Center,
-      customStyle: true
-    })
+    if (USE_MOCK_BLE) {
+      // 模拟模式
+      this.scanDialogController = new CustomDialogController({
+        builder: MockBleDeviceScanDialog({
+          boundDeviceMac: this.aquarium?.boundDeviceMac || '',
+          aquariumName: this.aquarium?.name || '',
+          onDeviceSelected: (device) => {
+            this.bindMockDevice(device.macAddress, device.deviceName)
+          }
+        }),
+        autoCancel: true,
+        alignment: DialogAlignment.Center,
+        customStyle: true
+      })
+    } else {
+      // 真实蓝牙模式
+      this.scanDialogController = new CustomDialogController({
+        builder: BleDeviceScanDialog({
+          boundDeviceMac: this.aquarium?.boundDeviceMac,
+          onDeviceSelected: (device: ScanResult) => {
+            this.bindDevice(device)
+          }
+        }),
+        autoCancel: true,
+        alignment: DialogAlignment.Center,
+        customStyle: true
+      })
+    }
     this.scanDialogController.open()
+  }
+
+  // 绑定模拟设备
+  private bindMockDevice(macAddress: string, deviceName: string): void {
+    if (!this.aquarium) return
+
+    this.aquarium.boundDeviceMac = macAddress
+    this.aquarium.boundDeviceName = deviceName
+    this.aquarium.boundDeviceId = macAddress.replace(/:/g, '')
+
+    aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
+    promptAction.showToast({ message: '设备绑定成功（模拟）', duration: 2000 })
   }
 
   // 绑定设备
@@ -972,12 +1005,16 @@ struct AquariumReportPage {
                   .onClick(() => {
                     if (this.aquarium && fish.count > 1) {
                       this.aquarium.fishes[index].count -= 1
+                      // 同步更新fishCount字段
+                      this.aquarium.fishCount = this.aquarium.getTotalFishCount()
                       aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
                       // 触发UI刷新
                       this.aquarium = aquariumStore.getAquariumById(this.aquarium.id) || null
                     } else if (this.aquarium && fish.count === 1) {
                       // 数量为1时，移除该鱼种
                       this.aquarium.fishes.splice(index, 1)
+                      // 同步更新fishCount字段
+                      this.aquarium.fishCount = this.aquarium.getTotalFishCount()
                       aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
                       this.aquarium = aquariumStore.getAquariumById(this.aquarium.id) || null
                     }
@@ -1007,6 +1044,8 @@ struct AquariumReportPage {
                   .onClick(() => {
                     if (this.aquarium) {
                       this.aquarium.fishes[index].count += 1
+                      // 同步更新fishCount字段
+                      this.aquarium.fishCount = this.aquarium.getTotalFishCount()
                       aquariumStore.updateAquarium(this.aquarium.id, this.aquarium)
                       // 触发UI刷新
                       this.aquarium = aquariumStore.getAquariumById(this.aquarium.id) || null

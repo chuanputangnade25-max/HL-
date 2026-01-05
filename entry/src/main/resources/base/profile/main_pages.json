@@ -21,6 +21,7 @@
     "pages/profile/AchievementPage",
     "pages/profile/NeumorphicDemoPage",
     "pages/profile/VoiceInteractionDemoPage",
-    "pages/profile/AudioRecordTestPage"
+    "pages/profile/AudioRecordTestPage",
+    "pages/profile/FloatingTabTestPage"
   ]
 }

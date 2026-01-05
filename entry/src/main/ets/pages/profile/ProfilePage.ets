@@ -28,9 +28,19 @@ export struct ProfilePage {
   }
   @Prop @Watch('onRefresh') refreshKey: number = 0
 
+  // 监听器引用，用于移除
+  private aquariumListener: () => void = (): void => { this.loadData() }
+
   aboutToAppear() {
     this.loadData()
     this.loadAvatar()
+    // 注册鱼缸数据变更监听器
+    aquariumStore.addListener(this.aquariumListener)
+  }
+
+  aboutToDisappear() {
+    // 移除监听器
+    aquariumStore.removeListener(this.aquariumListener)
   }
 
   onRefresh() {

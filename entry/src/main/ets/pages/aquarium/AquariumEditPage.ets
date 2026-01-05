@@ -4,6 +4,10 @@ import { AquariumData, aquariumStore } from '../../model/AquariumModel'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
 import { bleManager, ScanResult, ConnectionState } from '../../services/BleManager'
 import { BleDeviceScanDialog } from '../../components/BleDeviceScanDialog'
+import { MockBleDeviceScanDialog } from '../../components/MockBleDeviceScanDialog'
+
+// 是否使用模拟蓝牙模式（模拟器上设为 true）
+const USE_MOCK_BLE: boolean = true
 
 @Entry
 @Component
@@ -160,24 +164,43 @@ struct AquariumEditPage {
 
   // 打开蓝牙扫描弹窗
   openBleScanDialog(): void {
-    this.scanDialogController = new CustomDialogController({
-      builder: BleDeviceScanDialog({
-        boundDeviceMac: this.boundDeviceMac,
-        onDeviceSelected: (device: ScanResult) => {
-          this.boundDeviceMac = device.macAddress
-          this.boundDeviceName = device.deviceName
-          // 设备ID会在连接后从设备读取
-          const deviceInfo = bleManager.connectedDeviceId
-          if (deviceInfo) {
-            this.boundDeviceId = deviceInfo
+    if (USE_MOCK_BLE) {
+      // 模拟模式
+      this.scanDialogController = new CustomDialogController({
+        builder: MockBleDeviceScanDialog({
+          boundDeviceMac: this.boundDeviceMac,
+          aquariumName: this.aquariumName,
+          onDeviceSelected: (device) => {
+            this.boundDeviceMac = device.macAddress
+            this.boundDeviceName = device.deviceName
+            this.boundDeviceId = device.macAddress.replace(/:/g, '')
+            promptAction.showToast({ message: '设备绑定成功', duration: 2000 })
           }
-          promptAction.showToast({ message: '设备绑定成功', duration: 2000 })
-        }
-      }),
-      autoCancel: true,
-      alignment: DialogAlignment.Center,
-      customStyle: true
-    })
+        }),
+        autoCancel: true,
+        alignment: DialogAlignment.Center,
+        customStyle: true
+      })
+    } else {
+      // 真实蓝牙模式
+      this.scanDialogController = new CustomDialogController({
+        builder: BleDeviceScanDialog({
+          boundDeviceMac: this.boundDeviceMac,
+          onDeviceSelected: (device: ScanResult) => {
+            this.boundDeviceMac = device.macAddress
+            this.boundDeviceName = device.deviceName
+            const deviceInfo = bleManager.connectedDeviceId
+            if (deviceInfo) {
+              this.boundDeviceId = deviceInfo
+            }
+            promptAction.showToast({ message: '设备绑定成功', duration: 2000 })
+          }
+        }),
+        autoCancel: true,
+        alignment: DialogAlignment.Center,
+        customStyle: true
+      })
+    }
     this.scanDialogController.open()
   }
 

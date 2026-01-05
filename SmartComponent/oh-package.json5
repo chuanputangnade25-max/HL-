@@ -1,0 +1,9 @@
+{
+  "name": "smartcomponent",
+  "version": "1.0.1",
+  "description": "SmartComponent是一个HarmonyOS NEXT ArkUI组件库，提供FloatingTabBar悬浮底部导航栏组件，支持玻璃拟态效果、滑动指示器动画、AI气泡按钮（呼吸动画）、提示气泡、搜索栏（语音输入）及自定义主题配置。",
+  "main": "Index.ets",
+  "author": "闲鱼竟是我自己",
+  "license": "MIT",
+  "dependencies": {}
+}

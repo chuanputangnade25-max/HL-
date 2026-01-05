@@ -8,9 +8,40 @@ import { FrequencyRule, TaskInstance, ClassifiedTasks, TaskCompletionData } from
 import { taskGenerator } from '../services/TaskGenerator'
 import { taskClassifier } from '../services/TaskClassifier'
 import { achievementStore } from './AchievementModel'
+import { activityLogStore, ActivityType } from './ActivityLogModel'
 
 // 数据版本号
 const DATA_VERSION = 2
+
+// 任务类型到活动日志类型的映射 (Requirements: 4.1, 4.2)
+// 用于在任务完成时创建对应类型的活动日志
+export const TASK_TO_ACTIVITY_MAP: Record<string, ActivityType> = {
+  'feeding': 'feeding',           // 喂食
+  'water_change': 'water_change', // 换水
+  'water_test': 'water_test',     // 水质测试
+  'filter_clean': 'maintenance',  // 过滤器清洁 -> 设备维护
+  'clean_filter': 'maintenance',  // 清洗滤材 -> 设备维护
+  'filter_media': 'maintenance',  // 更换滤棉 -> 设备维护
+  'glass_clean': 'maintenance',   // 玻璃清洁 -> 设备维护
+  'clean_glass': 'maintenance',   // 清洗缸壁 -> 设备维护
+  'clean_sand': 'maintenance',    // 清洗底砂 -> 设备维护
+  'trim_plants': 'maintenance',   // 修剪水草 -> 设备维护
+  'medication': 'medication',     // 用药
+  'health_check': 'note',         // 健康检查 -> 备注
+  'light': 'note',                // 灯光开关 -> 备注
+  'air_pump': 'maintenance',      // 气泵检查 -> 设备维护
+  'temperature': 'water_test',    // 水温检测 -> 水质测试
+  'bacteria': 'maintenance',      // 硝化细菌 -> 设备维护
+  'quarantine': 'note',           // 检疫期 -> 备注
+  'fertilizer': 'maintenance',    // 施肥 -> 设备维护
+  'co2_check': 'maintenance'      // CO2检查 -> 设备维护
+}
+
+// 获取任务类型对应的活动日志类型
+export function getActivityTypeForTask(taskTypeId: string): ActivityType {
+  const activityType = TASK_TO_ACTIVITY_MAP[taskTypeId]
+  return activityType !== undefined ? activityType : 'note' // 默认为备注类型
+}
 
 // 计划任务（用于日程显示）
 export class ScheduledTask {
@@ -1037,6 +1068,18 @@ class ReminderStore {
     const task = this.tempTasks.find((t: TempTask) => t.id === id)
     if (task) {
       task.isCompleted = true
+
+      // 创建活动日志记录 (Requirements: 4.2, 4.3)
+      const activityType = this.inferActivityTypeFromTitle(task.title)
+      activityLogStore.addLog(
+        task.aquariumId,
+        activityType,
+        task.title,
+        `${task.time} · ${task.aquariumName}`
+      ).catch((err: Error) => {
+        console.error('[ReminderStore] Failed to add activity log for temp task completion', err)
+      })
+
       this.notifyListeners()
     }
   }
@@ -1067,6 +1110,7 @@ class ReminderStore {
       this.completeTask(task)
     }
     this.notifyListeners()
+
   }
 
   // 清理过期的临时任务（非今日的）
@@ -1312,6 +1356,18 @@ class ReminderStore {
 
     if (reminders.length > 0) {
       this.completeTaskByInfo(task.dueDate, reminders[0].id, task.dueTime, task.aquariumId)
+
+      // 创建活动日志记录 (Requirements: 4.1, 4.3)
+      const reminder = reminders[0]
+      const activityType = getActivityTypeForTask(reminder.typeId)
+      activityLogStore.addLog(
+        task.aquariumId,
+        activityType,
+        task.title,
+        `${task.dueTime} · ${task.aquariumName}`
+      ).catch((err: Error) => {
+        console.error('[ReminderStore] Failed to add activity log for task completion', err)
+      })
     } else {
       // 如果找不到精确匹配，使用任务信息生成 key
       const taskKey = `${task.dueDate}_${task.title}_${task.dueTime}_${task.aquariumId}`
@@ -1322,9 +1378,39 @@ class ReminderStore {
       // 根据任务标题尝试更新成就
       this.updateAchievementByTaskTitle(task.title)
 
+      // 创建活动日志记录 (Requirements: 4.1, 4.3)
+      // 根据任务标题推断活动类型
+      const activityType = this.inferActivityTypeFromTitle(task.title)
+      activityLogStore.addLog(
+        task.aquariumId,
+        activityType,
+        task.title,
+        `${task.dueTime} · ${task.aquariumName}`
+      ).catch((err: Error) => {
+        console.error('[ReminderStore] Failed to add activity log for task completion', err)
+      })
+
       this.saveToStorage()
       this.notifyListeners()
     }
+  }
+
+  // 根据任务标题推断活动类型 (Requirements: 4.1)
+  private inferActivityTypeFromTitle(title: string): ActivityType {
+    if (title.includes('喂食')) {
+      return 'feeding'
+    } else if (title.includes('换水')) {
+      return 'water_change'
+    } else if (title.includes('水质') || title.includes('测试') || title.includes('水温')) {
+      return 'water_test'
+    } else if (title.includes('用药') || title.includes('药物')) {
+      return 'medication'
+    } else if (title.includes('清洗') || title.includes('清洁') || title.includes('维护') ||
+               title.includes('滤') || title.includes('修剪') || title.includes('施肥') ||
+               title.includes('气泵') || title.includes('CO2') || title.includes('细菌')) {
+      return 'maintenance'
+    }
+    return 'note' // 默认为备注类型
   }
 
   // 根据任务标题更新成就（用于找不到 reminder 的情况）

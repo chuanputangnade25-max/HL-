@@ -1,6 +1,7 @@
 // 首页 - Dashboard + 鱼缸管理
 import { router } from '@kit.ArkUI'
 import { curves } from '@kit.ArkUI'
+import { common } from '@kit.AbilityKit'
 import { AquariumData, aquariumStore } from '../../model/AquariumModel'
 import { ReminderTask, TempTask, reminderStore } from '../../model/ReminderModel'
 import { bleManager, ConnectionState } from '../../services/BleManager'
@@ -10,6 +11,7 @@ import { stabilityScoreService, StabilityScore } from '../../services/StabilityS
 import { waterQualityStore, WaterQualityRecord } from '../../model/WaterQualityModel'
 import { SkeletonLoader } from '../../components/SkeletonLoader'
 import { BubbleBackground } from '../../components/BubbleBackground'
+import { loadUnitPreference, UnitSystem } from '../../utils/UnitPreferenceUtils'
 
 // 智能建议数据结构
 interface SmartSuggestion {
@@ -52,12 +54,22 @@ export struct HomePage {
   // 智能建议
   @State currentSuggestion: SmartSuggestion | null = null
   @State suggestionDismissed: boolean = false
+  // 单位系统
+  @State @Watch('onUnitChange') currentUnitSystem: UnitSystem = 'metric'
+  @State unitRefreshKey: number = 0  // 用于强制刷新单位显示
   private listener: () => void = () => {}
   private reminderListener: () => void = () => {}
   private bleStateListener: (state: ConnectionState) => void = () => {}
 
+  // 单位变化时触发刷新
+  onUnitChange() {
+    console.info('[HomePage] onUnitChange triggered, new unit:', this.currentUnitSystem)
+    this.unitRefreshKey++
+  }
+
   aboutToAppear() {
     this.loadData()
+    this.loadUnitPreference()
     // 添加监听器，当数据变化时自动刷新
     this.listener = () => {
       this.loadData()
@@ -81,9 +93,65 @@ export struct HomePage {
   // 页面重新显示时刷新数据
   onPageShow() {
     this.loadData()
+    this.loadUnitPreference()
     // 刷新蓝牙状态
     this.bleConnectionState = bleManager.connectionState
     this.connectedDeviceMac = bleManager.connectedDeviceMac
+  }
+
+  // 加载单位偏好设置
+  async loadUnitPreference(): Promise<void> {
+    console.info('[HomePage] loadUnitPreference called')
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      const newUnit = await loadUnitPreference(context)
+      console.info('[HomePage] Loaded unit system:', newUnit, 'current:', this.currentUnitSystem)
+      if (newUnit !== this.currentUnitSystem) {
+        this.currentUnitSystem = newUnit
+        // 强制触发 aquariums 列表重新渲染
+        this.aquariums = [...this.aquariums]
+        console.info('[HomePage] Unit changed, triggered aquariums refresh')
+      }
+      console.info('[HomePage] Updated currentUnitSystem to:', this.currentUnitSystem)
+    } catch (err) {
+      console.error('[HomePage] Failed to load unit preference:', err)
+    }
+  }
+
+  // 转换容量显示（升 -> 加仑）
+  convertVolume(volumeStr: string): string {
+    console.info('[HomePage] convertVolume called, unit:', this.currentUnitSystem, 'input:', volumeStr)
+    if (this.currentUnitSystem === 'metric') {
+      return volumeStr
+    }
+    // 提取数字部分
+    const match = volumeStr.match(/(\d+(?:\.\d+)?)/)
+    if (match) {
+      const liters = parseFloat(match[1])
+      const gallons = (liters * 0.264172).toFixed(1)
+      const result = `${gallons}gal`
+      console.info('[HomePage] convertVolume result:', result)
+      return result
+    }
+    return volumeStr
+  }
+
+  // 转换温度显示（摄氏度 -> 华氏度）
+  convertTemperature(tempStr: string): string {
+    console.info('[HomePage] convertTemperature called, unit:', this.currentUnitSystem, 'input:', tempStr)
+    if (this.currentUnitSystem === 'metric') {
+      return tempStr
+    }
+    // 提取数字部分
+    const match = tempStr.match(/(\d+(?:\.\d+)?)/)
+    if (match) {
+      const celsius = parseFloat(match[1])
+      const fahrenheit = (celsius * 9 / 5 + 32).toFixed(1)
+      const result = `${fahrenheit}°F`
+      console.info('[HomePage] convertTemperature result:', result)
+      return result
+    }
+    return tempStr
   }
 
   aboutToDisappear() {
@@ -94,7 +162,9 @@ export struct HomePage {
   }
 
   onRefresh() {
+    console.info('[HomePage] onRefresh called, refreshKey:', this.refreshKey)
     this.loadData()
+    this.loadUnitPreference()
   }
 
   // 当Tab切换时，自动隐藏通知面板
@@ -771,7 +841,7 @@ export struct HomePage {
         Row({ space: 20 }) {
           ForEach(this.aquariums, (item: AquariumData) => {
             this.GlassAquariumCard(item)
-          })
+          }, (item: AquariumData) => `${item.id}_${this.unitRefreshKey}`)
           this.MinimalAddCard()
         }
         .padding({ bottom: 10, right: 24 })
@@ -828,25 +898,61 @@ export struct HomePage {
           .fontColor($r('app.color.text_primary'))
           .margin({ bottom: 16 })
 
-        // 三段式数据
+        // 三段式数据 - 直接内联显示以确保状态变化能触发更新
         Row() {
-          this.GlassInfoItem('VOL', item.volume)
-          
+          // VOL
+          Column() {
+            Text('VOL')
+              .fontSize(10)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_tertiary'))
+              .margin({ bottom: 4 })
+            Text(this.currentUnitSystem === 'imperial' ? this.convertToGallons(item.volume) : item.volume)
+              .fontSize(16)
+              .fontWeight(FontWeight.Bolder)
+              .fontColor($r('app.color.text_primary'))
+          }
+          .alignItems(HorizontalAlign.Start)
+
           Divider()
             .vertical(true)
             .height(20)
             .color($r('app.color.overview_divider'))
             .margin({ left: 15, right: 15 })
-          
-          this.GlassInfoItem('FISH', item.fishCount.toString())
-          
+
+          // FISH
+          Column() {
+            Text('FISH')
+              .fontSize(10)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_tertiary'))
+              .margin({ bottom: 4 })
+            Text(item.fishCount.toString())
+              .fontSize(16)
+              .fontWeight(FontWeight.Bolder)
+              .fontColor($r('app.color.text_primary'))
+          }
+          .alignItems(HorizontalAlign.Start)
+
           Divider()
             .vertical(true)
             .height(20)
             .color($r('app.color.overview_divider'))
             .margin({ left: 15, right: 15 })
-          
-          this.GlassInfoItem('TEMP', item.temperature)
+
+          // TEMP
+          Column() {
+            Text('TEMP')
+              .fontSize(10)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_tertiary'))
+              .margin({ bottom: 4 })
+            Text(this.currentUnitSystem === 'imperial' ? this.convertToFahrenheit(item.temperature) : item.temperature)
+              .fontSize(16)
+              .fontWeight(FontWeight.Bolder)
+              .fontColor($r('app.color.text_primary'))
+          }
+          .alignItems(HorizontalAlign.Start)
         }
         .width('100%')
         .justifyContent(FlexAlign.Start)
@@ -865,6 +971,55 @@ export struct HomePage {
     })
   }
 
+  // 转换为加仑
+  convertToGallons(volumeStr: string): string {
+    const match = volumeStr.match(/(\d+(?:\.\d+)?)/)
+    if (match) {
+      const liters = parseFloat(match[1])
+      const gallons = (liters * 0.264172).toFixed(1)
+      return `${gallons}gal`
+    }
+    return volumeStr
+  }
+
+  // 转换为华氏度
+  convertToFahrenheit(tempStr: string): string {
+    const match = tempStr.match(/(\d+(?:\.\d+)?)/)
+    if (match) {
+      const celsius = parseFloat(match[1])
+      const fahrenheit = (celsius * 9 / 5 + 32).toFixed(1)
+      return `${fahrenheit}°F`
+    }
+    return tempStr
+  }
+
+  // 获取显示用的容量（根据单位系统转换）
+  getDisplayVolume(volumeStr: string): string {
+    console.info('[HomePage] getDisplayVolume, unit:', this.currentUnitSystem)
+    if (this.currentUnitSystem === 'imperial') {
+      const match = volumeStr.match(/(\d+(?:\.\d+)?)/)
+      if (match) {
+        const liters = parseFloat(match[1])
+        const gallons = (liters * 0.264172).toFixed(1)
+        return `${gallons}gal`
+      }
+    }
+    return volumeStr
+  }
+
+  // 获取显示用的温度（根据单位系统转换）
+  getDisplayTemperature(tempStr: string): string {
+    console.info('[HomePage] getDisplayTemperature, unit:', this.currentUnitSystem)
+    if (this.currentUnitSystem === 'imperial') {
+      const match = tempStr.match(/(\d+(?:\.\d+)?)/)
+      if (match) {
+        const celsius = parseFloat(match[1])
+        const fahrenheit = (celsius * 9 / 5 + 32).toFixed(1)
+        return `${fahrenheit}°F`
+      }
+    }
+    return tempStr
+  }
   @Builder
   GlassInfoItem(label: string, value: string) {
     Column() {

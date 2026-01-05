@@ -10,6 +10,7 @@ import { BubbleBackground } from '../components/BubbleBackground'
 import { OnboardingModal } from '../components/OnboardingModal'
 import { OnboardingStore } from '../utils/OnboardingStore'
 import { fishTips } from '../data/FishTipsData'
+import { getRandomTipIndex } from '../utils/FishTipsUtils'
 import { SpeechService, SpeechCallback } from '../services/SpeechService'
 import { FishSpecies, fishStore } from '../model/FishModel'
 import { FishDisease, searchDiseases } from '../data/DiseaseData'
@@ -69,8 +70,11 @@ struct Index {
   @State showTipBubble: boolean = false
   @State tipBubbleProgress: number = 0
   @State currentTip: string = ''
+  @State tipCountdown: number = 3  // 倒计时秒数
   private tipIndex: number = 0
   private tipAutoHideTimerId: number = -1  // 气泡自动隐藏计时器
+  private tipCountdownTimerId: number = -1  // 倒计时更新计时器
+  private tipSwitchThrottleTime: number = 0  // 节流时间戳
 
   // 搜索栏状态
   @State showSearchBar: boolean = false
@@ -91,6 +95,7 @@ struct Index {
   private readonly DEBOUNCE_DELAY: number = 100       // 防抖间隔 100ms
   private readonly LONG_PRESS_DURATION: number = 1000 // 长按触发时间 1秒
   private readonly TIP_DISPLAY_DURATION: number = 3000 // 气泡显示时间 3秒
+  private readonly TIP_SWITCH_THROTTLE: number = 500   // 换一条节流间隔 500ms
 
   // 成就达成监听器
   private achievementListener: (definition: AchievementDefinition) => void = (definition: AchievementDefinition) => {
@@ -535,22 +540,53 @@ struct Index {
     this.onAIBubbleTap()
   }
 
-  // 切换气泡内容（气泡显示时点击）
+  // 切换气泡内容（气泡显示时点击）- 带节流
   private switchTipContent(): void {
-    // 清除自动隐藏计时器
+    // 节流检查：500ms 内的重复点击忽略
+    const now = Date.now()
+    if (now - this.tipSwitchThrottleTime < this.TIP_SWITCH_THROTTLE) {
+      return
+    }
+    this.tipSwitchThrottleTime = now
+
+    // 清除自动隐藏计时器和倒计时计时器
     if (this.tipAutoHideTimerId !== -1) {
       clearTimeout(this.tipAutoHideTimerId)
     }
+    if (this.tipCountdownTimerId !== -1) {
+      clearInterval(this.tipCountdownTimerId)
+    }
 
-    // 切换到新内容
-    this.tipIndex = Math.floor(Math.random() * fishTips.length)
+    // 切换到新内容（确保不重复）
+    this.tipIndex = getRandomTipIndex(this.tipIndex)
     this.currentTip = fishTips[this.tipIndex]
 
-    // 重新设置 3 秒后自动隐藏
-    this.tipAutoHideTimerId = setTimeout(() => {
-      this.tipAutoHideTimerId = -1
-      this.hideTipBubble()
-    }, this.TIP_DISPLAY_DURATION)
+    // 重置倒计时
+    this.tipCountdown = 3
+    this.startTipCountdown()
+  }
+
+  // 启动倒计时
+  private startTipCountdown(): void {
+    this.tipCountdown = 3
+    this.tipCountdownTimerId = setInterval(() => {
+      this.tipCountdown--
+      if (this.tipCountdown <= 0) {
+        if (this.tipCountdownTimerId !== -1) {
+          clearInterval(this.tipCountdownTimerId)
+          this.tipCountdownTimerId = -1
+        }
+        this.hideTipBubble()
+      }
+    }, 1000)
+  }
+
+  // 停止倒计时
+  private stopTipCountdown(): void {
+    if (this.tipCountdownTimerId !== -1) {
+      clearInterval(this.tipCountdownTimerId)
+      this.tipCountdownTimerId = -1
+    }
   }
 
   // AI按钮长按处理 - 弹出搜索框
@@ -764,20 +800,21 @@ struct Index {
       })
     }, 50)
 
-    // 清除之前的自动隐藏计时器
+    // 清除之前的计时器
     if (this.tipAutoHideTimerId !== -1) {
       clearTimeout(this.tipAutoHideTimerId)
     }
+    this.stopTipCountdown()
 
-    // 3秒后自动关闭
-    this.tipAutoHideTimerId = setTimeout(() => {
-      this.tipAutoHideTimerId = -1
-      this.hideTipBubble()
-    }, this.TIP_DISPLAY_DURATION)
+    // 启动倒计时
+    this.startTipCountdown()
   }
 
   // 隐藏对话气泡
   private hideTipBubble(): void {
+    // 停止倒计时
+    this.stopTipCountdown()
+
     animateTo({
       duration: 250,
       curve: Curve.EaseOut
@@ -952,7 +989,7 @@ struct Index {
 
       // 气泡内容区域
       Column() {
-        // 对话气泡内容
+        // 对话气泡内容 - 可点击切换知识
         Column() {
           // 标题
           Row() {
@@ -972,8 +1009,8 @@ struct Index {
             .fontColor($r('app.color.text_primary'))
             .lineHeight(22)
 
-          // 点击换一条提示
-          Text('点击换一条 →')
+          // 倒计时提示
+          Text(`${this.tipCountdown}s 后自动关闭`)
             .fontSize(12)
             .fontColor($r('app.color.text_secondary'))
             .margin({ top: 12 })
@@ -984,11 +1021,6 @@ struct Index {
         .borderRadius(16)
         .borderWidth(1)
         .borderColor($r('app.color.divider'))
-        .onClick(() => {
-          // 点击换一条
-          this.tipIndex = Math.floor(Math.random() * fishTips.length)
-          this.currentTip = fishTips[this.tipIndex]
-        })
 
         // 气泡尖角（指向下方气泡按钮）
         Stack()
@@ -999,6 +1031,7 @@ struct Index {
           .borderColor($r('app.color.divider'))
           .rotate({ angle: 45 })
           .margin({ top: -9 })
+          .hitTestBehavior(HitTestMode.None)
       }
       .width('100%')
       .alignItems(HorizontalAlign.Center)
@@ -1008,11 +1041,12 @@ struct Index {
         y: 0.8 + this.tipBubbleProgress * 0.2
       })
       .translate({ y: 20 - this.tipBubbleProgress * 20 })
+      .hitTestBehavior(HitTestMode.Transparent)
 
-      // 底部留空给 Tab 栏（约 92px = 68px Tab栏 + 24px 安全区）
+      // 底部留空给 Tab 栏和气泡按钮（约 140px = 68px Tab栏 + 24px 安全区 + 48px 气泡按钮上半部分）
       Column()
         .width('100%')
-        .height(92)
+        .height(140)
         .hitTestBehavior(HitTestMode.Transparent)
     }
     .width('100%')

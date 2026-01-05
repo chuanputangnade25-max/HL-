@@ -1,0 +1,26 @@
+# Build output
+build/
+.preview/
+
+# IDE
+.idea/
+*.iml
+
+# Dependencies
+node_modules/
+oh_modules/
+
+# Cache
+.hvigor/
+.cxx/
+
+# Local config
+local.properties
+oh-package-lock.json5
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

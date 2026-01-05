@@ -6,12 +6,12 @@
         "type": "HarmonyOS",
         "material": {
           "storeFile": "H:/证书3/1.p12",
-          "storePassword": "0000001EFBF5BE8F94F00A83815D47DB1110D1B7CCF8349EF759119AFEED5AE6AD155DE55B46C90028054955B1DF",
+          "storePassword": "0000001E8B4F8AC8902E76BEAE775FCEFE54BAE3E29612D6943578076AD98B6FD6140E309E286676E7C58711C0FE",
           "keyAlias": "yyb",
-          "keyPassword": "0000001EC5C06F7BC1A62038DCA79A80C9236BAE2896D9CE2417D437F8CDEBA860BE3E950DB05028D2D0FE11DA29",
+          "keyPassword": "0000001E83074A826B1EB784AA1C850EA2B5C39DE32103984B0E98AADD9B4B66E9FA4023C210B16CF150446B0C66",
           "signAlg": "SHA256withECDSA",
-          "profile": "H:/证书3/yybRelease.p7b",
-          "certpath": "H:/证书3/yyb.cer"
+          "profile": "H:/证书3/yyb调试Debug.p7b",
+          "certpath": "H:/证书3/yyb调试.cer"
         }
       }
     ],
@@ -51,6 +51,10 @@
           ]
         }
       ]
+    },
+    {
+      "name": "SmartComponent",
+      "srcPath": "./SmartComponent",
     }
   ]
 }
