@@ -21,18 +21,21 @@ SmartComponent 是一个专为 HarmonyOS 应用开发设计的组件库，包含
 
 ## 安装方式
 
-### 方式一：Git 远程依赖（推荐）
+### 方式一：ohpm 安装（推荐）
+
+```bash
+ohpm install smartcomponent
+```
+
+或使用简写：
+
+```bash
+ohpm i smartcomponent
+```
+
+### 方式二：Git 远程依赖
 
 在项目的 `oh-package.json5` 中添加依赖：
-
-**GitHub:**
-```json5
-{
-  "dependencies": {
-    "smartcomponent": "git+https://github.com/chuanputangnade25-max/HL-.git"
-  }
-}
-```
 
 **Gitee（国内推荐）:**
 ```json5
@@ -58,7 +61,7 @@ SmartComponent 是一个专为 HarmonyOS 应用开发设计的组件库，包含
 ohpm install
 ```
 
-### 方式二：本地依赖
+### 方式三：本地依赖
 
 ```json5
 {
@@ -206,7 +209,7 @@ FloatingTabBar({
 
 ## 许可证
 
-MIT License
+Apache License Version 2.0
 
 ## 联系方式
 
